@@ -19,7 +19,11 @@ block = re.search(r'<script type="text/markdown" ' + 'id="skill">(.*?)' + re.esc
 codes = [c.strip() for c in re.findall(FENCE + r"python\n(.*?)" + FENCE, block, re.S)]
 fetch = next(c for c in codes if "KEY =" in c)
 asm = next(c for c in codes if "META =" in c)
+engine = next(c for c in codes if "ENGINE_FILES" in c)
+how = re.search(r"(### ٢-ب\..*?)" + FENCE, block, re.S).group(1).strip()
 body = (TOOL_MD.strip()
+        + "\n\n" + how.replace("### ٢-ب.", "##", 1)
+        + "\n\n## سكربت تجهيز أدوات العرض\n\n" + FENCE + "python\n" + engine + "\n" + FENCE
         + "\n\n## سكربت جلب ملف الدرس\nضع KEY وFOLDER من «دروسي»، ثم شغّله.\n\n" + FENCE + "python\n" + fetch + "\n" + FENCE
         + "\n\n## سكربت جمع وضع الحصة الحية\nشغّله كما هو بعد أن تملأ META فقط.\n\n" + FENCE + "python\n" + asm + "\n" + FENCE + "\n").replace(END, "<\\/script>")
 src = re.sub(r'(<script type="text/markdown" ' + 'id="skill">).*?(' + re.escape(END) + ')', lambda m: m.group(1) + "\n" + body + "\n" + m.group(2), src, count=1, flags=re.S)
