@@ -95,6 +95,12 @@ svg{flex:none}
 #view.on{display:block}
 #view iframe,#view img{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
 #view img{object-fit:contain;background:var(--bg)}
+#view video{position:absolute;inset:0;width:100%;height:100%;background:#000}
+.ext{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px;background:radial-gradient(ellipse at 50% -10%,#2b4a37,#1a3324 65%);color:#FBF8F0}
+.ext .ei{width:96px;height:96px;border-radius:24px;display:grid;place-items:center;color:#fff;font:900 34px 'Cairo'}
+.ext h3{font-size:22px;font-weight:800;max-width:70ch;word-break:break-word}
+.ext p{font-size:14px;opacity:.8;font-weight:700}
+.ext a{display:inline-block;background:var(--red);color:#fff;text-decoration:none;border-radius:14px;padding:13px 26px;font-weight:800;font-size:16px}
 .vx{position:absolute;top:10px;inset-inline-start:12px;z-index:9;width:40px;height:40px;border-radius:50%;border:1.5px solid var(--border);background:var(--card);color:var(--red-d);cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(0,0,0,.3)}
 .vx svg{width:18px;height:18px}
 #ink{position:absolute;inset:0;width:100%;height:100%;z-index:8;pointer-events:none;touch-action:none}
@@ -203,6 +209,11 @@ var KIND={pages:{c:'#8A5030',nm:'صفحات الكتاب',mt:'ملف الدرس 
  summary:{c:'#C8A03C',nm:'ملخص الدرس',mt:'ملخّص للطالب',ic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>'},
  game:{c:'#8b5cf6',nm:'اللعبة التعليمية',mt:'تفتح بملء المساحة',ic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="4"/><path d="M6 12h4M8 10v4M15 11h.01M18 13h.01"/></svg>'},
  book:{c:'#2E6F9E',nm:'الكتاب التفاعلي',mt:'صفحات تفاعلية',ic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l9 5-9 5-9-5z"/><path d="M3 12l9 5 9-5M3 17l9 5 9-5"/></svg>'},
+ video:{c:'#C2410C',nm:'',mt:'مقطع فيديو',ic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="15" height="14" rx="2"/><path d="M17 10l5-3v10l-5-3z"/></svg>'},
+ ppt:{c:'#D24726',nm:'',mt:'عرض PowerPoint · يفتح على جهازك',ic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 16V8h3.5a2.5 2.5 0 010 5H9"/></svg>'},
+ word:{c:'#2B579A',nm:'',mt:'مستند Word · يفتح على جهازك',ic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 8l2 8 3-6 3 6 2-8"/></svg>'},
+ image:{c:'#0E7490',nm:'',mt:'صورة',ic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>'},
+ pdf:{c:'#B91C1C',nm:'',mt:'ملف PDF',ic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>'},
  file:{c:'#5C7038',nm:'',mt:'ملف مرفق',ic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg>'}};
 var urls={};
 function blobUrl(i){
@@ -222,13 +233,16 @@ function board(){
   h+='<div class="tiles">';
   D.items.forEach(function(it,i){var k=KIND[it.kind]||KIND.file;
     h+='<button class="tile" style="--tc:'+k.c+'" onclick="openItem('+i+')"><span class="del" role="button" title="حذف المرفق" onclick="event.stopPropagation();delItem('+i+')">✕</span><span class="ic">'+k.ic+'</span><span class="nm">'+esc(it.label||k.nm||it.name.replace(/\.[^.]+$/,''))+'</span><span class="mt">'+esc(k.mt)+'</span></button>';});
-  h+='<button class="tile add" onclick="$(\'addIn\').click()"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span><span class="nm">إضافة مرفق</span><span class="mt">عرض، أو ملف PDF، أو صورة، أو ورقة عمل</span></button>';
+  h+='<button class="tile add" onclick="$(\'addIn\').click()"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span><span class="nm">إضافة مرفق</span><span class="mt">فيديو، أو PowerPoint، أو Word، أو صورة، أو PDF</span></button>';
   return h+'</div></div>';
 }
 function home(){closePops();penOff();$('view').classList.remove('on');$('vb').innerHTML='';$('body').innerHTML=board();}
 function openItem(i){
-  closePops();var it=D.items[i],u=blobUrl(i);
-  $('vb').innerHTML=/^image\//.test(it.mime)?'<img src="'+u+'" alt="">':'<iframe src="'+u+'" allow="fullscreen; autoplay"></iframe>';
+  closePops();var it=D.items[i],u=blobUrl(i),m=it.mime||'';
+  if(/^image\//.test(m))$('vb').innerHTML='<img src="'+u+'" alt="">';
+  else if(/^video\//.test(m))$('vb').innerHTML='<video src="'+u+'" controls autoplay playsinline></video>';
+  else if(/^text\/html|application\/pdf/.test(m))$('vb').innerHTML='<iframe src="'+u+'" allow="fullscreen; autoplay"></iframe>';
+  else{var k=KIND[it.kind]||KIND.file;$('vb').innerHTML='<div class="ext"><div class="ei" style="background:'+k.c+'">'+esc((it.name.split('.').pop()||'').toUpperCase())+'</div><h3>'+esc(it.label||it.name)+'</h3><p>هذا الملف يُفتح ببرنامجه على جهازك (PowerPoint أو Word أو غيرهما).</p><a href="'+u+'" download="'+esc(it.name)+'">فتح الملف</a></div>';}
   $('view').classList.add('on');inkClear();inkSize();
 }
 
@@ -307,11 +321,15 @@ function endLesson(){
 }
 /* ── تحرير الصفحة: إضافة مرفق، وحذفه، وبيانات الحصة، والحفظ ── */
 function setDirty(v){dirty=v;$('bSave').classList.toggle('dirty',v);$('bSave').title=v?'لديك تعديلات غير محفوظة: اضغط للحفظ':'حفظ الصفحة بمرفقاتها';}
-function kindOf(name,mime){var n=name.toLowerCase(),html=/\.html?$/.test(n);
+var EXT={mp4:'video/mp4',webm:'video/webm',mov:'video/quicktime',m4v:'video/mp4',mp3:'audio/mpeg',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp',svg:'image/svg+xml',pdf:'application/pdf',html:'text/html',htm:'text/html',
+  pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation',ppt:'application/vnd.ms-powerpoint',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',doc:'application/msword',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'};
+function kindOf(name,mime){var n=name.toLowerCase(),e=n.split('.').pop(),html=/\.html?$/.test(n);
+  if(/^(mp4|webm|mov|m4v)$/.test(e))return 'video';if(/^pptx?$/.test(e))return 'ppt';if(/^docx?$/.test(e))return 'word';if(/^(png|jpe?g|gif|webp|svg)$/.test(e))return 'image';
   if(/^ملخ|summary/.test(n))return 'summary';if(/^لعب|game/.test(n))return 'game';if(/^كتاب|book/.test(n))return 'book';if(/^عرض|deck|slide/.test(n))return 'deck';
-  if(/\.pdf$/.test(n)&&/صفحات|درس|lesson|pages/.test(n))return 'pages';return 'file';}
-function mimeOf(f){var n=f.name.toLowerCase();if(/\.html?$/.test(n))return 'text/html';if(/\.pdf$/.test(n))return 'application/pdf';return f.type||'application/octet-stream';}
+  if(e==='pdf')return /صفحات|درس|lesson|pages/.test(n)?'pages':'pdf';return 'file';}
+function mimeOf(f){return EXT[f.name.toLowerCase().split('.').pop()]||f.type||'application/octet-stream';}
 $('addIn').onchange=function(){var fs=[].slice.call(this.files);this.value='';if(!fs.length)return;
+  var mb=fs.reduce(function(a,f){return a+f.size},0)/1048576;if(mb>80&&!confirm('حجم الملفات '+AR(Math.round(mb))+' ميغابايت، فستكبر الصفحة ويبطؤ فتحها وحفظها. هل تريد المتابعة؟'))return;
   Promise.all(fs.map(function(f){return new Promise(function(res){var r=new FileReader();r.onload=function(){res({kind:kindOf(f.name),name:f.name,mime:mimeOf(f),b64:String(r.result).split(',')[1]})};r.readAsDataURL(f);});}))
   .then(function(its){its.forEach(function(it){D.items.push(it)});setDirty(true);home();});};
 function delItem(i){if(!confirm('حذف «'+(D.items[i].label||D.items[i].name)+'» من الصفحة؟'))return;D.items.splice(i,1);urls={};setDirty(true);home();}

@@ -1,5 +1,5 @@
-# يصنع «أداة تحضير الدروس» للمعلّم في ملف واحد: قالب وضع الحصة الحية (الهدية المرفقة)
-# وفي أعلاه تعليماته ودروسه وملاحظاته، وسكربت جمع صفحة الحصة. يُشغَّل في بيئة كلود.
+# يصنع «أداة تحضير الدروس» للمعلّم في ملف واحد: قالب وضع الحصة الحية (ملف ابدأ-هنا المرفق)
+# وفي أعلاه تعليماته ودروسه وقواعده، وسكربتا جلب الدرس وجمع وضع الحصة. يُشغَّل في بيئة كلود.
 # اكتب الاسم في NAME، ونصّ الأداة كاملاً في TOOL_MD، ثم شغّل.
 NAME = "اسم المعلّم"
 TOOL_MD = """# أداة تحضير الدروس
@@ -16,8 +16,12 @@ tpl = next(p for d in UP for p in glob.glob(os.path.join(d, "**", "*.html"), rec
            if 'id="skill"' in read(p) and 'id="data"' in read(p))
 src = read(tpl)
 block = re.search(r'<script type="text/markdown" ' + 'id="skill">(.*?)' + re.escape(END), src, re.S).group(1)
-asm = re.search(FENCE + r"python\n(.*?)" + FENCE, block, re.S).group(1).strip()
-body = (TOOL_MD.strip() + "\n\n## سكربت جمع صفحة الحصة\nشغّله كما هو بعد أن تملأ META فقط.\n\n" + FENCE + "python\n" + asm + "\n" + FENCE + "\n").replace(END, "<\\/script>")
+codes = [c.strip() for c in re.findall(FENCE + r"python\n(.*?)" + FENCE, block, re.S)]
+fetch = next(c for c in codes if "KEY =" in c)
+asm = next(c for c in codes if "META =" in c)
+body = (TOOL_MD.strip()
+        + "\n\n## سكربت جلب ملف الدرس\nضع KEY وFOLDER من «دروسي»، ثم شغّله.\n\n" + FENCE + "python\n" + fetch + "\n" + FENCE
+        + "\n\n## سكربت جمع وضع الحصة الحية\nشغّله كما هو بعد أن تملأ META فقط.\n\n" + FENCE + "python\n" + asm + "\n" + FENCE + "\n").replace(END, "<\\/script>")
 src = re.sub(r'(<script type="text/markdown" ' + 'id="skill">).*?(' + re.escape(END) + ')', lambda m: m.group(1) + "\n" + body + "\n" + m.group(2), src, count=1, flags=re.S)
 tag = '<script type="application/json" ' + 'id="data">'
 i = src.rindex(tag) + len(tag); j = src.index(END, i)
