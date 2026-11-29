@@ -76,6 +76,14 @@ svg{flex:none}
 .tile .ic svg{width:28px;height:28px}
 .tile .nm{font-size:15px;font-weight:800;line-height:1.5}
 .tile .mt{font-size:11px;color:var(--muted);margin-top:auto;line-height:1.7}
+.startf #bar .lb,.startf .tools,.startf .sep{display:none}
+.guide{max-width:620px;margin:0 auto;background:var(--surface);border-radius:24px;padding:30px 28px;text-align:center;color:var(--ink);box-shadow:0 20px 50px rgba(0,0,0,.3)}
+.guide .gi{font-size:54px}
+.guide h2{font-family:var(--disp);font-size:clamp(28px,4vw,38px);font-weight:800;margin-top:4px}
+.guide .gs{color:var(--muted);font-weight:700;margin-bottom:18px}
+.guide .gw{font-size:17px;font-weight:800;margin-bottom:12px}
+.guide ol{list-style:arabic-indic;text-align:start;display:inline-block;padding-inline-start:24px;font-size:17px;font-weight:700;line-height:2.1}
+.guide .gn{margin-top:14px;font-size:14px;color:var(--muted);font-weight:700;line-height:1.9}
 .empty{max-width:560px;margin:0 auto 16px;text-align:center;background:rgba(255,253,249,.1);border:2px dashed rgba(251,248,240,.35);border-radius:20px;padding:22px 24px;color:#FBF8F0}
 .empty h3{font-size:17px;font-weight:800;margin-bottom:6px}.empty p{font-size:13px;opacity:.8;line-height:1.9}
 .tile .del{position:absolute;top:10px;inset-inline-end:10px;width:26px;height:26px;border-radius:50%;background:var(--card);border:1px solid var(--border);color:var(--red-d);font-size:13px;line-height:24px;text-align:center;opacity:0;transition:.15s}
@@ -211,7 +219,8 @@ svg{flex:none}
 <script>
 var SRC='<!DOCTYPE html>\n'+document.documentElement.outerHTML;
 var D=JSON.parse(document.getElementById('data').textContent);D.items=D.items||[];
-var HAS_SKILL=/\S/.test(document.getElementById('skill').textContent);
+var SKILL_TXT=document.getElementById('skill').textContent,HAS_SKILL=/\S/.test(SKILL_TXT);
+var FILE_KIND=!HAS_SKILL?'':/^\s*#\s*ابدأ هنا/.test(SKILL_TXT)?'start':'tool';
 var dirty=false;
 var $=function(id){return document.getElementById(id)};
 var AR=function(n){return String(n).replace(/\d/g,function(d){return '٠١٢٣٤٥٦٧٨٩'[d]})};
@@ -241,7 +250,10 @@ function board(){
   var date=new Date().toLocaleDateString('ar-OM-u-nu-arab',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
   var obj=(D.objectives||[]).length?'<div class="obj">🎯 '+D.objectives.slice(0,3).map(esc).join(' · ')+'</div>':'';
   var h='<div class="launch"><div class="head"><div class="title">'+esc(D.title||'الحصة الحية')+'</div><div class="date">'+date+(D.unit?' · '+esc(D.unit):'')+'</div>'+obj+'</div>';
-  if(!D.items.length)h+=HAS_SKILL?'<div class="empty"><h3>أهلاً بك في وضع الحصة الحية 🎁</h3><p>أضف مرفقات درسك بزرّ «إضافة مرفق»، واكتب بيانات الحصة، ثم «حفظ».<br>أو أرفقه لكلود في محادثة درسك، فيملؤه لك بالمخرجات.</p></div>':'<div class="empty"><h3>لا مرفقات لهذا الدرس بعد</h3><p>اضغط «إضافة مرفق» لإضافة ملفاتك، ثم «حفظ».</p></div>';
+  if(!D.items.length&&FILE_KIND==='start')return '<div class="launch"><div class="guide"><div class="gi">📎</div><h2>ملف البداية</h2><p class="gs">ورشة «توظيف كلود للمعلّمين»</p>'
+    +'<p class="gw">هذا الملف لا يُستعمل هنا… مكانه <b>داخل كلود</b>:</p><ol><li>افتح <b dir="ltr">claude.ai</b> وابدأ <b>محادثة جديدة</b></li><li>اضغط <b>+</b> وأرفق هذا الملف</li><li>اكتب: <b>«ابدأ»</b></li></ol>'
+    +'<p class="gn">وسيسألك كلود عن اسمك وصفوفك ومادتك، ثم يجلب درسك ويبدأ العمل معك.</p></div></div>';
+  if(!D.items.length)h+=FILE_KIND==='tool'?'<div class="empty"><h3>🧰 أداة تحضير الدروس</h3><p>أرفق هذا الملف في محادثة جديدة مع كلود، واذكر اسم الدرس، فتأتيك حصّتك جاهزة.<br>ويمكنك أيضاً إضافة مرفقات هنا بنفسك، ثم «حفظ».</p></div>':'<div class="empty"><h3>لا مرفقات لهذا الدرس بعد</h3><p>اضغط «إضافة مرفق» لإضافة ملفاتك، ثم «حفظ».</p></div>';
   else h+='<div class="launch-h">مرفقات الدرس — اضغط لعرضها بملء الشاشة</div>';
   h+='<div class="tiles">';
   D.items.forEach(function(it,i){var k=KIND[it.kind]||KIND.file;
@@ -373,7 +385,7 @@ function lines(v){return v.split('\n').map(function(s){return s.trim()}).filter(
 function fillInfo(){$('fTitle').value=D.title||'';$('fSubject').value=D.subject||'';$('fCls').value=D.cls||'';$('fUnit').value=D.unit||'';$('fObj').value=(D.objectives||[]).join('\n');$('fStu').value=(D.students||[]).join('\n');}
 function applyInfo(){D.title=$('fTitle').value.trim();D.subject=$('fSubject').value.trim();D.cls=$('fCls').value.trim();D.unit=$('fUnit').value.trim();D.objectives=lines($('fObj').value);D.students=lines($('fStu').value);
   picked=[];setDirty(true);heading();home();}
-function heading(){$('clsNm').textContent=[D.cls,D.subject].filter(Boolean).join(' · ')||'الحصة الحية';$('lesNm').textContent=D.title||'';document.title=D.title?'حصة: '+D.title:'الحصة الحية';}
+function heading(){if(FILE_KIND==='start'&&!D.items.length){document.body.classList.add('startf');$('clsNm').textContent='ورشة توظيف كلود';$('lesNm').textContent='ملف البداية';document.title='ابدأ هنا · ورشة توظيف كلود للمعلّمين';return;}document.body.classList.remove('startf');$('clsNm').textContent=[D.cls,D.subject].filter(Boolean).join(' · ')||'الحصة الحية';$('lesNm').textContent=D.title||'';document.title=D.title?'حصة: '+D.title:'الحصة الحية';}
 function savePage(){closePops();
   var open='<script type="application/json" '+'id="data">',i=SRC.lastIndexOf(open),j=SRC.indexOf('<\/script>',i);
   var json=JSON.stringify(D).replace(/</g,'\\u003c');
