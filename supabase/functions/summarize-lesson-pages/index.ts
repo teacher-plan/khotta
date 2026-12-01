@@ -86,15 +86,19 @@ Deno.serve(async (req) => {
 
     const model = ensureVision(st.model_summary || st.vision_model || "google/gemini-2.5-flash", "google/gemini-2.5-flash");
 
+    const hasAct = images.some((u: string) => /-ab\/p\d+\.jpg/.test(String(u)));
     const system = [
       "أنت مساعد بحث تربوي دقيق. أمامك صفحات درس واحد من كتاب طالب معتمد في سلطنة عُمان (منهج كامبردج).",
       "اقرأ الصفحات بدقّة تامة واستخرج ملخصاً نصياً كثيفاً بمحتواها الفعلي حصراً — لا تُضف أي معلومة من عندك ولا من معرفة عامة.",
       "اكتب: المفاهيم الأساسية بالترتيب، الأمثلة والأرقام والقواعد كما وردت حرفياً، الأنشطة أو التمارين الموجودة في الصفحات، وأي مصطلحات أو تعريفات نصّت عليها الصفحات.",
       "الملخص نصّ متصل بالعربية الفصحى بلا عناوين JSON — فقرات قصيرة مباشرة، بلا حشو ولا تعليق، ~250-450 كلمة.",
+      ...(hasAct ? ["آخر الصور (المعلَّمة أدناه) صفحات «كتاب النشاط» لهذا الدرس: اختم الملخص بفقرة تبدأ بـ«كتاب النشاط:» تذكر تمارينه وأنشطته بأرقامها وما يطلبه كل تمرين، ليستعملها المعلّم في التحضير والتقويم."] : []),
     ].join("\n");
 
     const userMsg = `الصف: ${grade} | المادة: ${subject}${unit ? " | الوحدة: " + unit : ""} | الدرس: ${lesson}`;
-    const userContent: unknown[] = [{ type: "text", text: userMsg }];
+    const actCount = images.filter((u: string) => /-ab\/p\d+\.jpg/.test(String(u))).length;
+    const userMsgFull = actCount ? `${userMsg}\nالصور: ${images.length - actCount} من كتاب الطالب ثم ${actCount} من كتاب النشاط.` : userMsg;
+    const userContent: unknown[] = [{ type: "text", text: userMsgFull }];
     for (const u of images) userContent.push({ type: "image_url", image_url: { url: u } });
 
     const r = await orFetch("https://openrouter.ai/api/v1/chat/completions", {

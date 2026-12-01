@@ -9843,13 +9843,18 @@ async function c1BookSummary(lessonId,grade,subject,unitName,lessonName){
   const cached=c1Asset(lessonId).book_summary;
   // الإنجليزية: ملخّصٌ قديم كُتب بالعربية (قبل تعليمات المادة) يُهمَل ويُعاد بالإنجليزية
   const enStale=cached&&/إنجليزي|انجليزي|english/i.test(String(subject||''))&&(String(cached).match(/[\u0600-\u06FF]/g)||[]).length>String(cached).length*0.3;
-  if(cached&&!enStale)return cached;
+  // كتاب النشاط (١ ديسمبر): ملخّصٌ كُتب قبل إضافة صفحات النشاط يُعاد مرةً واحدة ليشملها،
+  // وإلا ظلّ التحضير يقرأ الملخّص القديم بلا تمارين كتاب النشاط
+  const asset=c1Asset(lessonId);
+  if(cached&&!enStale&&asset.book_summary_ab)return cached;
   const images=await c1LessonBookImages(grade,subject,unitName,lessonName);
-  if(!images||!images.length)return null;
+  const hasAct=!!(images&&images.some(u=>/-ab\/p\d+\.jpg/.test(u)));
+  if(cached&&!enStale&&!hasAct)return cached;
+  if(!images||!images.length)return cached||null;
   try{
     const{data,error}=await sb.functions.invoke('summarize-lesson-pages',{body:{grade:String(grade),subject,unit:unitName,lesson:lessonName,images}});
-    if(error||!data||!data.summary)return null;
-    await c1AssetSet(lessonId,{book_summary:data.summary});
+    if(error||!data||!data.summary)return cached||null;
+    await c1AssetSet(lessonId,hasAct?{book_summary:data.summary,book_summary_ab:true}:{book_summary:data.summary});
     try{mmPrebuild(grade,subject,unitName,lessonName);}catch(_){}
     return data.summary;
   }catch(e){return null;}
