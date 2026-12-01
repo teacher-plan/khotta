@@ -57,7 +57,10 @@ export async function bookExtract(admin: Any, st: Record<string, string>, apiKey
   images: string[], meta: { grade: string | number; subject: string; userId?: string }): Promise<Any | null> {
   const key = bookKey(cur.id);
   const cached = await readCache(admin, key);
-  if (cached && cached.v === extractVersionFor(meta.subject) && cached.summary) return cached;
+  // كتاب النشاط (١ ديسمبر): صفحاته تأتي بعد صفحات كتاب الطالب ومسارها ينتهي بـ -ab/. مستخلصٌ
+  // قديم بلا نشاطٍ يُعاد مرةً واحدة للمنصّة كلها حين تصل صفحات النشاط، فيقرأها كل تحضيرٍ بعدها
+  const actN = images.filter((u) => /-ab\/p\d+\.jpg/.test(String(u))).length;
+  if (cached && cached.v === extractVersionFor(meta.subject) && cached.summary && (cached.act || !actN)) return cached;
   if (!images.length) return null;
   const model = ensureVision(st.model_book_extract || st.model_summary || st.vision_model || "google/gemini-2.5-flash", "google/gemini-2.5-flash");
   const system = [
@@ -69,6 +72,7 @@ export async function bookExtract(admin: Any, st: Record<string, string>, apiKey
     "٢) exam: مستخلص مفصّل يكفي معلّماً لكتابة أسئلة اختبار من هذا الدرس دون رؤية الصفحات — انقل كل الأمثلة المحلولة بخطواتها، وكل التمارين بنصّها وأعدادها وأجزائها، وصِف الأشكال والجداول بقيمها. لا تختصر التمارين.",
     "الحقل الذي لا يرد في الصفحات اتركه فارغاً (\"\" أو []).",
     `شكل exam: ${JSON.stringify(EXAM_SHAPE)}`,
+    ...(actN ? [`آخر ${actN} صور صفحات «كتاب النشاط» لهذا الدرس: اختم summary بفقرة تبدأ بـ«كتاب النشاط:» تذكر تمارينه وما يطلبه كل تمرين، وانقل تمارينه كاملةً في exam مع تمارين كتاب الطالب مسبوقةً بـ«كتاب النشاط».`] : []),
   ].join("\n");
   const content: Any[] = [{ type: "text", text: `الصف: ${meta.grade} | المادة: ${meta.subject} | الوحدة: ${cur.unit} | الدرس: ${cur.lesson}` }];
   for (const u of images.slice(0, 20)) content.push({ type: "image_url", image_url: { url: u } });
@@ -85,7 +89,7 @@ export async function bookExtract(admin: Any, st: Record<string, string>, apiKey
   if (meta.userId) await logAiCost(admin, meta.userId, "book-extract", "text", model, j?.usage);
   const p = parseAiJson(String(j?.choices?.[0]?.message?.content || ""));
   if (!p.ok || !p.value || typeof p.value.summary !== "string" || !p.value.summary.trim()) return null;
-  const out = { v: extractVersionFor(meta.subject), lesson: cur.lesson, unit: cur.unit, summary: p.value.summary.trim(), exam: p.value.exam || {}, model, at: new Date().toISOString(), pages: images.length };
+  const out = { v: extractVersionFor(meta.subject), lesson: cur.lesson, unit: cur.unit, summary: p.value.summary.trim(), exam: p.value.exam || {}, model, at: new Date().toISOString(), pages: images.length, act: actN || 0 };
   await admin.storage.from("library-files").upload(key, new Blob([JSON.stringify(out)], { type: "application/json" }), { upsert: true, contentType: "application/json" });
   return out;
 }
