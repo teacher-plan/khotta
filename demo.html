@@ -7342,7 +7342,7 @@ let _demoBusyGuard=null;
 const ADMIN_WA='96876787595';   // رقم إدارة المنصّة بصيغة دولية بلا +
 // ختم النسخة — تكتبه GitHub Actions عند كل نشر. الصفحة تُخزَّن في عامل الخدمة،
 // فقد تعمل المعلّمة على نسخةٍ قديمة وتُبلّغ عن علّةٍ أُصلحت. الختم يحسم ذلك.
-const KH_BUILD='41c6cd1';
+const KH_BUILD='e507fec';
 let acctRoster={},acctCls=null,acctDelCls=new Set();
 function acctRenderRoster(){
   const grid=document.getElementById('roster-cls-grid');
@@ -7920,6 +7920,7 @@ function cy1Flush(){
       // يبقى متّسخاً: تصفيرُه قبل التأكّد كان يجعل التطبيق يظنّ نفسه محفوظاً،
       // فتموت التعديلات في الذاكرة عند أول تحديثٍ للصفحة.
       _cy1Dirty=true;
+      if(c1OffNetErr(e)){ok=true;c1OffKeepLocal();return;}
       const m=String((e&&e.message)||e||'');
       // تشخيصٌ صادق: انتهاءُ الجلسة ليس ضعفَ اتصال، والمعلّمة كانت تُعيد
       // المحاولة على شبكةٍ سليمة بلا فائدة لأن الرسالة أرشدتها خطأً.
@@ -7989,6 +7990,9 @@ function cy1Save(partial,busyText){
   Object.keys(partial||{}).forEach(k=>_cy1Touched.add(k));
   profile={...profile,...partial,updated_at:new Date().toISOString()};
   _cy1Dirty=true;
+  // انقطع الإنترنت أثناء العمل (شبكة الفصل): يُحفظ على الجهاز فوراً ويُرفع عند عودته —
+  // ولو أُغلقت الصفحة قبلها يُرفع مدموجاً عند أول فتحٍ متّصل (c1OffMergePending)
+  if(!navigator.onLine){c1OffKeepLocal();return Promise.resolve(true);}
   // بلا busyText صريح: حفظٌ خلفيٌّ (كالنجوم) يُحدَّث محلياً فوراً بلا حجب الشاشة،
   // فتضغط المعلمة نجمةً بعد نجمةٍ بسرعة دون أن يعترضها مؤشر تحميل
   if(busyText)cyBusy(busyText);
@@ -8066,7 +8070,16 @@ function c1OffBar(){
   b.innerHTML=on?'عاد الاتصال — '+khG('اضغطي','اضغط')+' للمزامنة':'بلا إنترنت — المحفوظ على الجهاز متاح';
   b.onclick=on?()=>location.reload():null;
 }
-window.addEventListener('online',()=>{if(C1_OFF)c1OffBar();});
+window.addEventListener('online',()=>{if(C1_OFF)c1OffBar();else if(_cy1Dirty&&currentUser&&!KH_DEMO)setTimeout(cy1Flush,1500);});
+// حفظٌ على الجهاز حين لا يصل الخادم (الغياب والنجوم وغيرها): نسخةٌ معلَّقة بما مسّه الجهاز
+let _c1KeepHint=false;
+function c1OffKeepLocal(){
+  if(!_c1OffLoaded)_c1OffLoaded=_cy1Loaded||null;
+  c1OffSnap(true);
+  if(!_c1KeepHint){_c1KeepHint=true;toast('لا يوجد إنترنت — حُفظ على الجهاز ويُرفع تلقائياً عند عودته');}
+  clearTimeout(_cy1RetryTimer);
+  _cy1RetryTimer=setTimeout(()=>{if(_cy1Dirty&&currentUser&&navigator.onLine)cy1Flush();},15000);
+}
 window.addEventListener('offline',()=>{if(C1_OFF)c1OffBar();});
 
 // ── الملفات ──
