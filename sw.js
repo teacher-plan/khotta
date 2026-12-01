@@ -82,22 +82,34 @@ self.addEventListener('fetch', e => {
 
   // لا نخزّن صفحة إلا بعد قراءتها كاملة والتأكد من سلامتها —
   // يمنع تسميم الكاش بنسخة مبتورة إذا انقطع التنزيل في المنتصف
-  const MIN_HTML_BYTES = 200000; // صفحتنا ~1MB؛ أقل من هذا = مبتورة
+  // ٢ ديسمبر: كان الحدّ ٢٠٠ك لكل صفحة، فصفحة الدخول (index.html ٣ك، تحوّل إلى المنصّة)
+  // وصفحة الترويج لا تُخزَّنان أبداً، بل تُحذف نسختهما المخزّنة عند التثبيت — فمن فتح
+  // khotati.com أو أيقونة الشاشة الرئيسية بلا إنترنت رأى صفحةً بيضاء رغم أن المنصّة مخزّنة.
+  // الآن: الصفحة سليمة إن انتهت بـ </html>، والمنصّة نفسها (cycle1) تبقى بحدّها الكبير.
+  const MIN_APP_BYTES = 200000; // cycle1/manager ~1-2MB؛ أقل من هذا = مبتورة
+  const htmlComplete = (path, buf) => {
+    if (/\/(cycle1|manager)\.html$/.test(path) && buf.byteLength < MIN_APP_BYTES) return false;
+    if (buf.byteLength < 500) return false;
+    const tail = new TextDecoder().decode(buf.slice(Math.max(0, buf.byteLength - 4000)));
+    return /<\/html>\s*$/i.test(tail);
+  };
+  const pathOf = (r) => { try { return new URL(typeof r === 'string' ? r : r.url, self.location.href).pathname; } catch (_) { return ''; } };
   const cacheFullHtml = async (request, fresh) => {
     try {
       if (!fresh || !fresh.ok) return;
       const buf = await fresh.clone().arrayBuffer();
-      if (buf.byteLength < MIN_HTML_BYTES) return; // مبتورة — لا تُخزَّن
+      if (!htmlComplete(pathOf(request), buf)) return; // مبتورة — لا تُخزَّن
       const c = await caches.open(CACHE_NAME);
       await c.put(request, new Response(buf, { status: 200, headers: fresh.headers }));
     } catch (_) { /* التخزين اجتهادي */ }
   };
   const validCached = async (request) => {
-    const hit = await caches.match(request);
+    // ignoreSearch: الرابط نفسه بـ ?ref= أو ?ts= (روابط التفعيل والرسائل) يجد نسخته بلا إنترنت
+    const hit = await caches.match(request) || await caches.match(request, { ignoreSearch: true });
     if (!hit) return null;
     try {
       const buf = await hit.clone().arrayBuffer();
-      if (buf.byteLength < MIN_HTML_BYTES) {
+      if (!htmlComplete(pathOf(request), buf)) {
         (await caches.open(CACHE_NAME)).delete(request); // نسخة فاسدة قديمة — تُحذف
         return null;
       }
@@ -119,7 +131,9 @@ self.addEventListener('fetch', e => {
         cacheFullHtml(req, fresh);
         return fresh;
       });
-      if (!cached) return refresh.catch(() => Response.error());
+      // لا نسخة لهذه الصفحة بلا إنترنت: الجذر يفتح المنصّة المخزّنة مباشرةً (هي تدخل بنسخة الجهاز)
+      const fallback = async () => (isRoot ? await validCached('/cycle1.html') : null) || Response.error();
+      if (!cached) return refresh.catch(fallback);
       const timeout = new Promise(r => setTimeout(() => r(null), 3500));
       const fresh = await Promise.race([refresh.catch(() => null), timeout]);
       return (fresh && fresh.ok) ? fresh : cached;
