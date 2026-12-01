@@ -24,7 +24,9 @@ export async function curFor(admin: Any, grade: string | number, subject: string
   let q = admin.from("curriculum").select("id,semester,unit,lesson,sort,page,book_no").eq("grade", Number(grade)).eq("subject", subject).eq("lesson", lesson);
   if (semester) q = q.eq("semester", semester);
   const { data } = await q;
-  const rows: Any[] = data || [];
+  // الدرس نفسه قد يتكرّر في كتاب النشاط (book_no ٢): كتاب الطالب أولاً دائماً، وإلا
+  // التُقط صفّ النشاط فاستُخرجت صفحات كتاب الطالب بأرقام صفحات النشاط
+  const rows: Any[] = (data || []).slice().sort((a: Any, b: Any) => (a.book_no || 1) - (b.book_no || 1));
   return rows.find((c) => !unit || c.unit === unit) || rows[0] || null;
 }
 
@@ -113,9 +115,10 @@ export async function lessonBookImages(admin: Any, cur: Any, grade: string | num
 export async function guideContextFor(admin: Any, st: Record<string, string>, apiKey: string,
   grade: string, subject: string, unit: string, lesson: string, semester: string): Promise<string> {
   try {
-    let q = admin.from("curriculum").select("id,semester,unit,lesson").eq("grade", grade).eq("subject", subject).eq("lesson", lesson);
+    let q = admin.from("curriculum").select("id,semester,unit,lesson,book_no").eq("grade", grade).eq("subject", subject).eq("lesson", lesson);
     if (semester) q = q.eq("semester", semester);
-    const { data: curs } = await q;
+    const { data: curs0 } = await q;
+    const curs = (curs0 || []).slice().sort((a: Any, b: Any) => (a.book_no || 1) - (b.book_no || 1));   // كتاب الطالب قبل النشاط
     const cur = (curs || []).find((c: { unit: string }) => !unit || c.unit === unit) || (curs || [])[0];
     if (!cur) return "";
     const { data: guide } = await admin.from("teacher_guides").select("id,base_path,page_count,offset_pages,toc")

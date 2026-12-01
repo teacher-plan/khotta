@@ -73,6 +73,7 @@ Deno.serve(async (req) => {
       .eq("semester", guide.semester)
       .eq("grade", guide.grade)
       .eq("subject", guide.subject)
+      .or("book_no.is.null,book_no.eq.1")   // دروس كتاب الطالب وحدها: صفوف كتاب النشاط تكرارٌ لها بأسمائها نفسها
       .order("sort", { ascending: true });
     if (cErr || !curRows || !curRows.length) {
       await admin.from("teacher_guides").update({ status: "index_failed" }).eq("id", guideId);
