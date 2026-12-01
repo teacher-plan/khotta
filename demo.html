@@ -9787,18 +9787,27 @@ function planFindLesson(id){
   return null;
 }
 // روابط صور صفحات الدرس من الكتاب المقطَّع (إن رُفع) — يفحص كل كتب الحلقة الأولى الثلاثة للمادة
-async function c1LessonBookImages(grade,subject,unitName,lessonName){
+// opts.split: يُعيد {book,act} منفصلين (الحصة الحية: بلاطةٌ لكل كتاب)، وكتاب النشاط حتى ١٢ صفحة.
+// بلا opts يبقى السلوك كما هو: مصفوفةٌ واحدة (الطالب ثم ٤ صفحات نشاط) لنداءات الذكاء الاصطناعي.
+async function c1LessonBookImages(grade,subject,unitName,lessonName,opts){
   try{
     const semester=profile.semester||'الفصل الأول';
     const curRows=await c1Curriculum(semester,subject,grade,'unit,lesson,sort,page,book_no');
     if(!curRows||!curRows.length)return null;
     // كل الكتب التي فيها الدرس (كتاب الطالب أولاً ثم كتاب النشاط)، بلا تجاوز عشرين صفحة
     const bookNos=[...new Set(curRows.map(r=>r.book_no||1))].sort((a,b)=>a-b);
-    const images=[],seen={};
+    const split=!!(opts&&opts.split);
+    const images=[],seen={},act=[];
+    // كتاب النشاط = كتابٌ ثانٍ يتكرّر فيه الدرس نفسه بعد كتاب الطالب (الإنجليزية ٥: Activity Book).
+    // أما «الجزء الثاني» (أحب لغتي، ديني حياتي، المفيد ١١) فدروسه لا توجد في الكتاب الأول: هو
+    // تكملة كتاب الطالب، فلا يُقصّ إلى ٤ صفحات ولا يُعرض بلاطة «كتاب النشاط» (١ ديسمبر: تحقّقٌ من الأغلفة).
+    let inFirst=false;
     for(const bookNo of bookNos){
       const rowsB=curRows.filter(r=>(r.book_no||1)===bookNo);
       const row=rowsB.find(r=>r.unit===unitName&&r.lesson===lessonName);
       if(!row)continue;
+      const isAct=bookNo>1&&inFirst;
+      if(bookNo===bookNos[0])inFirst=true;
       const start=parseInt(row.page);if(!start)continue;
       const bs=await c1Ref('book_sources',`${semester}|${subject}|${grade}|${bookNo}`,async()=>{
         const{data,error}=await sb.from('book_sources').select('*').eq('grade',String(grade)).eq('subject',subject).eq('semester',semester).eq('book_no',bookNo).maybeSingle();
@@ -9810,16 +9819,18 @@ async function c1LessonBookImages(grade,subject,unitName,lessonName){
       // قصص Graded readers في آخر كتاب النشاط تكسر تتابع الصفحات)
       const nexts=rowsB.map(r=>parseInt(r.page)).filter(n=>n&&n>start);
       let end=nexts.length?Math.min(...nexts)-1:pageCount;
-      if(bookNo>1)end=Math.min(end,start+3);   // كتاب النشاط: صفحات قليلة لكل درس
+      if(isAct)end=Math.min(end,start+(split?11:3));   // كتاب النشاط: صفحات قليلة لكل درس (١٢ في الحصة الحية)
       if(end<start)end=start;
       const pub=sheet=>sb.storage.from('library-files').getPublicUrl(base+'/p'+sheet+'.jpg').data.publicUrl;
       // عشرون: الحدّ نفسه في summarize-lesson-pages. لو زاد أحدهما عن الآخر
       // قُصّت الصفحات في الطرف الأضيق صامتةً وخرج الملخّص ناقصاً بلا إشارة.
-      for(let bp=start;bp<=end&&images.length<20;bp++){
+      const dst=split&&isAct?act:images;
+      for(let bp=start;bp<=end&&dst.length<20;bp++){
         const sheet=bp+offset-1;if(sheet<1||sheet>pageCount)continue;
-        const u=pub(sheet);if(seen[u])continue;seen[u]=1;images.push(u);
+        const u=pub(sheet);if(seen[u])continue;seen[u]=1;dst.push(u);
       }
     }
+    if(split)return(images.length||act.length)?{book:images,act}:null;
     if(images.length)return images;
     return null;
   }catch(e){return null;}
@@ -16149,14 +16160,14 @@ function starStageClose(){document.getElementById('star-stage').classList.remove
 
 // ═══════════ وضع الحصة الحية — لوحة تحكم ثابتة + مساحة عرض المرفقات ═══════════
 let liveCtx=null,liveTimerSec=300,liveTimerRunning=false,liveTimerHandle=null,_liveShuffleT=null;
-let _liveBook=null,_liveBookAt=-1,_liveBookLoading=false,_liveBookError=false;
+let _liveBook=null,_liveAct=null,_lvActOn=false,_liveBookAt=-1,_liveBookLoading=false,_liveBookError=false;
 function liveOpenFromBtn(btn){liveOpen(btn.dataset.c,btn.dataset.s,btn.dataset.l||null);}
 function liveOpen(classId,subject,lessonId){
   const cls=starClassObj(classId);
   if(!cls)return;
   const g=c1GradeOf(classId);
   liveCtx={classId,subject,lessonId:lessonId||null,grade:(g&&g.num)||planGrade};
-  _liveBook=null;_liveBookAt=-1;_liveBookLoading=false;_liveBookError=false;
+  _liveBook=null;_liveAct=null;_liveBookAt=-1;_liveBookLoading=false;_liveBookError=false;
   const l=lessonId?planFindLesson(lessonId):null;
   document.getElementById('live-cls-nm').textContent=cls.name+' · '+subject;
   khSfxLoad();try{if(gmAC&&gmAC.state==='suspended')gmAC.resume();}catch(e){}
@@ -16295,7 +16306,7 @@ function liveSwitchClass(classId){
   liveCtx.classId=classId;liveCtx.grade=grade;
   if(!sameGrade){
     liveCtx.lessonId=null;
-    _liveBook=null;_liveBookAt=-1;_liveBookLoading=false;_liveBookError=false;
+    _liveBook=null;_liveAct=null;_liveBookAt=-1;_liveBookLoading=false;_liveBookError=false;
     document.getElementById('live-lesson-nm').textContent='';
     liveRenderLauncher();
   }
@@ -16322,14 +16333,15 @@ async function liveLoadBook(){
     // "يجري تحضيرها" ولا حتى زر إعادة المحاولة يقدر يكسر القفل (سطر أعلاه:
     // return مبكر طالما _liveBookLoading صحيح)
     const imgs=await Promise.race([
-      c1LessonBookImages(liveCtx.grade,liveCtx.subject,l.unit,l.name),
+      c1LessonBookImages(liveCtx.grade,liveCtx.subject,l.unit,l.name,{split:true}),
       new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),12000))
     ]);
     if(liveCtx&&liveCtx.lessonId===forLesson){
-      _liveBook=imgs||[];
+      // كتاب الطالب وكتاب النشاط منفصلان: لكلٍّ بلاطته وعدد صفحاته
+      _liveBook=(imgs&&imgs.book)||[];_liveAct=(imgs&&imgs.act)||[];
       // فشلٌ صامت سابقاً: لا صفحات ولا رسالة، فتظنّ المعلمة أن المرفق ما يزال يُحضَّر إلى الأبد.
       // الآن كل فشلٍ (مصدرٌ ناقص/خطأ شبكة/مهلة) يظهر برسالةٍ صريحة بدل الاختفاء بصمت.
-      if(!_liveBook.length)_liveBookError=true;
+      if(!_liveBook.length&&!_liveAct.length)_liveBookError=true;
       // القفل يُرفع قبل الرسم لا بعده: liveRenderLauncher يفحص _liveBookLoading
       // قبل _liveBookError، فلو رسمنا والقفل قائم ظلّت البلاطة على «يجري
       // تحضيرها…» ولم يظهر زر إعادة المحاولة أبداً.
@@ -16337,7 +16349,7 @@ async function liveLoadBook(){
       liveRenderLauncher();
     }
   }catch(e){
-    if(liveCtx&&liveCtx.lessonId===forLesson){_liveBook=[];_liveBookError=true;_liveBookLoading=false;liveRenderLauncher();}
+    if(liveCtx&&liveCtx.lessonId===forLesson){_liveBook=[];_liveAct=[];_liveBookError=true;_liveBookLoading=false;liveRenderLauncher();}
   }
   finally{_liveBookLoading=false;}
 }
@@ -16373,6 +16385,7 @@ function liveRenderLauncher(){
   if(id){
     const st=planGet(id);
     if(_liveBook&&_liveBook.length)tiles.push({c:'#8A5030',ic:'book',nm:'صفحات الكتاب',mt:egArNum(_liveBook.length)+' صفحة من كتاب الطالب',fn:'liveOpenBook()'});
+    if(_liveAct&&_liveAct.length)tiles.push({c:'#2F6B5E',ic:'pen',nm:'كتاب النشاط',mt:egArNum(_liveAct.length)+' صفحة من كتاب النشاط',fn:'liveOpenAct()'});
     else if(_liveBookLoading)tiles.push({c:'#8A5030',ic:'book',nm:'صفحات الكتاب',mt:'يجري تحضيرها…',dis:true});
     else if(_liveBookError)tiles.push({c:'#8A5030',ic:'book',nm:'صفحات الكتاب',mt:'تعذّر تحضيرها — '+khG('اضغطي','اضغط')+' لإعادة المحاولة',fn:'liveRetryBook()'});
     if(st.info_url)tiles.push({c:'#C8A03C',ic:'info',nm:'ملخص الدرس',mt:'إنفوجرافيك بمقاس الشاشة',fn:'liveOpenInfo()'});
@@ -16520,16 +16533,25 @@ let _lvImgPages=null;
 function _lvPg(){return _lvImgPages||_liveBook||[];}
 function liveOpenImage(title,url){
   if(!liveSrcOk(url)){toast('رابط الصورة غير صالح',true);return;}
-  _lvImgPages=[url];
+  _lvImgPages=[url];_lvActOn=false;
   _liveBookAt=0;_liveBookZoom=1;_liveBookPanX=0;_liveBookPanY=0;
   _lvStrokes={};_lvCurStroke=null;_lvPenOn=false;_lvPenErasing=false;
   liveViewOpen(title,'',true);
   document.getElementById('lv-pages').classList.add('imgmode');
   liveBookRender();
 }
+// كتاب النشاط في العارض نفسه بنشراته وتكبيره وقلمه (يُفتح من اليسار في الإنجليزية كالكتاب)
+function liveOpenAct(){
+  if(!_liveAct||!_liveAct.length)return;
+  _lvImgPages=_liveAct;_lvActOn=true;
+  _liveBookAt=0;_liveBookZoom=1;_liveBookPanX=0;_liveBookPanY=0;
+  _lvStrokes={};_lvCurStroke=null;_lvPenOn=false;_lvPenErasing=false;
+  liveViewOpen('كتاب النشاط','',true);
+  liveBookRender();
+}
 function liveOpenBook(){
   if(!_liveBook||!_liveBook.length)return;
-  _lvImgPages=null;
+  _lvImgPages=null;_lvActOn=false;
   _liveBookAt=0;_liveBookZoom=1;_liveBookPanX=0;_liveBookPanY=0;
   _lvStrokes={};_lvCurStroke=null;_lvPenOn=false;_lvPenErasing=false;
   liveViewOpen('صفحات الكتاب','',true);
@@ -16544,7 +16566,7 @@ function liveBookRender(){
   const img=(i)=>`<img src="${escAttr(P[i])}" alt="صفحة ${i+1}" draggable="false">`;
   // الترتيب واحدٌ في الحالتين (الأقدم أولاً)، والاتجاه هو ما يقلبه: الحاوية
   // ترث rtl من الصفحة فيظهر أوّلُ عنصرٍ يميناً، و.ltr تجعله يساراً.
-  body.innerHTML=`<div class="lv-spread${one?' one':''}${_lvLtr()&&!_lvImgPages?' ltr':''}" style="--z:${_liveBookZoom};--px:${_liveBookPanX}px;--py:${_liveBookPanY}px">`
+  body.innerHTML=`<div class="lv-spread${one?' one':''}${_lvLtr()&&(!_lvImgPages||_lvActOn)?' ltr':''}" style="--z:${_liveBookZoom};--px:${_liveBookPanX}px;--py:${_liveBookPanY}px">`
     +(one?img(a):img(a)+img(b))
     +`<canvas class="lv-ink${_lvPenOn?' on':''}" id="lv-ink"></canvas></div>`;
   body.classList.toggle('zoomed',_liveBookZoom>1);
