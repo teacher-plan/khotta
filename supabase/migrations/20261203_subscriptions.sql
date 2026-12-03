@@ -199,3 +199,8 @@ begin
   end if;
   return (select jsonb_object_agg(key,value) from ai_settings where key like 'sub_%' or key='budget_omr_trainee');
 end $$;
+
+-- ١١) (٣ ديسمبر — قرار الأستاذ عيسى) عدد مقاعد العرض أداةٌ تسويقية لا قيدٌ فعلي: سعر الكاملة دائماً سعر العرض
+--     المضبوط في الإعدادات، والدفع الوحيد حالياً بالتحويل عبر رقم الهاتف.
+insert into public.ai_settings(key,value) values('sub_pay_info','التحويل عبر رقم الهاتف: 90978692') on conflict(key) do update set value=excluded.value;
+-- (submit_subscription: v_price := full_price للكاملة دون مقارنة المقاعد — النسخة المطبَّقة في القاعدة)

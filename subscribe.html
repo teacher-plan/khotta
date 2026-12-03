@@ -141,7 +141,7 @@ function normPhone(p){let d=toLatin(p).replace(/\D/g,'');if(d.startsWith('00968'
 function refCode(){try{const raw=localStorage.getItem('kh_ref_code');if(!raw)return null;if(raw[0]!=='{')return raw.trim()||null;const o=JSON.parse(raw);return o&&o.c&&Date.now()-o.t<30*864e5?o.c:null;}catch(e){return null;}}
 try{const r=new URLSearchParams(location.search).get('ref');if(r)localStorage.setItem('kh_ref_code',JSON.stringify({c:r.trim(),t:Date.now()}));}catch(e){}
 
-function priceOf(p){if(!offer)return p==='trainee'?10:18;if(p==='trainee')return offer.trainee_price;return(offer.taken<offer.seats)?offer.full_price:offer.full_regular;}
+function priceOf(p){if(!offer)return p==='trainee'?10:18;return p==='trainee'?offer.trainee_price:offer.full_price;}
 function setPlan(p){plan=p;document.querySelectorAll('.plan').forEach(b=>b.classList.toggle('sel',b.dataset.p===p));chk();}
 function setG(g){gender=g;document.querySelectorAll('.chip.g').forEach(b=>b.classList.toggle('sel',b.dataset.g===g));chk();}
 function renderGrades(){
@@ -224,10 +224,10 @@ async function submitSub(){
   if(!sb)return;
   try{const[o,g]=await Promise.all([sb.rpc('sub_offer'),sb.rpc('grade_subjects')]);
     offer=o.data;SUBJ=g.data||{};
-    if(offer){const promo=offer.taken<offer.seats;
+    if(offer){const promo=true;
       $('p-full').textContent=ar(promo?offer.full_price:offer.full_regular);$('p-trainee').textContent=ar(offer.trainee_price);
       $('p-full-old').textContent=ar(offer.full_regular);$('p-full-old').style.display=promo?'':'none';
-      $('p-tag').textContent=promo?('عرض أول '+ar(offer.seats)+' معلّم · تبقّى '+ar(offer.seats-offer.taken)):'';$('p-tag').style.display=promo?'':'none';}
+      $('p-tag').textContent='عرض أول '+ar(offer.seats)+' معلّم';$('p-tag').style.display=promo?'':'none';}
     renderGrades();
   }catch(e){}
 })();
