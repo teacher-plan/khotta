@@ -6649,6 +6649,7 @@ function toast(msg,kind){
 // القيمة الافتراضية 'cycle1' مقصودة: أيّ فشلٍ في القراءة يُبقي سلوك اليوم
 // كما هو تماماً لمعلّمات الحلقة الأولى.
 let APP_CYCLE='cycle1';
+var C1_PLAN='';   // full | trainee | '' (الحسابات القديمة)
 const CYCLE_GRADES={cycle1:[1,2,3,4],main:[5,6,7,8,9,10,11,12]};
 function cycleGrades(cy){return CYCLE_GRADES[cy||APP_CYCLE]||CYCLE_GRADES.cycle1;}
 
@@ -7121,7 +7122,7 @@ async function afterAuth(session){
   document.getElementById('cy1-login-form').classList.add('hidden');
   const userEmail=(currentUser.email||'').toLowerCase();
   try{
-    const{data:allowed,error}=await c1OffRace(sb.from('allowed_emails').select('email,cycle').ilike('email',userEmail).maybeSingle());
+    const{data:allowed,error}=await c1OffRace(sb.from('allowed_emails').select('email,cycle,plan').ilike('email',userEmail).maybeSingle());
     if(error)throw error;
     const isAdminU=userEmail===CY1_ADMIN_EMAIL.toLowerCase();
     if(!isAdminU){
@@ -7149,6 +7150,7 @@ async function afterAuth(session){
     // ما اجتاز البوّابة بحلقةٍ معروفة يضبطها هنا، والمشرف (الذي يتخطّى
     // البوّابة) يبقى على الافتراضي 'cycle1' إن لم يكن له صفٌّ معروف.
     if(allowed&&allowed.cycle&&CYCLE_GRADES[allowed.cycle])APP_CYCLE=allowed.cycle;
+    C1_PLAN=(allowed&&allowed.plan)||'';   // باقة الحساب (٣ ديسمبر): full تفتح إنشاء الاختبارات وفق الوثيقة
   }catch(e){
     if(c1OffNetErr(e)&&c1OfflineBoot())return;
     await sb.auth.signOut();showLogin('تعذّر التحقق، '+khG('حاولي','حاول')+' مجدداً');return;}
@@ -11373,7 +11375,7 @@ function exRender(){
   const list=exAll();
   const classes=c1AllClasses();
   let h='<div class="ex-top"><button class="c1-mbtn go" onclick="exNew()" '+(classes.length?'':'disabled')+'>＋ تحليل اختبارٍ جديد</button>'
-    +(typeof nlIsLab==='function'&&nlIsLab()?'<button class="c1-mbtn ek-open" onclick="ekOpen()"><i class="ki ki-sparkle" aria-hidden="true"></i> إعداد اختبار وفق وثيقة التقويم</button>':'')
+    +((typeof nlIsLab==='function'&&nlIsLab())||C1_PLAN==='full'?'<button class="c1-mbtn ek-open" onclick="ekOpen()"><i class="ki ki-sparkle" aria-hidden="true"></i> إعداد اختبار وفق وثيقة التقويم</button>':'')
     +'<span class="ex-top-hint">'+khG('أدخلي','أدخل')+' درجات كل سؤال، '+khG('واحصلي','واحصل')+' على تحليلٍ كامل: سهولة الأسئلة وتمييزها، ومستويات الطلاب، والدروس التي تحتاج إعادة تدريس، وخطة علاجية.</span></div>';
   if(!classes.length){h+='<div class="plan-empty-card">'+khG('أكملي','أكمل')+' إعداد شعبك وطلابها أولاً من قسم «يومي».</div>';el.innerHTML=h;return;}
   if(!list.length){h+='<div class="plan-empty-card">لا تحليلات بعد — '+khG('ابدئي','ابدأ')+' بأوّل اختبار.</div>';el.innerHTML=h;return;}
