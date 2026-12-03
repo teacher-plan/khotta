@@ -59,7 +59,11 @@ Deno.serve(async (req) => {
       user = u;
     }
     if (!user) return json({ error: "unauthorized" }, 401);
-    if (!LAB_EMAILS.includes(String(user.email || "").toLowerCase())) return json({ error: "forbidden", message: "هذه الخاصية تجريبية ولم تُفتح لحسابك بعد." }, 403);
+    // مفتوحةٌ لحسابات المختبر ولمشتركي «الباقة الكاملة» (٣ ديسمبر)؛ والاستهلاك يمرّ بـ takeQuota كغيرها
+    if (!LAB_EMAILS.includes(String(user.email || "").toLowerCase())) {
+      const { data: acc } = await admin.from("allowed_emails").select("plan").ilike("email", String(user.email || "")).maybeSingle();
+      if (acc?.plan !== "full") return json({ error: "forbidden", message: "إنشاء الاختبارات وفق وثيقة التقويم متاحٌ في الباقة الكاملة." }, 403);
+    }
     const apiKey = Deno.env.get("OPENROUTER_API_KEY");
     if (!apiKey) return json({ error: "server_not_configured" }, 500);
 

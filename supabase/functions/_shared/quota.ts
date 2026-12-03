@@ -54,9 +54,9 @@ export async function takeQuota(
     } catch (_e) { /* طبقةٌ إضافية: تجاهل عطلها ولا نمنع التوليد بسببه */ }
   }
 
-  const budgetOmr = parseFloat(st["budget_omr"] || "") || 13;
+  let budgetOmr = parseFloat(st["budget_omr"] || "") || 13;
   const rate = parseFloat(st["usd_omr_rate"] || "") || 0.3845;
-  const budgetUsd = budgetOmr / rate;
+  let budgetUsd = budgetOmr / rate;
 
   try {
     // الحصّة تُقاس منذ تفعيل حساب هذه المعلّمة تحديداً (allowed_emails.
@@ -64,7 +64,7 @@ export async function takeQuota(
     // لكل المعلّمات (انظر 20260819_p30_budget_per_account_period.sql).
     const { data: acc } = await admin
       .from("allowed_emails")
-      .select("added_at, expires_at, ai_blocked")
+      .select("added_at, expires_at, ai_blocked, plan")
       .ilike("email", email)
       .maybeSingle();
 
@@ -76,6 +76,11 @@ export async function takeQuota(
     // حظرٌ يدويّ من صفحة الإدارة (١٩ نوفمبر): لا توليد مهما بقي من الرصيد.
     if (acc?.ai_blocked) {
       return { ok: false, used: 0, limit: 0, error: "ai_blocked" };
+    }
+    // باقة المعلّم المتدرّب (٣ ديسمبر): حدٌّ أقلّ يُضبط من لوحة الإدارة (budget_omr_trainee)
+    if (acc?.plan === "trainee") {
+      budgetOmr = parseFloat(st["budget_omr_trainee"] || "") || 6;
+      budgetUsd = budgetOmr / rate;
     }
 
     const periodStart = acc?.added_at

@@ -365,6 +365,13 @@ button:disabled:active,[role="button"][aria-disabled="true"]:active{scale:1}
 .adm-dash{display:flex;flex-direction:column;gap:var(--kt-space-4)}
 .adm-t-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;max-width:860px;margin:0 auto 14px}
 .adm-t-head h1{margin:0;font-size:clamp(24px,5vw,32px)}.adm-t-head p{margin:4px 0 0}
+
+.adm-sub-set{margin-inline-start:auto!important;font-weight:700!important;color:var(--kt-color-text-secondary)!important;border-bottom:0!important}
+.adm-sub-plan{display:inline-block;font-size:11.5px;font-weight:800;padding:2px 9px;border-radius:99px;margin-inline-start:6px;vertical-align:middle}
+.adm-sub-plan.full{background:#FCEFC7;color:#7A5200}.adm-sub-plan.trainee{background:#E4F2EA;color:#246B45}
+.adm-sub-setup{color:var(--kt-color-text-primary)!important;font-weight:600}
+.adm-sub-row .adm-t-act{flex-wrap:wrap;gap:6px}
+.adm-sub-row .adm-t-act .kt-btn svg{width:16px;height:16px}
 .adm-t-tabs,.adm-t-tools,.adm-t-list{max-width:860px;margin-inline:auto}
 .adm-t-tabs{display:flex;gap:4px;border-bottom:1.5px solid var(--kt-color-border);margin-bottom:12px}
 .adm-t-tabs button{background:none;border:0;border-bottom:3px solid transparent;margin-bottom:-1.5px;padding:10px 14px;font:inherit;font-weight:800;color:var(--kt-color-text-secondary);cursor:pointer}
@@ -2804,6 +2811,8 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{b
     <div class="adm-t-tabs" role="tablist">
       <button class="on" data-t="acc" onclick="admTTab('acc')">الحسابات <b id="adm-t-n-acc"></b></button>
       <button data-t="reg" onclick="admTTab('reg')">طلبات التسجيل <b id="adm-t-n-reg"></b></button>
+      <button data-t="sub" onclick="admTTab('sub')">طلبات الاشتراك <b id="adm-t-n-sub"></b></button>
+      <button class="adm-sub-set" onclick="admSubSettings()" title="أسعار الباقات وبيانات الدفع ورابط اليوتيوب">⚙ إعدادات الباقات</button>
     </div>
     <div class="adm-t-tools">
       <input id="adm-t-q" type="search" placeholder="بحث بالاسم أو البريد أو الهاتف" oninput="admTRender()">
@@ -15240,7 +15249,7 @@ function admOpenSuggestions(){
 // وتستعمل دوالّ التفعيل وإعادة التعيين الموجودة في صفحة الاشتراكات كما هي.
 // التمديد والإيقاف يكتبان expires_at مباشرةً (سياسة allowed_admin_write)،
 // فيعملان لكل حساب، حتى الحسابات القديمة التي لا تسجيل لها.
-const ADM_T={tab:'acc',chip:'all',acc:[],reg:[],busy:false};
+const ADM_T={tab:'acc',chip:'all',acc:[],reg:[],sub:[],busy:false};
 const ADM_WA_SVG='<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.5-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.4.6-.3.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.6 2.1 1.1 1 2 1.3 2.3 1.4.3.2.5.1.6-.1l.9-1.1c.2-.3.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.2.1.7-.1 1.2z"/></svg>';
 const ADM_GR=['الأول','الثاني','الثالث','الرابع','الخامس','السادس','السابع','الثامن','التاسع','العاشر','الحادي عشر','الثاني عشر'];
 function admTDays(v){return v?Math.ceil((new Date(v).getTime()-Date.now())/864e5):null;}
@@ -15271,7 +15280,9 @@ async function admTLoad(){
         grades:(d.grades||[]).map(g=>ADM_GR[g.num-1]||g.num).join('، '),
         setup:!!d.setupDone,hasProfile:!!p,last:p&&p.updated_at,regId:r?r.id:null};
     }).sort((x,y)=>String(y.last||'').localeCompare(String(x.last||'')));
-    ADM_T.reg=regs.filter(r=>!r.account_email);
+    ADM_T.reg=regs.filter(r=>!r.account_email&&!r.plan);
+    // طلبات الباقات (٣ ديسمبر): المعلّقة أولاً ثم المفعّلة
+    ADM_T.sub=regs.filter(r=>r.plan).sort((a,b)=>(!!a.account_email-!!b.account_email)||String(b.created_at).localeCompare(String(a.created_at)));
   }catch(e){
     list.innerHTML='<div class="kt-state"><div class="kt-state-text">تعذّر التحميل: '+escHtml(e.message||'')+'</div></div>';
     ADM_T.busy=false;return;
@@ -15284,7 +15295,8 @@ function admTTab(t){
   document.querySelectorAll('.adm-t-tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
   const n1=document.getElementById('adm-t-n-acc'),n2=document.getElementById('adm-t-n-reg');
   if(n1)n1.textContent=ADM_N(ADM_T.acc.length);if(n2){n2.textContent=ADM_N(ADM_T.reg.length);n2.className=ADM_T.reg.length?'hot':'';}
-  const chips=t==='acc'
+  const n3=document.getElementById('adm-t-n-sub');if(n3){const pend=ADM_T.sub.filter(r=>!r.account_email).length;n3.textContent=ADM_N(pend);n3.className=pend?'hot':'';}
+  const chips=t==='sub'?[['all','الكل'],['new','جديد'],['asked','طُلب الدفع'],['done','مُفعّل'],['full','الكاملة'],['trainee','المتدرّب']]:t==='acc'
     ?[['all','الكل'],['c1','الصفوف ١–٤'],['c2','الصفوف ٥–١٢'],['soon','تنتهي قريباً'],['off','موقوفة أو منتهية'],['noai','الذكاء الاصطناعي محظور']]
     :[['all','الكل'],['paid','دفع'],['pending','بانتظار الدفع']];
   const box=document.getElementById('adm-t-chips');
@@ -15313,6 +15325,8 @@ function admTRender(){
         <div class="adm-t-act">${wa?`<a class="adm-t-ib" href="${wa}" target="_blank" rel="noopener" title="واتساب" aria-label="واتساب">${ADM_WA_SVG}</a>`:''}
           <button class="adm-t-ib" onclick="admTMenu(${i},this)" aria-label="إجراءات">⋯</button></div>
       </div>`;}).join(''):empty(q?'لا نتائج مطابقة للبحث':'لا حسابات في هذا التصنيف');
+  }else if(ADM_T.tab==='sub'){
+    list.innerHTML=admSubRender(hit,empty);
   }else{
     const c=ADM_T.chip;
     const rows=ADM_T.reg.map((r,i)=>({r,i})).filter(({r})=>hit(r.name,r.email,r.phone)&&(c==='all'||(c==='paid'&&r.payment_status==='paid')||(c==='pending'&&r.payment_status!=='paid')));
@@ -15330,6 +15344,101 @@ function admTRender(){
           <button class="adm-t-ib" onclick="admTRegMenu(${i},this)" aria-label="إجراءات">⋯</button></div>
       </div>`;}).join(''):empty(q?'لا نتائج مطابقة للبحث':'لا طلبات تنتظر التفعيل ✓');
   }
+}
+
+// ══ طلبات الاشتراك بالباقات (٣ ديسمبر — حملة المعلن) ══
+// الطلب يأتي من subscribe.html معلّقاً. «طلب الدفع» يفتح محادثة المعلّم برسالةٍ جاهزة بالمبلغ وبيانات الدفع،
+// و«تم الدفع» ينشئ الحساب (admin_activate_subscription: رقم الهاتف@khotati.com وملفٌّ بصفوفه وشعبه)
+// ثم يفتح محادثته برسالة التفعيل: اسم الدخول وكلمة المرور ورابط المنصّة ورابط اليوتيوب إن وُجد.
+const SUB_PLAN={full:'الباقة الكاملة',trainee:'باقة المعلّم المتدرّب'};
+let SUB_SET=null;
+async function admSubSet(){if(SUB_SET)return SUB_SET;try{const{data}=await sb.rpc('admin_sub_settings',{p:null});SUB_SET=data||{};}catch(_){SUB_SET={};}return SUB_SET;}
+function admSubSetup(r){return(r.setup||[]).map(g=>'الصف '+(ADM_GR[g.grade-1]||g.grade)+': '+(g.sections||[]).map(s=>ADM_N(s.n)+((s.subjects||[]).length?' ('+s.subjects.join('، ')+')':'')).join('، ')).join(' · ');}
+function admSubName(r){const n=String(r.name||'').trim();return /^(أ|م|د)\.\s*/.test(n)?n:'أ. '+n;}
+function admSubRender(hit,empty){
+  const c=ADM_T.chip;
+  const rows=ADM_T.sub.map((r,i)=>({r,i})).filter(({r})=>hit(r.name,r.phone,r.school)&&(c==='all'
+    ||(c==='new'&&!r.account_email&&!r.payment_requested_at)||(c==='asked'&&!r.account_email&&r.payment_requested_at)
+    ||(c==='done'&&r.account_email)||(c===r.plan)));
+  if(!rows.length)return empty('لا طلبات في هذا التصنيف');
+  return rows.map(({r,i})=>{
+    const st=r.account_email?{k:'ok',t:'مُفعّل'}:r.payment_requested_at?{k:'warn',t:'طُلب الدفع'}:{k:'warn',t:'جديد'};
+    return `<div class="adm-t-row reg adm-sub-row">
+      <div class="adm-t-av reg">${escHtml(admTInit(r.name))}</div>
+      <div class="adm-t-main"><div class="n">${escHtml(r.name||'—')} <span class="adm-sub-plan ${r.plan}">${SUB_PLAN[r.plan]||r.plan} · ${ADM_N(r.price||0)} ر.ع</span></div>
+        <div class="e" dir="ltr">${escHtml(r.phone||'')}${r.account_email?' · '+escHtml(r.account_email):''}</div>
+        <div class="s">${escHtml(r.school||'')}${r.referred_by?' · إحالة: '+escHtml(r.referred_by):''} · ${new Date(r.created_at).toLocaleDateString('ar-OM',{day:'numeric',month:'short'})}</div>
+        <div class="s adm-sub-setup">${escHtml(admSubSetup(r))}</div></div>
+      <div class="adm-t-st"><span class="adm-pill ${st.k}">${st.t}</span></div>
+      <div class="adm-t-act">${r.account_email?`<a class="adm-t-ib" href="${admTWa(r.phone)}" target="_blank" rel="noopener" aria-label="واتساب">${ADM_WA_SVG}</a>`
+        :`<button class="kt-btn kt-btn-secondary adm-t-go" onclick="admSubAskPay(${i})">${ADM_WA_SVG} طلب الدفع</button>
+          <button class="kt-btn kt-btn-primary adm-t-go" id="sub-pay-${Number(r.id)}" onclick="admSubPaid(${i})">تم الدفع</button>`}</div>
+    </div>`;}).join('');
+}
+function admSubOpenWa(phone,text){
+  const d=String(phone||'').replace(/\D/g,'').slice(-8);
+  const url='https://wa.me/968'+d+'?text='+encodeURIComponent(text);
+  const w=window.open(url,'_blank');if(!w)location.href=url;
+}
+async function admSubAskPay(i){
+  const r=ADM_T.sub[i];if(!r)return;const set=await admSubSet();
+  const pay=String(set.sub_pay_info||'').trim();
+  const t=`السلام عليكم ورحمة الله وبركاته
+أهلاً بك ${admSubName(r)} في منصّة خُطّة 🌱
+وصلنا طلب اشتراكك في ${SUB_PLAN[r.plan]||''} بمبلغ ${ADM_N(r.price||0)} ريالاً عُمانياً للفصل الدراسي.
+${pay?'لإتمام الاشتراك يُرجى تحويل المبلغ إلى:\n'+pay+'\n':'لإتمام الاشتراك يُرجى تحويل المبلغ، '}وإرسال صورة إيصال التحويل هنا، ونفعّل حسابك فوراً بصفوفك وشعبك جاهزة.
+رقم الطلب: ${ADM_N(r.id)}`;
+  admSubOpenWa(r.phone,t);
+  try{await sb.rpc('admin_mark_payment_requested',{p_id:r.id});r.payment_requested_at=new Date().toISOString();admTTab('sub');}catch(_){}
+}
+async function admSubPaid(i){
+  const r=ADM_T.sub[i];if(!r)return;
+  if(!confirm(`تأكيد استلام ${ADM_N(r.price||0)} ر.ع من ${r.name}؟\nسيُنشأ حسابه (${r.phone}@khotati.com) بصفوفه وشعبه، ثم تُفتح محادثته برسالة التفعيل.`))return;
+  const b=document.getElementById('sub-pay-'+Number(r.id));if(b){b.disabled=true;b.textContent='جارٍ التفعيل…';}
+  try{
+    const{data,error}=await sb.rpc('admin_activate_subscription',{p_id:r.id});if(error)throw error;
+    const set=await admSubSet();const yt=String(data.youtube||set.sub_youtube_url||'').trim();
+    const exp=new Date(data.expires_at).toLocaleDateString('ar-OM',{day:'numeric',month:'long',year:'numeric'});
+    const t=`أهلاً ${admSubName(r)} 🌱
+تم تفعيل حسابك في منصّة خُطّة (${SUB_PLAN[r.plan]||''}).
+
+🔗 رابط المنصّة:
+https://khotati.com/cycle1.html
+
+👤 اسم الدخول: ${data.email}
+🔑 كلمة المرور: ${data.password}
+
+صفوفك وشعبك جاهزة في حسابك، وتستطيع البدء بالتحضير مباشرةً.${yt?'\n\n🎬 دليل استخدام المنصّة على يوتيوب:\n'+yt:''}
+
+صلاحية الاشتراك حتى ${exp}.
+💡 أضف المنصّة إلى الشاشة الرئيسية في جوالك لتفتحها بضغطة.`;
+    admSubOpenWa(r.phone,t);
+    try{navigator.clipboard&&navigator.clipboard.writeText(t);}catch(_){}
+    toast('فُعِّل الحساب ونُسخت رسالة التفعيل ✓');
+    admTLoad();
+  }catch(e){
+    const m=String(e.message||e);
+    alert(/email_in_use|already_active/.test(m)?'لهذا الرقم حسابٌ قائم بالفعل.':'تعذّر التفعيل: '+m);
+    if(b){b.disabled=false;b.textContent='تم الدفع';}
+  }
+}
+async function admSubSettings(){
+  SUB_SET=null;const s=await admSubSet();
+  const F=[['sub_full_price','سعر الباقة الكاملة (العرض)','ر.ع'],['sub_full_regular','سعر الباقة الكاملة بعد العرض','ر.ع'],['sub_full_seats','عدد مقاعد العرض','معلّماً'],
+    ['sub_trainee_price','سعر باقة المتدرّب','ر.ع'],['budget_omr_trainee','حدّ رصيد الذكاء الاصطناعي للمتدرّب في الفصل','ر.ع (الكاملة: ١٣)'],['sub_days','مدة الاشتراك','يوماً'],
+    ['sub_pay_info','بيانات الدفع في رسالة طلب الدفع','مثال: بنك مسقط، رقم الحساب …'],['sub_youtube_url','رابط قناة اليوتيوب (دليل الاستخدام)','https://youtube.com/…']];
+  const bg=document.createElement('div');bg.className='kt-modal-bg';
+  bg.innerHTML=`<div class="kt-modal kt-modal-sm"><h3 style="margin:0 0 14px">إعدادات الباقات</h3>
+    ${F.map(([k,l,h])=>`<label style="display:block;font-size:13px;font-weight:700;margin:10px 0 4px">${l}</label>${k==='sub_pay_info'?`<textarea data-k="${k}" rows="3" placeholder="${h}" style="width:100%;padding:10px;border-radius:12px;border:1px solid var(--kt-color-border);font:inherit">${escHtml(s[k]||'')}</textarea>`:`<input data-k="${k}" value="${escHtml(s[k]||'')}" placeholder="${h}" ${/url/.test(k)?'dir="ltr"':''} style="width:100%;padding:10px;border-radius:12px;border:1px solid var(--kt-color-border);font:inherit">`}`).join('')}
+    <div style="display:flex;gap:8px;margin-top:16px"><button class="kt-btn kt-btn-primary" id="sub-set-save">حفظ</button><button class="kt-btn kt-btn-secondary" onclick="this.closest('.kt-modal-bg').remove()">إلغاء</button></div></div>`;
+  document.body.appendChild(bg);
+  bg.addEventListener('click',e=>{if(e.target===bg)bg.remove();});
+  bg.querySelector('#sub-set-save').onclick=async()=>{
+    const p={};bg.querySelectorAll('[data-k]').forEach(el=>{p[el.dataset.k]=el.value.trim();});
+    for(const k of ['sub_full_price','sub_full_regular','sub_full_seats','sub_trainee_price','budget_omr_trainee','sub_days'])if(p[k]&&!/^\d+(\.\d+)?$/.test(p[k])){alert('قيمة غير صحيحة في: '+F.find(f=>f[0]===k)[1]);return;}
+    const{data,error}=await sb.rpc('admin_sub_settings',{p});if(error){alert('تعذّر الحفظ: '+error.message);return;}
+    SUB_SET=data;bg.remove();toast('حُفظت إعدادات الباقات ✓');
+  };
 }
 // قائمة إجراءات صغيرة بجانب الزر
 function admTPop(btn,items){

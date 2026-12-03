@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+<title>الاشتراك في خُطّة</title>
+<meta name="description" content="اشترك في منصّة خُطّة: اختر باقتك واكتب صفوفك وشعبك، فنجهّز حسابك بها."/>
+<meta name="theme-color" content="#A83030"/>
+<link rel="icon" href="/khottah_icon_192.png"/>
+<link rel="apple-touch-icon" href="/khottah_icon_180.png"/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600;700&display=swap"/>
+<script src="/vendor/supabase.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';document.head.appendChild(s);"></script>
+<!-- ٣ ديسمبر: صفحة الاشتراك (حملة المعلن). تحفظ الطلب معلّقاً (submit_subscription) ثم تفتح واتساب خُطّة
+     برسالةٍ جاهزة؛ والتفعيل من لوحة الإدارة بعد الدفع ينشئ الحساب بالصفوف والشعب المكتوبة هنا. -->
+<style>
+:root{--bg:#F7EEE2;--surface:#FFFDF9;--card:#FBF4EA;--border:#E3D2BD;--red:#D86048;--red-d:#A83030;--red-deep:#7A2020;
+  --gold:#B8860B;--gold-l:#E8C34A;--ink:#2A1503;--ink2:#5A4636;--muted:#8A7563;--ok:#2F7A4A;--wa:#1FA855}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:'Readex Pro',sans-serif;line-height:1.7;-webkit-font-smoothing:antialiased}
+.wrap{max-width:760px;margin:0 auto;padding:0 16px}
+header{padding:18px 0 6px}
+.top{display:flex;align-items:center;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;color:var(--red-deep);text-decoration:none}
+.brand img{width:38px;height:38px;border-radius:11px}
+.back{font-size:13.5px;color:var(--ink2);text-decoration:none}
+h1{font-size:26px;margin:18px 0 4px;color:var(--red-deep);line-height:1.4}
+.sub{color:var(--ink2);margin:0 0 18px;font-size:14.5px}
+.card{background:var(--surface);border:1.5px solid var(--border);border-radius:22px;padding:22px 20px;margin-bottom:16px;box-shadow:0 6px 18px rgba(90,40,20,.05)}
+.card h2{font-size:17px;margin:0 0 14px;color:var(--red-deep);display:flex;align-items:center;gap:10px}
+.card h2 i{font-style:normal;width:28px;height:28px;border-radius:9px;background:var(--red-d);color:#fff;display:grid;place-items:center;font-size:14px}
+.plans{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.plan{border:2px solid var(--border);border-radius:18px;padding:14px;cursor:pointer;background:#fff;text-align:start;font:inherit;color:inherit}
+.plan.sel{border-color:var(--red-d);background:#FFF6F2;box-shadow:0 0 0 3px rgba(168,48,48,.12)}
+.plan b{display:block;font-size:15px}
+.plan .pr{font-size:24px;font-weight:700;color:var(--red-d)}
+.plan .pr small{font-size:12.5px;color:var(--muted);font-weight:500}
+.plan s{color:var(--muted);font-size:12.5px;margin-inline-start:6px}
+.plan .tag{display:inline-block;font-size:11.5px;font-weight:700;padding:2px 9px;border-radius:99px;background:#FCEFC7;color:#7A5200;margin-top:4px}
+.field{margin-bottom:14px}
+label{display:block;font-weight:600;font-size:14px;margin-bottom:6px}
+.req{color:var(--red)}
+input[type=text],input[type=tel]{width:100%;padding:13px 14px;border:1.5px solid var(--border);border-radius:14px;font:inherit;font-size:15.5px;background:#fff;color:var(--ink)}
+input:focus{outline:none;border-color:var(--red);box-shadow:0 0 0 3px rgba(216,96,72,.15)}
+.hint{font-size:12.5px;color:var(--muted);margin-top:4px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{padding:9px 14px;border-radius:12px;border:1.5px solid var(--border);background:#fff;font:inherit;font-size:14px;cursor:pointer;color:var(--ink);min-width:44px;min-height:42px}
+.chip.sel{background:var(--red-d);border-color:var(--red-d);color:#fff}
+.chip.sm{padding:6px 11px;font-size:13px;min-height:36px}
+.grade{border:1.5px dashed var(--border);border-radius:16px;padding:14px;margin-top:12px;background:var(--card)}
+.grade h3{margin:0 0 10px;font-size:15.5px}
+.grade .lbl{font-size:13px;font-weight:600;color:var(--ink2);margin:10px 0 6px}
+.sec-row{display:grid;grid-template-columns:72px 1fr;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--border)}
+.sec-row b{font-size:14px}
+.tog{display:flex;align-items:center;gap:8px;font-size:13.5px;margin-top:10px;cursor:pointer;color:var(--ink2)}
+.tog input{width:18px;height:18px}
+.sum{background:#FFF6F2;border:1.5px solid #F0C9BE;border-radius:16px;padding:14px;font-size:14px;line-height:1.9}
+.err{color:#B0302A;font-size:13.5px;min-height:20px;margin:10px 0 0}
+.go{width:100%;padding:16px;border:none;border-radius:16px;background:var(--wa);color:#fff;font:inherit;font-size:17px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 10px 24px rgba(31,168,85,.28)}
+.go:disabled{opacity:.55;cursor:not-allowed;box-shadow:none}
+.done{display:none;text-align:center;padding:30px 20px}
+.done h2{justify-content:center}
+.done a{display:inline-block;margin-top:12px;padding:13px 22px;border-radius:14px;background:var(--wa);color:#fff;text-decoration:none;font-weight:700}
+footer{text-align:center;color:var(--muted);font-size:12.5px;padding:18px 0 40px}
+@media (max-width:520px){.plans{grid-template-columns:1fr}h1{font-size:22px}}
+</style>
+</head>
+<body>
+<header><div class="wrap top">
+  <a class="brand" href="/landing.html"><img src="/khottah_icon_192.png" alt=""/>خُطّة</a>
+  <a class="back" href="/landing.html#reg">← الباقات</a>
+</div></header>
+
+<main class="wrap">
+ <div id="form">
+  <h1>الاشتراك في خُطّة</h1>
+  <p class="sub">اكتب بياناتك وصفوفك وشعبك، فنجهّز حسابك بها، ويصلك جاهزاً بعد الدفع.</p>
+
+  <div class="card"><h2><i>١</i>الباقة</h2>
+    <div class="plans">
+      <button type="button" class="plan" data-p="full" onclick="setPlan('full')"><b>الباقة الكاملة</b>
+        <span class="pr"><span id="p-full">١٨</span> <small>ريالاً للفصل</small></span><s id="p-full-old">٢٥</s>
+        <div><span class="tag" id="p-tag">عرض أول ١٠٠ معلّم</span></div></button>
+      <button type="button" class="plan" data-p="trainee" onclick="setPlan('trainee')"><b>باقة المعلّم المتدرّب</b>
+        <span class="pr"><span id="p-trainee">١٠</span> <small>ريالات للفصل</small></span>
+        <div><span class="tag" style="background:#EEF2EA;color:#35603A">رصيدٌ مخفّض، بلا الاختبارات</span></div></button>
+    </div>
+  </div>
+
+  <div class="card"><h2><i>٢</i>بياناتك</h2>
+    <div class="field"><label for="f-name">الاسم الكامل <span class="req">*</span></label>
+      <input type="text" id="f-name" autocomplete="name" placeholder="الاسم الثلاثي" oninput="chk()"/></div>
+    <div class="field"><label>كيف نخاطبك؟ <span class="req">*</span></label>
+      <div class="chips"><button type="button" class="chip g" data-g="m" onclick="setG('m')">معلّم</button><button type="button" class="chip g" data-g="f" onclick="setG('f')">معلّمة</button></div></div>
+    <div class="field"><label for="f-phone">رقم الهاتف (واتساب) <span class="req">*</span></label>
+      <input type="tel" id="f-phone" dir="ltr" style="text-align:right" inputmode="numeric" autocomplete="tel" placeholder="9XXXXXXX" maxlength="16" oninput="chk()"/>
+      <div class="hint">عليه نتواصل معك، ومنه يُبنى اسم دخولك.</div></div>
+    <div class="field"><label for="f-school">المدرسة والولاية <span class="req">*</span></label>
+      <input type="text" id="f-school" placeholder="مثال: مدرسة عبدالرحمن بن أبي بكر، إبراء" oninput="chk()"/></div>
+  </div>
+
+  <div class="card"><h2><i>٣</i>صفوفك وشعبك</h2>
+    <label>الصفوف التي تدرّسها <span class="req">*</span></label>
+    <div class="chips" id="grades"></div>
+    <div id="gblocks"></div>
+  </div>
+
+  <div class="card"><h2><i>٤</i>التأكيد</h2>
+    <div class="sum" id="sum">اختر باقتك واكتب بياناتك وصفوفك ليظهر ملخّص طلبك هنا.</div>
+    <p class="err" id="err"></p>
+    <button class="go" id="go" onclick="submitSub()" disabled>
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.4 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.4.6-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.7-.1l1.9.9c.3.1.5.2.5.3.1.1.1.6-.1 1.2z"/></svg>
+      تأكيد الاشتراك عبر واتساب</button>
+    <p class="hint" style="text-align:center;margin-top:10px">يُحفظ طلبك، ثم تُفتح محادثة واتساب مع خُطّة برسالةٍ جاهزة، ونرسل لك طريقة الدفع.</p>
+  </div>
+ </div>
+
+ <div class="card done" id="done"><h2>تمّ تسجيل طلبك ✓</h2>
+   <p id="done-t">أرسل الرسالة الجاهزة في واتساب ليصلك تأكيد الطلب وطريقة الدفع.</p>
+   <a id="done-wa" href="#">فتح واتساب مرةً أخرى</a></div>
+</main>
+<footer>© خُطّة · khotati.com</footer>
+
+<script>
+const SUPABASE_URL='https://mkdsnnfkkdwdkywnwnjh.supabase.co';
+const SUPABASE_ANON_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1rZHNubmZra2R3ZGt5d253bmpoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzkwMDk0MDgsImV4cCI6MjA5NDU4NTQwOH0.girscgcDBxUi2O1kWjD5Q_Uc-6bJZEtuAa_tpZlazQo';
+const KH_WA='96876787595';
+let sb=null;
+const ar=n=>String(n).replace(/[0-9]/g,d=>'٠١٢٣٤٥٦٧٨٩'[+d]);
+const GN=['الأول','الثاني','الثالث','الرابع','الخامس','السادس','السابع','الثامن','التاسع','العاشر','الحادي عشر','الثاني عشر'];
+const PLAN_NAME={full:'الباقة الكاملة',trainee:'باقة المعلّم المتدرّب'};
+let plan=new URLSearchParams(location.search).get('plan')==='trainee'?'trainee':'full';
+let gender='',offer=null,SUBJ={};
+const st={};   // grade -> {subjects:Set, sections:Set, per:false, perSub:{n:Set}}
+const $=id=>document.getElementById(id);
+const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function toLatin(s){return(s||'').replace(/[٠-٩]/g,c=>c.charCodeAt(0)-0x0660).replace(/[۰-۹]/g,c=>c.charCodeAt(0)-0x06F0);}
+function normPhone(p){let d=toLatin(p).replace(/\D/g,'');if(d.startsWith('00968'))d=d.slice(5);else if(d.startsWith('968')&&d.length>8)d=d.slice(3);return d;}
+function refCode(){try{const raw=localStorage.getItem('kh_ref_code');if(!raw)return null;if(raw[0]!=='{')return raw.trim()||null;const o=JSON.parse(raw);return o&&o.c&&Date.now()-o.t<30*864e5?o.c:null;}catch(e){return null;}}
+try{const r=new URLSearchParams(location.search).get('ref');if(r)localStorage.setItem('kh_ref_code',JSON.stringify({c:r.trim(),t:Date.now()}));}catch(e){}
+
+function priceOf(p){if(!offer)return p==='trainee'?10:18;if(p==='trainee')return offer.trainee_price;return(offer.taken<offer.seats)?offer.full_price:offer.full_regular;}
+function setPlan(p){plan=p;document.querySelectorAll('.plan').forEach(b=>b.classList.toggle('sel',b.dataset.p===p));chk();}
+function setG(g){gender=g;document.querySelectorAll('.chip.g').forEach(b=>b.classList.toggle('sel',b.dataset.g===g));chk();}
+function renderGrades(){
+  $('grades').innerHTML=GN.map((n,i)=>{const g=i+1;return `<button type="button" class="chip${st[g]?' sel':''}" onclick="togGrade(${g})">${n}</button>`;}).join('');
+  $('gblocks').innerHTML=Object.keys(st).map(Number).sort((a,b)=>a-b).map(g=>{
+    const s=st[g],subs=SUBJ[g]||[];
+    const subChips=subs.length?subs.map(x=>`<button type="button" class="chip sm${s.subjects.has(x)?' sel':''}" onclick="togSub(${g},'${esc(x)}')">${esc(x)}</button>`).join('')
+      :`<input type="text" placeholder="اكتب المادة" value="${esc([...s.subjects][0]||'')}" oninput="setFreeSub(${g},this.value)"/>`;
+    const secChips=[1,2,3,4,5,6,7,8,9,10].map(n=>`<button type="button" class="chip sm${s.sections.has(n)?' sel':''}" onclick="togSec(${g},${n})">${ar(n)}</button>`).join('');
+    let per='';
+    if(s.per&&s.sections.size&&subs.length){
+      per=[...s.sections].sort((a,b)=>a-b).map(n=>{const ps=s.perSub[n]||(s.perSub[n]=new Set(s.subjects));
+        return `<div class="sec-row"><b>${GN[g-1]}/${ar(n)}</b><div class="chips">${subs.map(x=>`<button type="button" class="chip sm${ps.has(x)?' sel':''}" onclick="togPer(${g},${n},'${esc(x)}')">${esc(x)}</button>`).join('')}</div></div>`;}).join('');
+    }
+    return `<div class="grade"><h3>الصف ${GN[g-1]}</h3>
+      <div class="lbl">المادة أو المواد التي تدرّسها لهذا الصف</div><div class="chips">${subChips}</div>
+      <div class="lbl">الشعب</div><div class="chips">${secChips}</div>
+      ${subs.length&&s.sections.size>1?`<label class="tog"><input type="checkbox" ${s.per?'checked':''} onchange="togPerMode(${g},this.checked)"/>مادةٌ مختلفة لكل شعبة</label>`:''}
+      ${per}</div>`;
+  }).join('');
+  chk();
+}
+function togGrade(g){if(st[g])delete st[g];else st[g]={subjects:new Set(),sections:new Set(),per:false,perSub:{}};if(st[g]&&(SUBJ[g]||[]).length===1)st[g].subjects.add(SUBJ[g][0]);renderGrades();}
+function togSub(g,x){const s=st[g].subjects;s.has(x)?s.delete(x):s.add(x);renderGrades();}
+function setFreeSub(g,v){st[g].subjects=new Set(v.trim()?[v.trim()]:[]);chk();}
+function togSec(g,n){const s=st[g].sections;s.has(n)?s.delete(n):s.add(n);renderGrades();}
+function togPerMode(g,on){st[g].per=on;st[g].perSub={};renderGrades();}
+function togPer(g,n,x){const s=st[g].perSub[n];s.has(x)?s.delete(x):s.add(x);renderGrades();}
+function setupJson(){
+  return Object.keys(st).map(Number).sort((a,b)=>a-b).map(g=>{const s=st[g];
+    return{grade:g,sections:[...s.sections].sort((a,b)=>a-b).map(n=>({n,subjects:[...((s.per&&s.perSub[n])?s.perSub[n]:s.subjects)]}))};});
+}
+function problems(){
+  const p=[];
+  if($('f-name').value.trim().length<3)p.push('الاسم');
+  if(!gender)p.push('صيغة المخاطبة');
+  if(!/^[79]\d{7}$/.test(normPhone($('f-phone').value)))p.push('رقم الهاتف (٨ أرقام يبدأ بـ ٧ أو ٩)');
+  if($('f-school').value.trim().length<3)p.push('المدرسة');
+  const gs=Object.keys(st);if(!gs.length)p.push('صفّاً واحداً على الأقل');
+  gs.forEach(g=>{const s=st[g];if(!s.sections.size)p.push('شعب الصف '+GN[g-1]);
+    if(!s.subjects.size&&!s.per)p.push('مادة الصف '+GN[g-1]);
+    if(s.per)[...s.sections].forEach(n=>{if(!(s.perSub[n]&&s.perSub[n].size))p.push('مادة '+GN[g-1]+'/'+ar(n));});});
+  return p;
+}
+function chk(){
+  const p=problems();$('go').disabled=p.length>0;
+  const pr=priceOf(plan);
+  if(!p.length){
+    const lines=setupJson().map(g=>`الصف ${GN[g.grade-1]}: `+g.sections.map(s=>`${ar(s.n)} (${s.subjects.join('، ')})`).join('، '));
+    $('sum').innerHTML=`<b>${PLAN_NAME[plan]}</b>: ${ar(pr)} ريالاً للفصل<br>${gender==='f'?'المعلّمة':'المعلّم'}: ${esc($('f-name').value.trim())}<br>${esc($('f-school').value.trim())}<br>${lines.map(esc).join('<br>')}`;
+    $('err').textContent='';
+  }else{$('sum').textContent='بقي: '+p.join('، ')+'.';}
+}
+function waText(id,pr){
+  const name=$('f-name').value.trim();
+  const cls=setupJson().map(g=>`الصف ${GN[g.grade-1]}: الشعب ${g.sections.map(s=>ar(s.n)).join('، ')}`).join('\n');
+  return `السلام عليكم ورحمة الله وبركاته\nأنا أ. ${name}، وأرغب في الاشتراك في ${PLAN_NAME[plan]} في منصّة خُطّة بسعر ${ar(pr)} ريالاً للفصل.\nالمدرسة: ${$('f-school').value.trim()}\n${cls}\nرقم الطلب: ${ar(id)}`;
+}
+async function submitSub(){
+  if(problems().length)return;
+  const b=$('go');b.disabled=true;b.lastChild.textContent=' جارٍ حفظ طلبك…';
+  try{
+    if(!sb)throw new Error('offline');
+    const{data,error}=await sb.rpc('submit_subscription',{p_name:$('f-name').value.trim(),p_phone:normPhone($('f-phone').value),p_school:$('f-school').value.trim(),p_plan:plan,p_setup:setupJson(),p_gender:gender,p_ref:refCode()});
+    if(error)throw error;
+    const url='https://wa.me/'+KH_WA+'?text='+encodeURIComponent(waText(data.id,data.price));
+    $('done-wa').href=url;$('form').style.display='none';$('done').style.display='block';window.scrollTo(0,0);
+    location.href=url;
+  }catch(e){
+    const m=String((e&&e.message)||e);
+    $('err').textContent=/already_active/.test(m)?'لهذا الرقم حسابٌ مفعّل في خُطّة. تواصل معنا على واتساب إن احتجت مساعدة.'
+      :/invalid_phone/.test(m)?'رقم الهاتف غير صحيح.':/rate_limited/.test(m)?'الطلبات كثيرة الآن، حاول بعد دقائق.':'تعذّر حفظ الطلب، تحقّق من الاتصال وحاول مرةً أخرى.';
+    b.disabled=false;b.lastChild.textContent=' تأكيد الاشتراك عبر واتساب';
+  }
+}
+(async function init(){
+  setPlan(plan);renderGrades();
+  for(let i=0;i<40&&!window.supabase;i++)await new Promise(r=>setTimeout(r,100));
+  if(window.supabase)sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+  if(!sb)return;
+  try{const[o,g]=await Promise.all([sb.rpc('sub_offer'),sb.rpc('grade_subjects')]);
+    offer=o.data;SUBJ=g.data||{};
+    if(offer){const promo=offer.taken<offer.seats;
+      $('p-full').textContent=ar(promo?offer.full_price:offer.full_regular);$('p-trainee').textContent=ar(offer.trainee_price);
+      $('p-full-old').textContent=ar(offer.full_regular);$('p-full-old').style.display=promo?'':'none';
+      $('p-tag').textContent=promo?('عرض أول '+ar(offer.seats)+' معلّم · تبقّى '+ar(offer.seats-offer.taken)):'';$('p-tag').style.display=promo?'':'none';}
+    renderGrades();
+  }catch(e){}
+})();
+</script>
+</body>
+</html>
