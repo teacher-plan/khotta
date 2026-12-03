@@ -9620,24 +9620,27 @@ function planGet(id){
   if(!st.classes)st.classes={};
   return st;
 }
+// إعادة الرسم كانت تُفرغ القائمة ثم تنتظر الشبكة قبل رسمها: فتنهار الصفحة لحظةً
+// وتقفز إلى الأعلى أثناء التمرير، ويعود شريط الوحدات إلى أوّله (تسجيل الأستاذ عيسى، ٤ ديسمبر).
+// الآن: نرسم فوراً من المخزون، ثم نعيد الرسم بعد الجلب فقط إن تغيّر المنهج، مع حفظ
+// موضع التمرير وموضع شريط الوحدات، وتُهمَل نتيجة أي رسمٍ قديم سبقه رسمٌ أحدث.
+let _planSeq=0;
 async function planRenderUnits(){
+  const seq=++_planSeq;
   await c1AssetsLoad();
-  todayCardRender(); // البطاقة تتبع الصف/المادة المحدّدين — تُحدَّث مع كل تبديل
+  if(seq!==_planSeq)return;
+  todayCardRender();
   const key=planKey(planGrade,planSubject);
   let units=(profile.plan_units&&profile.plan_units[key])||[];
   const classes=planClassesFor(planGrade,planSubject);
   const box=document.getElementById('plan-sections');
-  // «فارغ» و«فشل الطلب» كانا رسالةً واحدة: c1Curriculum يُعيد null عند الخطأ،
-  // فكانت المعلّمة على شبكةٍ متقطّعة تقرأ «لا دروس مرفوعة» وتظنّ المنهج لم يُرفع.
+  const sig=us=>us.map(u=>u.name+':'+u.lessons.map(l=>l.id+'~'+l.name).join(',')).join('|');
+  const before=sig(units);
+  if(units.length)planPaintUnits(units,classes,box,false,key);
+  else if(box.dataset.key!==key||!box.querySelector('.plan-lesson'))box.innerHTML='<div class="plan-empty-card">يجري البحث عن دروس هذه المادة...</div>';
   let planLoadErr=false;
-  // نجلب المنهج الحيّ دوماً لا فقط أول مرة: منهجٌ يُعاد تصحيحه من لوحة
-  // الإدارة (اعتماد تقطيعٍ نهائي بعد مسودة) يُبدّل نصوص الدروس، فيتحوّل
-  // plan_units المخزَّن سابقاً في ملفّ المعلّمة إلى معرّفات ميتة لا تطابق
-  // شيئاً — هذا فعلياً ما عطّل صفحات الكتاب في الحصة الحية لرياضيات صف٧.
-  if(units.length)box.innerHTML='';else box.innerHTML='<div class="plan-empty-card">يجري البحث عن دروس هذه المادة...</div>';
   try{
     const semester=profile.semester||'الفصل الأول';
-    // بلا إنترنت: المخزون وحده (طلبٌ حيّ ينتظر تجديد الجلسة بلا نهاية)
     const data=await c1Curriculum(semester,planSubject,planGrade,'*',!C1_OFF);
     if(data==null){if(!units.length)planLoadErr=true;}
     else if(data.length){
@@ -9645,6 +9648,11 @@ async function planRenderUnits(){
       profile.plan_units={...(profile.plan_units||{}),[key]:units};
     }
   }catch(e){if(!units.length)planLoadErr=true;}
+  if(seq!==_planSeq)return;
+  if(units.length&&sig(units)===before)return;
+  planPaintUnits(units,classes,box,planLoadErr,key);
+}
+function planPaintUnits(units,classes,box,planLoadErr,key){
   const totalLessons=units.reduce((s,u)=>s+u.lessons.length,0);
   const doneLessons=units.reduce((s,u)=>s+u.lessons.filter(l=>planGet(l.id).done).length,0);
   document.getElementById('plan-count').textContent=totalLessons?`${escHtml(String(doneLessons))}/${escHtml(String(totalLessons))} درس منجز`:'';
@@ -9703,9 +9711,19 @@ async function planRenderUnits(){
     </div>`;
   }).join('');
   if(_plFilesReopen&&Date.now()-_plFilesReopen.t<600000&&!document.getElementById('attach-pick')){const r=_plFilesReopen;_plFilesReopen=null;setTimeout(()=>planFilesOpen(r.id),0);}
+  const oldRow=box.dataset.key===key?box.querySelector('.plan-units'):null,rowX=oldRow?oldRow.scrollLeft:null,winY=window.scrollY;
+  box.dataset.key=key;
   box.innerHTML=`<div class="plan-units">${chips}</div>
     <div class="plan-uhead"><b>${escHtml(u.name)}</b><span>${egArNum(uDone)}/${egArNum(u.lessons.length)} درس منجز</span><button class="pl-offall" onclick="c1OffSaveUnit(this)"><i class="ki ki-download" aria-hidden="true"></i> حفظ الوحدة كاملة بلا إنترنت</button></div>${planUnitPrepBtn(u)}
     ${lessonsHtml}`;
+  const row=box.querySelector('.plan-units');
+  if(row){
+    if(rowX!=null)row.scrollLeft=rowX;
+    const sel=row.querySelector('.plan-uchip.sel');
+    if(sel){const r=row.getBoundingClientRect(),q=sel.getBoundingClientRect();
+      if(q.left<r.left||q.right>r.right)row.scrollLeft+=(q.left<r.left?q.left-r.left-12:q.right-r.right+12);}
+  }
+  if(Math.abs(window.scrollY-winY)>2)window.scrollTo(0,winY);
 }
 const PL2_CK='<svg viewBox="0 0 24 24" fill="currentColor" width="13" height="13"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>';
 const PL2_I={
