@@ -84,7 +84,9 @@ Deno.serve(async (req) => {
     const st: Record<string, string> = {};
     (rows || []).forEach((r: { key: string; value: string }) => { st[r.key] = r.value; });
 
-    const quota = await takeQuota(admin, user.id, user.email || "", "text", st);
+    const quota = await takeQuota(admin, user.id, user.email || "", "text", st, { feature: "mindmap" });
+    // حدّ الميزة في الباقة (٤ ديسمبر): الرمز يحمل الميزة والحدّ لتسمّيهما رسالة المعلّم
+    if (!quota.ok && quota.error === "feature_limit") return json({ error: `feature_limit:${quota.feature}:${quota.limit}` }, 429);
     if (!quota.ok) return quota.error === "quota_unavailable" ? json({ error: "quota_unavailable" }, 503) : json({ error: "quota_exceeded" }, 429);
     const refund = async (body: Record<string, unknown>, status: number) => { await refundQuota(admin, user.id, user.email || "", "text"); return json(body, status); };
 
