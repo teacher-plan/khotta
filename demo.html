@@ -7446,7 +7446,7 @@ let _demoBusyGuard=null;
 const ADMIN_WA='96876787595';   // رقم إدارة المنصّة بصيغة دولية بلا +
 // ختم النسخة — تكتبه GitHub Actions عند كل نشر. الصفحة تُخزَّن في عامل الخدمة،
 // فقد تعمل المعلّمة على نسخةٍ قديمة وتُبلّغ عن علّةٍ أُصلحت. الختم يحسم ذلك.
-const KH_BUILD='b645e56';
+const KH_BUILD='0e90824';
 let acctRoster={},acctCls=null,acctDelCls=new Set();
 function acctRenderRoster(){
   const grid=document.getElementById('roster-cls-grid');
@@ -11271,6 +11271,7 @@ function starConfetti(){
     if(t-t0<3200)requestAnimationFrame(f);else{cx.clearRect(0,0,cv.width,cv.height);cv.classList.remove('on');}
   })(t0);
 }
+const STU_AV_COLS=['#E25C3B','#0F766E','#7C5AD9','#E08A2B','#2F6FC0','#C2378A','#2E8B57','#B8553A'];
 const STAR_SVG='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1L12 2z"/></svg>';
 let starGrade=null,starClass=null,_starSaveTimer=null;
 function starClassesOf(g){const gr=(profile.grades||[]).find(x=>x.num===g);return gr?(gr.classes||[]):[];}
@@ -11467,6 +11468,15 @@ function starRenderBoard(){
   if(stuSortBy==='star')rows.sort((a,b)=>b.s-a.s);
   else if(stuSortBy==='note')rows.sort((a,b)=>b.n-a.n);
   if(!rows.length){board.innerHTML=addRow+'<div class="plan-empty-card">لا نتائج مطابقة للبحث</div>';lb.innerHTML='';return;}
+  // الهاتف (اختيار الأستاذ عيسى من معاينة الهوية، ٤ ديسمبر): الطلاب دوائرَ بأول حرف، ولمسةٌ تمنح نجمة،
+  // والضغط المطوّل يفتح كل الإجراءات (خصم، مخالفة، الملف، الشهادة، التصفير). عرض «القائمة» كما كان.
+  if(stuView!=='list'&&matchMedia('(max-width:760px)').matches){
+    board.innerHTML=addRow+`<div class="stu-av-hint">${khG('المسي','المس')} الطالب ${khG('لتمنحيه','لتمنحه')} نجمة، ${khG('واضغطي','واضغط')} مطوّلاً للمزيد</div><div class="stu-av-grid">`+rows.map(r=>{
+      const ch=[...(r.nm.trim()||'؟')][0];
+      return `<button type="button" class="stu-av" data-c="${escAttr(cls.id)}" data-i="${r.i}" aria-label="${escAttr(r.nm)} — ${egArNum(r.s)} نجمة">
+        <span class="av" style="--ac:${STU_AV_COLS[r.i%STU_AV_COLS.length]}">${escHtml(ch)}<b class="st">${egArNum(r.s)}</b>${r.n?`<i class="vi${r.n>=3?' hi':''}">${egArNum(r.n)}</i>`:''}</span>
+        <span class="nm">${escHtml(r.nm.split(/\s+/)[0])}</span></button>`;}).join('')+'</div>';
+  }else
   board.innerHTML=addRow+`<div class="stu-grid ${stuView==='list'?'list-view':''}">`+rows.map(r=>`
     <div class="stu-card ${r.n>=3?'alert':(r.n?'warn':'')}">
       <button class="stu-cert" onclick="certOpen('${cls.id}',${r.i})" title="شهادة تقدير">
@@ -23761,6 +23771,38 @@ if('serviceWorker' in navigator){
   #yw-now-card .rail-now-btns button.solid{background:#fff;color:var(--red-d);border-radius:99px;min-height:50px;font-size:16px}
   #yw-now-card .rail-now-btns button:not(.solid){border-radius:99px}
 }
+
+/* طلابي على الهاتف: دوائر بأول حرف، شارة النجوم ذهبية، والمخالفات نقطة حمراء صغيرة */
+@media (max-width:760px){
+  .stu-av-hint{display:block;font-size:13px;color:var(--muted);margin:10px 2px 8px}
+  .stu-av-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px 6px;background:var(--surface);border-radius:26px;padding:18px 10px 16px}
+  .stu-av{display:flex;flex-direction:column;align-items:center;gap:6px;border:0;background:none;padding:0;font-family:inherit;cursor:pointer;
+    -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+  .stu-av .av{position:relative;width:60px;height:60px;border-radius:50%;background:var(--ac);color:#fff;display:grid;place-items:center;
+    font-family:var(--disp);font-size:24px;font-weight:600;transition:scale .12s ease-out}
+  .stu-av:active .av{scale:.92}
+  .stu-av.pressing .av{scale:.86;transition:scale .45s ease-out}
+  .stu-av .st{position:absolute;bottom:-3px;inset-inline-end:-4px;min-width:24px;height:24px;padding:0 5px;border-radius:99px;background:#D9822B;color:#fff;
+    font-family:inherit;font-size:12px;font-weight:700;display:grid;place-items:center;box-shadow:0 0 0 2.5px var(--surface)}
+  .stu-av .vi{position:absolute;top:-2px;inset-inline-start:-3px;min-width:20px;height:20px;padding:0 4px;border-radius:99px;background:#fff;color:#C8553D;
+    font-style:normal;font-size:11px;font-weight:700;display:grid;place-items:center;box-shadow:0 0 0 1.5px #F0C8BE}
+  .stu-av .vi.hi{background:#C8553D;color:#fff;box-shadow:0 0 0 2px var(--surface)}
+  .stu-av .nm{font-size:13px;font-weight:500;color:var(--ink);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .stu-fly{position:fixed;z-index:9700;pointer-events:none;font-family:var(--disp);font-weight:700;font-size:20px;color:#D9822B;display:flex;align-items:center;gap:3px;
+    animation:stuFly .75s cubic-bezier(.2,.8,.3,1) forwards}
+  .stu-fly svg{width:20px;height:20px}
+  @keyframes stuFly{0%{opacity:0;transform:translate(-50%,0) scale(.6)}20%{opacity:1;transform:translate(-50%,-14px) scale(1.1)}100%{opacity:0;transform:translate(-50%,-64px) scale(1)}}
+  @media (prefers-reduced-motion:reduce){.stu-fly{animation:none;opacity:0}}
+  #stu-act-modal .c1-mbox{background:var(--bg)}
+  .stu-act h3{font-size:19px;margin:0 0 2px}
+  .stu-act .sb{font-size:13px;color:var(--muted);margin-bottom:14px}
+  .stu-act .lst{background:var(--surface);border-radius:20px;overflow:hidden}
+  .stu-act button{display:flex;align-items:center;gap:12px;width:100%;min-height:54px;padding:0 16px;border:0;background:none;font-family:inherit;font-size:15.5px;font-weight:500;color:var(--ink);text-align:start;cursor:pointer}
+  .stu-act button+button{box-shadow:inset 0 1px 0 var(--border)}
+  .stu-act button svg{width:22px;height:22px;flex:none;color:var(--red)}
+  .stu-act button.warn,.stu-act button.warn svg{color:#C8553D}
+  .stu-act button:active{background:var(--bh-tonal)}
+}
 </style>
 <script id="c1-ux2">
 (()=>{
@@ -23907,6 +23949,52 @@ if('serviceWorker' in navigator){
     else r.addedNodes.forEach(n=>{if(n.nodeType===1&&n.classList.contains('c1-modal')&&n.classList.contains('open'))zRaise(n);});
   }}).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class'],attributeOldValue:true});
 
+
+  // ── طلابي على الهاتف: لمسة = نجمة، ضغط مطوّل = الإجراءات ──
+  const SV='<svg viewBox="0 0 24 24" fill="currentColor">';
+  const IC={plus:SV+'<path d="M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1L12 2z"/></svg>',
+    minus:SV+'<path d="M19 13H5v-2h14v2z"/></svg>',viol:SV+'<path d="M12 2 1 21h22L12 2zm1 14h-2v2h2v-2zm0-7h-2v5h2V9z"/></svg>',
+    file:SV+'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>',
+    cert:SV+'<path d="M12 2a5 5 0 0 1 2.5 9.33V14l-2.5-1.2L9.5 14v-2.67A5 5 0 0 1 12 2zM8.6 15.1 6 22l6-2.6L18 22l-2.6-6.9-3.4 1.63-3.4-1.63z"/></svg>',
+    reset:SV+'<path d="M12 5V2L7 6l5 4V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/></svg>'};
+  let lp=null,lpFired=false;
+  function stuFly(av){
+    const r=av.getBoundingClientRect(),f=document.createElement('div');f.className='stu-fly';
+    f.innerHTML='+١ '+IC.plus;f.style.left=(r.left+r.width/2)+'px';f.style.top=(r.top-6)+'px';
+    document.body.appendChild(f);setTimeout(()=>f.remove(),800);
+  }
+  function stuActOpen(cid,i){
+    const cls=(c1AllClasses()||[]).find(c=>c.id===cid);if(!cls)return;
+    const nm=(cls.students||[])[i]||'',st=(starArr(cid)[i]||0),nv=(behArr(cid)[i]||[]).filter(e=>e.kind==='viol').length;
+    let m=document.getElementById('stu-act-modal');
+    if(!m){m=document.createElement('div');m.className='c1-modal';m.id='stu-act-modal';m.innerHTML='<div class="c1-mbox"><div class="stu-act"></div></div>';
+      m.onclick=e=>{if(e.target===m)m.classList.remove('open');};document.body.appendChild(m);}
+    const run=(js)=>`document.getElementById('stu-act-modal').classList.remove('open');${js}`;
+    const C=escJs(cid);
+    m.querySelector('.stu-act').innerHTML=`<h3>${escHtml(nm)}</h3><div class="sb">${egArNum(st)} نجمة · ${egArNum(nv)} مخالفة</div><div class="lst">
+      <button onclick="${run(`starTap('${C}',${i})`)}">${IC.plus}${khG('امنحي','امنح')} نجمة</button>
+      ${st>0?`<button onclick="${run(`starMinusTap('${C}',${i})`)}">${IC.minus}خصم نجمة</button>`:''}
+      <button class="warn" onclick="${run(`behOpenAdd('${C}',${i})`)}">${IC.viol}أضف مخالفة</button>
+      <button onclick="${run(`stuOpenFile('${C}',${i})`)}">${IC.file}ملف الطالب</button>
+      <button onclick="${run(`certOpen('${C}',${i})`)}">${IC.cert}شهادة تقدير</button>
+      ${st>0?`<button class="warn" onclick="${run(`starResetTap('${C}',${i})`)}">${IC.reset}تصفير النجوم</button>`:''}
+    </div>`;
+    m.classList.add('open');
+  }
+  document.addEventListener('pointerdown',e=>{
+    const b=e.target.closest&&e.target.closest('.stu-av');if(!b)return;
+    lpFired=false;b.classList.add('pressing');
+    lp={b,x:e.clientX,y:e.clientY,t:setTimeout(()=>{lpFired=true;b.classList.remove('pressing');try{khHaptic(18);}catch(_){}stuActOpen(b.dataset.c,+b.dataset.i);lp=null;},480)};
+  });
+  const lpCancel=()=>{if(lp){clearTimeout(lp.t);lp.b.classList.remove('pressing');lp=null;}};
+  document.addEventListener('pointermove',e=>{if(lp&&Math.hypot(e.clientX-lp.x,e.clientY-lp.y)>9)lpCancel();},{passive:true});
+  document.addEventListener('pointerup',lpCancel);document.addEventListener('pointercancel',lpCancel);
+  document.addEventListener('contextmenu',e=>{if(e.target.closest&&e.target.closest('.stu-av'))e.preventDefault();});
+  document.addEventListener('click',e=>{
+    const b=e.target.closest&&e.target.closest('.stu-av');if(!b)return;
+    if(lpFired){lpFired=false;return;}
+    stuFly(b.querySelector('.av'));starTap(b.dataset.c,+b.dataset.i);
+  });
   const boot=()=>{ctxAll();lt();window.c1PushSync();};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
   setTimeout(ctxAll,1500);
