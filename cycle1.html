@@ -772,6 +772,20 @@ body.inapp #c1-budget-btn{display:flex}
    تحتها مباشرة — بلا طيّ وفتح ولا تداخل مستويات */
 .plan-units{display:flex;gap:9px;overflow-x:auto;scrollbar-width:none;padding:2px 2px 10px;margin-bottom:4px;scroll-snap-type:x proximity}
 .plan-units::-webkit-scrollbar{display:none}
+/* أزرار التنقّل بين الوحدات على اللابتوب (٤ ديسمبر — طلب الأستاذ عيسى): الشريط بلا مؤشر انزلاق،
+   فكانت الوحدات المحجوبة لا يُوصَل إليها بالفأرة. تظهر بالفأرة/لوحة اللمس فقط، وفي الاتجاه المتاح فقط. */
+.plan-units-wrap{position:relative}
+.pu-nav{display:none;position:absolute;top:calc(50% - 5px);translate:0 -50%;z-index:2;width:40px;height:40px;border-radius:50%;border:1.5px solid var(--border);
+  background:var(--surface);color:var(--ink);box-shadow:0 6px 18px rgba(48,24,0,.16);cursor:pointer;align-items:center;justify-content:center;padding:0}
+.pu-nav:hover{border-color:var(--red);color:var(--red)}
+.pu-nav svg{width:22px;height:22px}
+.pu-prev{inset-inline-start:-8px}.pu-next{inset-inline-end:-8px}
+@media (hover:hover) and (pointer:fine){
+  .plan-units-wrap.can-prev>.pu-prev,.plan-units-wrap.can-next>.pu-next{display:flex}
+  .plan-units-wrap.can-next>.plan-units{-webkit-mask-image:linear-gradient(to right,transparent,#000 56px);mask-image:linear-gradient(to right,transparent,#000 56px)}
+  .plan-units-wrap.can-prev>.plan-units{-webkit-mask-image:linear-gradient(to left,transparent,#000 56px);mask-image:linear-gradient(to left,transparent,#000 56px)}
+  .plan-units-wrap.can-prev.can-next>.plan-units{-webkit-mask-image:linear-gradient(to right,transparent,#000 56px,#000 calc(100% - 56px),transparent);mask-image:linear-gradient(to right,transparent,#000 56px,#000 calc(100% - 56px),transparent)}
+}
 .plan-uchip{flex:none;scroll-snap-align:start;position:relative;width:172px;text-align:start;background:var(--surface);border:1.5px solid var(--border);
   border-radius:14px;padding:11px 13px 12px;font-family:inherit;cursor:pointer;color:var(--ink);transition:.15s;overflow:hidden}
 .plan-uchip:hover{border-color:var(--red)}
@@ -9744,7 +9758,7 @@ function planPaintUnits(units,classes,box,planLoadErr,key){
   if(_plFilesReopen&&Date.now()-_plFilesReopen.t<600000&&!document.getElementById('attach-pick')){const r=_plFilesReopen;_plFilesReopen=null;setTimeout(()=>planFilesOpen(r.id),0);}
   const oldRow=box.dataset.key===key?box.querySelector('.plan-units'):null,rowX=oldRow?oldRow.scrollLeft:null,winY=window.scrollY;
   box.dataset.key=key;
-  box.innerHTML=`<div class="plan-units">${chips}</div>
+  box.innerHTML=`<div class="plan-units-wrap"><button type="button" class="pu-nav pu-prev" onclick="planUnitsStep(this,-1)" aria-label="الوحدات السابقة"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8.6 16.6 13.2 12 8.6 7.4 10 6l6 6-6 6z"/></svg></button><div class="plan-units">${chips}</div><button type="button" class="pu-nav pu-next" onclick="planUnitsStep(this,1)" aria-label="الوحدات التالية"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M15.4 7.4 10.8 12l4.6 4.6L14 18l-6-6 6-6z"/></svg></button></div>
     <div class="plan-uhead"><b>${escHtml(u.name)}</b><span>${egArNum(uDone)}/${egArNum(u.lessons.length)} درس منجز</span><button class="pl-offall" onclick="c1OffSaveUnit(this)"><i class="ki ki-download" aria-hidden="true"></i> حفظ الوحدة كاملة بلا إنترنت</button></div>${planUnitPrepBtn(u)}
     ${lessonsHtml}`;
   const row=box.querySelector('.plan-units');
@@ -9754,7 +9768,21 @@ function planPaintUnits(units,classes,box,planLoadErr,key){
     if(sel){const r=row.getBoundingClientRect(),q=sel.getBoundingClientRect();
       if(q.left<r.left||q.right>r.right)row.scrollLeft+=(q.left<r.left?q.left-r.left-12:q.right-r.right+12);}
   }
+  if(row)planUnitsNav(row);
   if(Math.abs(window.scrollY-winY)>2)window.scrollTo(0,winY);
+}
+// يُظهر سهم كل اتجاهٍ فيه وحداتٌ محجوبة فقط (الاتجاه يمين←يسار: scrollLeft سالبٌ في RTL)
+function planUnitsNav(row){
+  const w=row.parentElement;if(!w||!w.classList.contains('plan-units-wrap'))return;
+  const upd=()=>{const max=row.scrollWidth-row.clientWidth,pos=Math.abs(row.scrollLeft);
+    w.classList.toggle('can-prev',pos>4);w.classList.toggle('can-next',max-pos>4);};
+  row.addEventListener('scroll',upd,{passive:true});upd();
+  if(window.ResizeObserver)new ResizeObserver(upd).observe(row);
+}
+function planUnitsStep(btn,dir){
+  const row=btn.parentElement.querySelector('.plan-units');if(!row)return;
+  const rtl=getComputedStyle(row).direction==='rtl';
+  row.scrollBy({left:(rtl?-1:1)*dir*Math.max(180,row.clientWidth*.8),behavior:'smooth'});
 }
 const PL2_CK='<svg viewBox="0 0 24 24" fill="currentColor" width="13" height="13"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>';
 const PL2_I={
