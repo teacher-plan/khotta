@@ -5113,6 +5113,29 @@ body.demo #page-fahim.active .wrap{height:calc(var(--vvh,100dvh) - var(--db-h,56
   button,.chip,.pl-btn{transition:none}
 }
 </style>
+<style id="c1-gestures-css">
+/* المرحلة ٢ من السلاسة (٤ ديسمبر — طلب الأستاذ عيسى): إيماءات التطبيقات على الهاتف.
+   ١) النوافذ لوحاتٌ تصعد من الأسفل بمقبض، وتُغلق بسحبها للأسفل.
+   ٢) الرجوع بالسحب من الحافة اليمنى (التطبيق المثبّت).
+   ٣) السحب للأسفل لتحديث القسم (التطبيق المثبّت).
+   كلّها في هذا الوسم وفي سكربت c1-gestures أسفل الصفحة: حذفهما يعيد السلوك السابق. */
+@media (max-width:760px){
+  .c1-modal:has(>.c1-mbox){align-items:flex-end;padding:0}
+  .c1-modal>.c1-mbox{width:100%!important;max-width:none!important;border-radius:24px 24px 0 0;max-height:92dvh;position:relative;
+    padding-top:28px;padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+  .c1-modal>.c1-mbox::before{content:'';position:absolute;top:10px;left:50%;width:42px;height:5px;margin-left:-21px;border-radius:3px;background:rgba(48,24,0,.2)}
+  .c1-modal.open>.c1-mbox{animation:c1SheetIn .4s cubic-bezier(.32,.72,0,1)}
+}
+@keyframes c1SheetIn{from{transform:translateY(100%)}to{transform:none}}
+@media (max-width:760px) and (prefers-reduced-motion:reduce){.c1-modal.open>.c1-mbox{animation:khScrimIn .2s ease-out}}
+#c1-ptr{position:fixed;left:50%;top:0;z-index:930;width:38px;height:38px;margin-left:-19px;border-radius:50%;background:var(--surface,#fff);
+  box-shadow:0 6px 18px rgba(48,24,0,.18);display:flex;align-items:center;justify-content:center;color:var(--red,#D86048);
+  opacity:0;transform:translateY(-50px);pointer-events:none}
+#c1-ptr svg{width:20px;height:20px}
+#c1-ptr.spin svg{animation:c1PtrSpin .8s linear infinite}
+@keyframes c1PtrSpin{to{rotate:360deg}}
+@media (prefers-reduced-motion:reduce){#c1-ptr.spin svg{animation:none}}
+</style>
 </head>
 <body>
 
@@ -23595,6 +23618,140 @@ if('serviceWorker' in navigator){
     navigator.serviceWorker.register('/sw.js',{scope:'/'}).then(r=>{_swReg=r;}).catch(()=>{});
   });
 }
+</script>
+<script id="c1-gestures">
+// المرحلة ٢ من السلاسة — إيماءات التطبيق (انظر وسم c1-gestures-css).
+// أحداث اللمس لا المؤشّر: المتصفّح يُلغي أحداث المؤشّر حين يقرّر هو التمرير،
+// فيضيع السحب في منتصفه؛ أمّا touchmove غير السلبي فيبقى معنا ونمنع به التمرير الأصلي.
+(()=>{
+  const phone=matchMedia('(max-width:760px)');
+  const de=document.documentElement,EASE='cubic-bezier(.32,.72,0,1)';
+  const pwa=()=>de.classList.contains('c1-pwa');
+  const anyModal=()=>!!document.querySelector('.c1-modal.open,#c1-board.open,#wk-sheet.open,#img-full.on,#live-stage.on,#tour-layer:not(.hidden)');
+  const hap=p=>{try{khHaptic(p);}catch(_){}};
+  // عنصرٌ يُمرَّر داخلياً في هذا الاتجاه بين نقطة اللمس والحدّ (لا نسرق تمريره)
+  const scroller=(t,stop,axis)=>{for(let el=t;el&&el!==stop&&el!==document.body&&el!==de;el=el.parentElement){
+      const cs=getComputedStyle(el);
+      if(axis==='x'&&/(auto|scroll)/.test(cs.overflowX)&&el.scrollWidth>el.clientWidth+2)return el;
+      if(axis==='y'&&/(auto|scroll)/.test(cs.overflowY)&&el.scrollHeight>el.clientHeight+2)return el;}return null;};
+  const vel=t=>{const n=t.length;if(n<2)return 0;let i=n-1;while(i>0&&t[n-1].t-t[i-1].t<100)i--;const a=t[i],b=t[n-1];return b.t>a.t?(b.v-a.v)/(b.t-a.t):0;};
+
+  // ── عمق سجلّ الأقسام: الرجوع بالسحب لا يُخرج المعلّم من التطبيق ──
+  let depth=0;const _ps=history.pushState.bind(history);
+  history.pushState=function(st,...a){if(st&&st.c1)depth++;return _ps(st,...a);};
+  addEventListener('popstate',()=>{depth=Math.max(0,depth-1);});
+
+  let g=null;   // الإيماءة الجارية: {k:'sheet'|'back'|'ptr', ...}
+  document.addEventListener('touchstart',e=>{
+    g=null;if(!phone.matches||e.touches.length!==1)return;
+    const P=e.touches[0],t=e.target;
+    // ١) لوحة: نبدأ من المقبض/الرأس، أو من أي مكانٍ والمحتوى في أعلاه
+    const box=t.closest&&t.closest('.c1-modal.open>.c1-mbox');
+    if(box){
+      const m=box.parentElement;if(!(m.onclick||m.getAttribute('onclick')))return;   // نافذةٌ لا تُغلق إلا بزرّها (رسائل الإدارة، انتهاء الاشتراك)
+      if(t.closest('input,textarea,select,[contenteditable="true"],[data-nodrag]'))return;
+      const onHead=P.clientY-box.getBoundingClientRect().top<48;
+      if(!onHead){if(box.scrollTop>0)return;const sc=scroller(t,box,'y');if(sc&&sc.scrollTop>0)return;}
+      g={k:'sheet',box,m,x0:P.clientX,y0:P.clientY,on:false,tr:[{t:e.timeStamp,v:P.clientY}]};return;
+    }
+    if(!pwa()||!document.body.classList.contains('inapp')||anyModal())return;
+    // ٢) الرجوع: من الحافة اليمنى (بداية السطر في العربية، كرجوع الآيفون في التطبيقات العربية)
+    if(P.clientX>innerWidth-22&&depth>0&&!scroller(t,null,'x')){
+      g={k:'back',x0:P.clientX,y0:P.clientY,on:false,pg:document.querySelector('.page.active'),tr:[{t:e.timeStamp,v:P.clientX}]};return;}
+    // ٣) السحب للتحديث: في أعلى الصفحة فقط، وفي الأقسام الرئيسية
+    const cur=((document.querySelector('.page.active')||{}).id||'').replace('page-','');
+    const sy=scroller(t,null,'y');
+    if(['yawmi','plan','students','studio'].includes(cur)&&scrollY<=0&&!(sy&&sy.scrollTop>0)&&!t.closest('input,textarea,select'))
+      g={k:'ptr',cur,x0:P.clientX,y0:P.clientY,on:false};
+  },{passive:true});
+
+  document.addEventListener('touchmove',e=>{
+    if(!g)return;const P=e.touches[0],dx=P.clientX-g.x0,dy=P.clientY-g.y0;
+    if(g.k==='sheet'){
+      if(!g.on){if((Math.abs(dx)>Math.abs(dy)&&Math.abs(dx)>8)||dy<-6){g=null;return;}if(dy<8)return;
+        // حركة الظهور تعلو على transform المكتوب في السطر: نُنهيها فوراً كي تتبع اللوحةُ الإصبع
+        // (وإزالة صنفٍ يُلغيها كانت ستعيد تشغيلها فتصعد اللوحة من جديد بعد كل سحبٍ ملغى)
+        g.on=true;g.h=g.box.offsetHeight;try{g.box.getAnimations().forEach(a=>a.finish());}catch(_){}g.box.style.transition='none';
+        // تخفت الخلفية وحدها لا اللوحة (شفافية النافذة كلها كانت تُظهر الشريط السفلي من خلال اللوحة)
+        const c=(getComputedStyle(g.m).backgroundColor.match(/[\d.]+/g)||[]).map(Number);g.rgb=c.slice(0,3).join(',');g.a=c.length>3?c[3]:(c.length?1:0);}
+      e.preventDefault();
+      const y=dy>0?dy:-Math.sqrt(-dy)*2;   // للأعلى: مقاومةٌ مطّاطية لا حركةٌ حرّة
+      g.y=y;g.box.style.transform=`translateY(${y}px)`;
+      if(g.rgb)g.m.style.backgroundColor=`rgba(${g.rgb},${(g.a*Math.max(.25,1-Math.max(0,dy)/(g.h*1.2))).toFixed(3)})`;
+      g.tr.push({t:e.timeStamp,v:P.clientY});if(g.tr.length>8)g.tr.shift();return;
+    }
+    if(g.k==='back'){
+      if(!g.on){if(Math.abs(dy)>Math.abs(dx)||dx>4){g=null;return;}if(dx>-10)return;g.on=true;
+        if(g.pg){g.pg.style.transition='none';g.pg.style.willChange='transform';}}
+      e.preventDefault();
+      const x=Math.min(0,dx);g.dx=x;
+      if(g.pg){g.pg.style.transform=`translateX(${x*.55}px)`;g.pg.style.opacity=String(1-Math.min(.5,-x/innerWidth*.6));}
+      g.tr.push({t:e.timeStamp,v:P.clientX});if(g.tr.length>8)g.tr.shift();return;
+    }
+    if(g.k==='ptr'){
+      if(!g.on){if(Math.abs(dx)>Math.abs(dy)||dy<0||scrollY>0){g=null;return;}if(dy<8)return;g.on=true;g.el=ptrEl();g.top=ptrTop();}
+      e.preventDefault();
+      const p=Math.min(110,(dy-8)*.5);g.p=p;
+      g.el.classList.remove('spin');g.el.style.transition='none';
+      g.el.style.transform=`translateY(${g.top+p-38}px)`;g.el.style.opacity=String(Math.min(1,p/60));
+      g.el.firstChild.style.rotate=(p*4)+'deg';
+      if(p>=70&&!g.armed){g.armed=true;hap(8);}else if(p<70)g.armed=false;
+    }
+  },{passive:false});
+
+  const end=e=>{
+    const G=g;g=null;if(!G||!G.on)return;
+    const ok=e.type==='touchend';
+    if(G.k==='sheet'){
+      const dy=G.y||0,v=vel(G.tr);
+      G.box.style.transition=`transform .32s ${EASE}`;G.m.style.transition='background-color .25s';
+      if(ok&&(dy>Math.min(150,G.h*.3)||(v>.55&&dy>20))){
+        G.box.style.transition='transform .2s cubic-bezier(.4,0,1,1)';G.box.style.transform=`translateY(${G.h+40}px)`;if(G.rgb)G.m.style.backgroundColor=`rgba(${G.rgb},0)`;hap(10);
+        setTimeout(()=>{
+          G.m.click();   // مسار الإغلاق الأصلي لكل نافذة: النقر على خلفيتها
+          setTimeout(()=>{
+            const still=G.m.isConnected&&G.m.classList.contains('open');
+            G.box.style.transition=still?`transform .32s ${EASE}`:'';G.box.style.transform='';G.m.style.backgroundColor='';
+            if(!still)G.m.style.transition='';},60);
+        },190);
+      }else{G.box.style.transform='';G.m.style.backgroundColor='';setTimeout(()=>{G.box.style.transition='';G.m.style.transition='';},340);}
+      return;
+    }
+    if(G.k==='back'){
+      const v=-vel(G.tr),dx=G.dx||0,pg=G.pg;
+      if(ok&&(-dx>innerWidth*.3||(v>.5&&-dx>30))){
+        hap(10);if(pg){pg.style.transition='transform .16s ease-in,opacity .16s';pg.style.transform='translateX(-30%)';pg.style.opacity='0';}
+        setTimeout(()=>{history.back();setTimeout(()=>{if(pg){pg.style.transition='';pg.style.transform='';pg.style.opacity='';pg.style.willChange='';}},80);},150);
+      }else if(pg){pg.style.transition=`transform .3s ${EASE},opacity .3s`;pg.style.transform='';pg.style.opacity='';setTimeout(()=>{pg.style.transition='';pg.style.willChange='';},320);}
+      return;
+    }
+    if(G.k==='ptr'){
+      const el=G.el;el.style.transition=`transform .3s ${EASE},opacity .25s`;
+      if(ok&&G.p>=70){
+        el.style.transform=`translateY(${G.top+22}px)`;el.classList.add('spin');hap(12);
+        ptrRefresh(G.cur).finally(()=>{el.classList.remove('spin');el.style.transform='translateY(-50px)';el.style.opacity='0';});
+      }else{el.style.transform='translateY(-50px)';el.style.opacity='0';}
+    }
+  };
+  document.addEventListener('touchend',end,{passive:true});
+  document.addEventListener('touchcancel',end,{passive:true});
+
+  function ptrEl(){let el=document.getElementById('c1-ptr');if(!el){el=document.createElement('div');el.id='c1-ptr';el.setAttribute('aria-hidden','true');
+    el.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>';document.body.appendChild(el);}return el;}
+  function ptrTop(){const a=document.getElementById('c1-appbar');const r=a&&getComputedStyle(a).display!=='none'?a.getBoundingClientRect():null;return r?r.bottom:10;}
+  // التحديث: حفظ ما لم يُرفع، ثم ما يتغيّر من الخادم (التحاضير الجارية، الإشعارات)، ثم إعادة رسم القسم
+  // (الخطة تجلب المنهج الحيّ عند رسمها). مدّةٌ دنيا كي لا يومض المؤشّر ويختفي.
+  async function ptrRefresh(cur){
+    const t0=Date.now(),jobs=[];
+    try{if(typeof cy1Flush==='function')cy1Flush();}catch(_){}
+    try{if(typeof c1PrepJobsSync==='function'&&!KH_DEMO)jobs.push(c1PrepJobsSync());}catch(_){}
+    try{if(typeof c1NotifLoad==='function'&&!KH_DEMO)jobs.push(c1NotifLoad(true));}catch(_){}
+    try{c1GoNow(cur);}catch(_){}
+    await Promise.race([Promise.allSettled(jobs),new Promise(r=>setTimeout(r,4000))]);
+    const rest=650-(Date.now()-t0);if(rest>0)await new Promise(r=>setTimeout(r,rest));
+  }
+  window.c1PtrRefresh=ptrRefresh;
+})();
 </script>
 </body>
 </html>
