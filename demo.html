@@ -608,6 +608,21 @@ body.inapp #c1-budget-btn{display:flex}
 .kg-box{text-align:center;max-width:380px}
 .kg-box h3{margin:0 0 6px}
 .kg-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+/* نافذة تقييم المنصّة */
+.rt-box{text-align:center}
+.rt-stars{display:flex;justify-content:center;gap:6px;margin:14px 0 4px}
+.rt-stars button{width:48px;height:48px;border:0;background:none;padding:0;cursor:pointer;color:#D9D3C4;transition:transform .12s ease-out,color .12s}
+.rt-stars button::before{content:'';display:block;width:100%;height:100%;background:currentColor;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z'/%3E%3C/svg%3E") center/contain no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z'/%3E%3C/svg%3E") center/contain no-repeat}
+.rt-stars button.on{color:#E8A317}
+.rt-stars button:active{transform:scale(.88)}
+.rt-lbl{min-height:20px;font-size:13px;font-weight:600;color:var(--muted)}
+#rt-text{width:100%;box-sizing:border-box;margin-top:10px;border-radius:14px;padding:10px 12px;font:inherit;font-size:14px;resize:vertical}
+.rt-acts{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.rt-send{height:48px;border:0;border-radius:99px;background:var(--red);color:#fff;font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+.rt-send:disabled{opacity:.45;cursor:default}
+.rt-later{height:40px;border:0;background:none;color:var(--muted);font:inherit;font-size:14px;cursor:pointer}
 .kg-opt{display:flex;flex-direction:column;align-items:center;gap:5px;padding:16px 10px;border-radius:14px;border:2px solid var(--border);background:var(--surface);font-family:inherit;cursor:pointer;color:var(--ink);transition:border-color .15s,transform .15s}
 .kg-opt b{font-size:17px}
 .kg-opt span{font-size:12px;color:var(--muted)}
@@ -5252,6 +5267,19 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{b
     </div>
   </div>
 </div>
+<!-- تقييم المنصّة (٤ ديسمبر): يُطلقه المشرف؛ «لاحقاً» يؤجّله إلى الفتح التالي حتى يقيّم المعلّم -->
+<div class="c1-modal" id="rt-modal">
+  <div class="c1-mbox rt-box">
+    <h3 id="rt-h">كيف تقيّم منصّة خُطّة؟</h3>
+    <p class="acct-note" id="rt-sub">رأيك يساعدنا على تحسينها.</p>
+    <div class="rt-stars" role="radiogroup" aria-label="التقييم من ١ إلى ٥">
+      <button type="button" data-v="1" aria-label="نجمة واحدة"></button><button type="button" data-v="2" aria-label="نجمتان"></button><button type="button" data-v="3" aria-label="٣ نجوم"></button><button type="button" data-v="4" aria-label="٤ نجوم"></button><button type="button" data-v="5" aria-label="٥ نجوم"></button>
+    </div>
+    <div class="rt-lbl" id="rt-lbl">&nbsp;</div>
+    <textarea id="rt-text" rows="3" maxlength="1000"></textarea>
+    <div class="rt-acts"><button type="button" class="rt-send" id="rt-send" onclick="khRateSend()" disabled>إرسال التقييم</button><button type="button" class="rt-later" onclick="khRateLater()">لاحقاً</button></div>
+  </div>
+</div>
 <div class="c1-modal" id="pw-modal" onclick="if(event.target===this)pwClose()">
   <div class="c1-mbox">
     <h3>تغيير كلمة المرور</h3>
@@ -6835,6 +6863,48 @@ async function khGenderPick(g){
 }
 /* عند الدخول: من اختار في نموذج التسجيل يرث اختياره (يحفظه activate-teacher في
    الحساب) فلا يُسأل. ومن لم يختر قطّ يُسأل مرّةً واحدة بعد ظهور المنصّة. */
+// ══ تقييم المنصّة (٤ ديسمبر) ══
+// المشرف يُطلق «حملة» من لوحة الإدارة؛ من لم يقيّم فيها تظهر له النافذة بعد فتح المنصّة
+// بلحظات. «لاحقاً» يؤجّلها إلى الفتح التالي (sessionStorage)، ولا تتوقّف حتى يقيّم.
+let _rtCamp=0,_rtStars=0,_rtTries=0;
+async function khRateCheck(){
+  if(KH_DEMO||!currentUser||!profile||!profile.setupDone)return;
+  try{
+    const{data,error}=await sb.rpc('rating_status');if(error||!data)return;
+    _rtCamp=data.campaign|0;if(!_rtCamp||data.rated)return;
+    try{if(sessionStorage.getItem('kh-rt-later')===String(_rtCamp))return;}catch(e){}
+    khRateOpen();
+  }catch(e){}
+}
+function khRateOpen(){
+  // لا نقاطع نافذةً مفتوحة ولا حصةً جارية: نعيد المحاولة بعد قليل
+  const busy=document.querySelector('.c1-modal.open')||document.querySelector('#live-stage.on');
+  if(busy){if(++_rtTries<6)setTimeout(khRateOpen,20000);return;}
+  const md=document.getElementById('rt-modal');if(!md)return;
+  document.getElementById('rt-h').textContent='كيف '+khG('تقيّمين','تقيّم')+' منصّة خُطّة؟';
+  document.getElementById('rt-sub').textContent=khG('رأيكِ','رأيك')+' يساعدنا على تحسينها، ويستغرق أقلّ من دقيقة.';
+  document.getElementById('rt-text').placeholder='ما الذي '+khG('أعجبكِ','أعجبك')+'؟ وما الذي '+khG('تتمنّين','تتمنّى')+' أن نضيفه؟ (اختياري)';
+  khRatePaint(0);md.classList.add('open');
+}
+function khRatePaint(v){
+  _rtStars=v;
+  document.querySelectorAll('#rt-modal .rt-stars button').forEach(b=>b.classList.toggle('on',+b.dataset.v<=v));
+  document.getElementById('rt-lbl').textContent=['\u00a0','ضعيفة','مقبولة','جيدة','جيدة جداً','ممتازة'][v];
+  document.getElementById('rt-send').disabled=!v;
+}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#rt-modal .rt-stars button');if(b)khRatePaint(+b.dataset.v);});
+function khRateLater(){
+  try{sessionStorage.setItem('kh-rt-later',String(_rtCamp));}catch(e){}
+  document.getElementById('rt-modal').classList.remove('open');
+}
+async function khRateSend(){
+  if(!_rtStars)return;
+  const btn=document.getElementById('rt-send');btn.disabled=true;
+  const{error}=await sb.rpc('submit_rating',{p_stars:_rtStars,p_comment:document.getElementById('rt-text').value});
+  if(error){btn.disabled=false;toast('تعذّر الإرسال — '+khG('أعيدي','أعد')+' المحاولة',true);return;}
+  document.getElementById('rt-modal').classList.remove('open');
+  toast('شكراً لتقييمك ⭐');
+}
 function khGenderOnLogin(){
   if(profile&&(profile.teacher_gender==='m'||profile.teacher_gender==='f'))return;
   const meta=currentUser&&currentUser.user_metadata&&currentUser.user_metadata.teacher_gender;
@@ -7293,6 +7363,7 @@ async function afterAuth(session){
   renderYawmi(); // معالج الإعداد يظهر داخلها تلقائياً عند عدم اكتماله
   c1NotifLoad();
   setTimeout(amsgCheck,900);
+  setTimeout(khRateCheck,6000);
   khBudgetRing();
   c1OffAutoSoon();
 }
@@ -7447,7 +7518,7 @@ let _demoBusyGuard=null;
 const ADMIN_WA='96876787595';   // رقم إدارة المنصّة بصيغة دولية بلا +
 // ختم النسخة — تكتبه GitHub Actions عند كل نشر. الصفحة تُخزَّن في عامل الخدمة،
 // فقد تعمل المعلّمة على نسخةٍ قديمة وتُبلّغ عن علّةٍ أُصلحت. الختم يحسم ذلك.
-const KH_BUILD='622f942';
+const KH_BUILD='fd9a2c8';
 let acctRoster={},acctCls=null,acctDelCls=new Set();
 function acctRenderRoster(){
   const grid=document.getElementById('roster-cls-grid');
