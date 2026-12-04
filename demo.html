@@ -2397,6 +2397,8 @@ body:has(#page-fahim.active){overflow:hidden}
 .cm-meth{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}.cm-meth button{font:inherit;text-align:right;padding:10px 12px;border-radius:12px;border:1.5px solid var(--border);background:var(--surface);cursor:pointer}.cm-meth button b{display:block;font-size:14px}.cm-meth button small{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}.cm-meth button.on{border-color:var(--olive-d);background:rgba(72,120,72,.1)}.cml-form{margin-top:10px;display:grid;gap:8px;max-height:420px;overflow:auto;padding:8px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}.cml-f span{display:block;font-size:12px;font-weight:800;color:var(--muted)}
 .ly-opts{margin:12px 0 4px;padding:12px;border:1.5px dashed var(--border);border-radius:12px;background:var(--card)}.ly-mode{display:grid;gap:8px;margin-bottom:10px}.ly-mode label{display:flex;gap:10px;align-items:flex-start;cursor:pointer;padding:10px;border:1.5px solid var(--border);border-radius:10px;background:var(--surface)}.ly-mode label:has(input:checked){border-color:var(--olive-d);background:rgba(72,120,72,.08)}.ly-mode small{display:block;font-size:12px;color:var(--muted);margin-top:2px}.ly-edit{margin-top:12px}.ly-card{border:1px solid var(--border);border-radius:10px;padding:10px;margin-top:10px;background:var(--surface)}.ly-in{max-width:none!important;width:100%;margin-top:6px;background-image:none!important;padding:10px 12px!important;font-size:15px!important;line-height:1.6}#ly-form{margin-top:10px}
 .gmg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:10px}
+/* بطاقات المعرض خارج الشاشة لا تُرسم حتى يقترب منها التمرير — فتح الاستوديو أخفّ (المرحلة ١) */
+.gmg-card{content-visibility:auto;contain-intrinsic-size:auto 200px}
 .gmg-card{display:flex;flex-direction:column;gap:3px;text-align:start;font-family:inherit;background:#fff;border:2px solid var(--border);border-radius:14px;padding:6px 6px 9px;cursor:pointer;transition:border-color .15s,transform .15s,box-shadow .15s}
 .gmg-card:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(42,21,3,.1)}
 .gmg-card.on{border-color:var(--red);box-shadow:0 0 0 3px rgba(216,96,72,.18)}
@@ -4841,6 +4843,11 @@ body.demo #page-fahim.active .wrap{height:calc(var(--vvh,100dvh) - var(--db-h,56
 .cm-ta{width:100%;min-height:62px;border:1px solid #E2D6C2;border-radius:10px;padding:8px;font-family:inherit;font-size:13px;resize:vertical}
 .cm-go{width:100%;margin-top:4px}
 .cm-out{min-width:0}
+/* هيكل تحميل (المرحلة ١): بطاقاتٌ رمادية تلمع بدل عبارة «يجري التحميل» — شكل ما سيظهر قبل ظهوره */
+.c1-skel{display:grid;gap:10px}.c1-skel i{display:block;height:var(--h,86px);border-radius:16px;background:linear-gradient(90deg,rgba(120,90,60,.07) 25%,rgba(120,90,60,.13) 50%,rgba(120,90,60,.07) 75%);background-size:200% 100%;animation:c1Skel 1.3s ease-in-out infinite}
+.c1-skel i:first-child{--h:64px}
+@keyframes c1Skel{from{background-position:150% 0}to{background-position:-50% 0}}
+@media (prefers-reduced-motion:reduce){.c1-skel i{animation:none}}
 .cm-opts,.cm-row,.cm-seg{min-width:0}.cm-seg button{white-space:normal;min-width:0}
 @media (pointer:coarse){.cm-ta,.cm-edit input{font-size:16px}}
 .cm-ph{display:flex;align-items:center;justify-content:center;gap:10px;min-height:340px;border:2px dashed #E5D8C2;border-radius:16px;color:#9A8A72;font-weight:700;background:#FFFCF6}
@@ -6847,20 +6854,37 @@ window.addEventListener('popstate',e=>{
 });
 // التطبيق المثبّت على الهاتف: الانتقال بين الأقسام بتلاشٍ وانزلاقٍ قصير (View Transitions)
 // بينما الشريطان العلوي والسفلي ثابتان لا يرمشان. غير المدعوم أو «تقليل الحركة» يبقى كما كان.
+// المرحلة ١ من السلاسة (٤ ديسمبر — طلب الأستاذ عيسى): كل قسمٍ رئيسي يتذكّر موضع تمريره
+// كما في التطبيقات، ولمس القسم المفتوح نفسه يصعد إلى أعلاه. يُطبَّق على التنقّل من الشريط
+// السفلي فقط؛ أي انتقالٍ آخر (رابط إشعار، «افتح في الاستوديو»…) يبدأ من الأعلى كما كان.
+let c1TabNav=false;const _c1Scroll={};
+function c1ScrollRestore(y){
+  if(!y){try{scrollTo({top:0,behavior:'instant'});}catch(_){scrollTo(0,0);}return;}
+  // المحتوى قد يُرسم بعد لحظة (الخطة تجلب المنهج): نعيد المحاولة حتى يطول بما يكفي،
+  // ونتوقّف فوراً إن لمس المعلّم الشاشة كي لا نجرّ الصفحة من تحت إصبعه.
+  let touched=false;const stop=()=>{touched=true;};
+  addEventListener('touchstart',stop,{passive:true});addEventListener('wheel',stop,{passive:true});
+  const go=()=>{if(!touched&&Math.abs(scrollY-y)>2)try{scrollTo({top:y,behavior:'instant'});}catch(_){scrollTo(0,y);}};
+  go();requestAnimationFrame(go);setTimeout(go,120);setTimeout(go,400);
+  setTimeout(()=>{removeEventListener('touchstart',stop);removeEventListener('wheel',stop);},450);
+}
 function c1Go(id){
+  const tabNav=c1TabNav;c1TabNav=false;
   const prev=((document.querySelector('.page.active')||{}).id||'').replace('page-','');
   if(document.startViewTransition&&document.documentElement.classList.contains('c1-pwa')&&document.body.classList.contains('inapp')
      &&prev&&prev!==id&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
     const de=document.documentElement;de.classList.add('c1-vt');
     const pop=c1PopNav;   // الاستدعاء يجري بعد إطار: نحفظ «رجوع الهاتف» كي لا يُدفع سجلٌّ جديد
-    try{const t=document.startViewTransition(()=>{const o=c1PopNav;c1PopNav=pop;try{c1GoNow(id);}finally{c1PopNav=o;}});t.finished.finally(()=>de.classList.remove('c1-vt'));}
-    catch(e){de.classList.remove('c1-vt');c1GoNow(id);}
+    try{const t=document.startViewTransition(()=>{const o=c1PopNav;c1PopNav=pop;try{c1GoNow(id,tabNav);}finally{c1PopNav=o;}});t.finished.finally(()=>de.classList.remove('c1-vt'));}
+    catch(e){de.classList.remove('c1-vt');c1GoNow(id,tabNav);}
     return;
   }
-  c1GoNow(id);
+  c1GoNow(id,tabNav);
 }
-function c1GoNow(id){
+function c1GoNow(id,tabNav){
   trackUsage('feature_used',id);
+  const prevId=((document.querySelector('.page.active')||{}).id||'').replace('page-','');
+  if(prevId&&prevId!==id)_c1Scroll[prevId]=scrollY;
   try{
     const prev=((document.querySelector('.page.active')||{}).id||'').replace('page-','');
     if(!c1PopNav&&prev!==id){if(history.state&&history.state.c1)history.pushState({c1:id},'');else history.replaceState({c1:id},'');}
@@ -6890,7 +6914,8 @@ function c1GoNow(id){
   // «خُطّة AI» محادثةٌ بملء الشاشة وحقل كتابتها في الأسفل — الشريط يُخفى فيها
   document.body.classList.toggle('c1-notab',id==='fahim');
   c1TabbarRender();
-  try{window.scrollTo(0,0);}catch(e){}
+  if(tabNav&&prevId===id){try{scrollTo({top:0,behavior:'smooth'});}catch(e){scrollTo(0,0);}}
+  else c1ScrollRestore(tabNav?_c1Scroll[id]:0);
 }
 document.addEventListener('keydown',e=>{
   if(e.key!=='Escape')return;
@@ -9644,7 +9669,7 @@ async function planRenderUnits(){
   const sig=us=>us.map(u=>u.name+':'+u.lessons.map(l=>l.id+'~'+l.name).join(',')).join('|');
   const before=sig(units);
   if(units.length)planPaintUnits(units,classes,box,false,key);
-  else if(box.dataset.key!==key||!box.querySelector('.plan-lesson'))box.innerHTML='<div class="plan-empty-card">يجري البحث عن دروس هذه المادة...</div>';
+  else if(box.dataset.key!==key||!box.querySelector('.plan-lesson'))box.innerHTML='<div class="c1-skel" role="status" aria-label="يجري تحميل الدروس"><i></i><i style="--h:150px"></i><i style="--h:150px"></i></div>';
   let planLoadErr=false;
   try{
     const semester=profile.semester||'الفصل الأول';
@@ -13200,7 +13225,11 @@ if(C1_STANDALONE){
   ['gesturestart','gesturechange'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
 }
 if(C1_STANDALONE){try{if(Math.min(screen.width,screen.height)<600&&screen.orientation&&screen.orientation.lock)screen.orientation.lock('portrait').catch(()=>{});}catch(_){}}
-document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#c1-tabbar button'))khHaptic(8);},true);
+document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#c1-tabbar button')){khHaptic(8);c1TabNav=true;setTimeout(()=>{c1TabNav=false;},0);}},true);
+// الزرّ يُضاء لحظة ملامسة الإصبع لا بعد رسم القسم — الاستجابة تبدأ باللمس (المرحلة ١)
+document.addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.closest('#c1-tabbar button');if(!b||b.classList.contains('on'))return;
+  b.parentNode.querySelectorAll('button.on').forEach(x=>x.classList.remove('on'));b.classList.add('on');},{passive:true});
+document.addEventListener('pointercancel',e=>{if(e.target.closest&&e.target.closest('#c1-tabbar'))c1TabbarRender();},{passive:true});
 // فتح القسم من رابط الإشعار (#msgs، #plan…)
 function c1OpenFromHash(){
   setTimeout(()=>{try{c1PrepJobsSync();}catch(_){}},1500);
@@ -18265,9 +18294,11 @@ function gmGalleryRender(){
   let list=GM_GALLERY.filter(t=>gmCat==='all'||GM_CAT_OF[gmCat].includes(t));
   if(reco&&list.includes(reco))list=[reco,...list.filter(t=>t!==reco)];
   const H=GM_TPL_HINT();
-  grid.innerHTML=list.map(t=>`<button type="button" class="gmg-card${t===gmTpl?' on':''}" onclick="gmTplUserPicked=true;gmPickTpl('${t}')" aria-pressed="${t===gmTpl}">
+  const _gh=list.map(t=>`<button type="button" class="gmg-card${t===gmTpl?' on':''}" onclick="gmTplUserPicked=true;gmPickTpl('${t}')" aria-pressed="${t===gmTpl}">
     <span class="gmg-img"><img src="/img/games/${t}.webp" alt="" loading="lazy" decoding="async">${t===reco?'<i class="gmg-badge">✨ مقترحة لدرسك</i>':''}${t===gmTpl?'<i class="gmg-ck">✓</i>':''}</span>
     <b>${escHtml(GM_NAMES[t])}</b><small>${escHtml(H[t]||'')}</small></button>`).join('');
+  // إعادة بناء ١٦ بطاقة بصورها عند كل دخولٍ للاستوديو كانت أثقل ما في فتحه: لا نبني إلا إن تغيّر شيء
+  if(grid._h!==_gh){grid.innerHTML=_gh;grid._h=_gh;}
   const how=(GM_TPL_HOWTO()[gmTpl]||'');
   document.getElementById('gmg-sel').innerHTML=`<div class="gmg-sel-h"><b>${escHtml(GM_NAMES[gmTpl]||'')}</b><span>مناسبة لـ: ${escHtml(GM_FIT[gmTpl]||'أي مادة')}</span></div>
     ${reco===gmTpl&&r.why?`<p class="gmg-why">✨ ${escHtml(r.why)}</p>`:''}
