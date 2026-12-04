@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#F1F6F5">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>خُطّة — معاينة «يومي»</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* معاينة إعادة تصميم «يومي» (٤ ديسمبر — طلب الأستاذ عيسى). ثلاثة اتجاهات بهوية «بحر»، بياناتٌ وهمية، لا تمسّ المنصّة. */
+:root{
+  --bg:#F1F6F5;--surface:#fff;--tonal:#E2EFEC;--soft:#D2EBE6;--ink:#0F1F1D;--ink2:#4A5E5B;--ink3:#7D8F8C;--line:rgba(15,31,29,.09);
+  --teal:#0F766E;--teal2:#0B5C56;--deep:#08433F;--gold:#D9822B;--gold-soft:#F8E6CF;--coral:#C8553D;--coral-soft:#F7DED7;
+  --bar:rgba(241,246,245,.86);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{background:var(--bg)}
+body{font-family:'Readex Pro',system-ui,sans-serif;color:var(--ink);min-height:100dvh;-webkit-font-smoothing:antialiased}
+button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer}
+button:active{scale:.97}
+.num{font-variant-numeric:tabular-nums}
+
+/* شريط اختيار الاتجاه — للمعاينة فقط */
+#pick{position:sticky;top:0;z-index:50;display:flex;gap:6px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;background:var(--bar);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);box-shadow:0 1px 0 var(--line)}
+#pick button{flex:1;height:38px;border-radius:99px;font-size:13.5px;font-weight:600;color:var(--ink2);background:var(--tonal)}
+#pick button.on{background:var(--teal);color:#fff}
+.dir{display:none;padding:16px 16px 110px;max-width:480px;margin:0 auto}
+.dir.on{display:block}
+.lead{font-size:13px;color:var(--ink3);margin:2px 2px 14px;line-height:1.7}
+
+/* شريط التنقّل */
+#tabs{position:fixed;inset-inline:0;bottom:0;z-index:40;display:flex;justify-content:space-around;padding:6px 4px calc(max(env(safe-area-inset-bottom) - 10px,6px));background:var(--bar);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);box-shadow:0 -1px 0 var(--line)}
+#tabs button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;color:var(--ink2)}
+#tabs .pi{display:grid;place-items:center;width:58px;height:30px;border-radius:99px}
+#tabs svg{width:22px;height:22px}
+#tabs .on{color:var(--teal2);font-weight:700}
+#tabs .on .pi{background:var(--soft)}
+
+/* ══════════ أ) خطّ اليوم: اليوم كله خطٌّ زمني، والحصة الجارية تتّسع ══════════ */
+.a-head{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin:4px 2px 18px}
+.a-head h1{font-size:30px;font-weight:700;line-height:1.2}
+.a-head .d{font-size:13px;color:var(--ink3);margin-top:4px}
+.a-ring{flex:none;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;text-align:center;
+  background:conic-gradient(var(--teal) calc(var(--p)*1%),var(--tonal) 0)}
+.a-ring>div{width:52px;height:52px;border-radius:50%;background:var(--bg);display:grid;place-content:center;line-height:1.1}
+.a-ring b{font-size:17px}.a-ring small{font-size:9.5px;color:var(--ink3)}
+.tl{position:relative;padding-inline-start:30px}
+.tl::before{content:'';position:absolute;inset-inline-start:11px;top:10px;bottom:10px;width:2px;background:var(--tonal);border-radius:2px}
+.tl .fill{position:absolute;inset-inline-start:11px;top:10px;width:2px;height:var(--fh);background:var(--teal);border-radius:2px}
+.st{position:relative;margin-bottom:10px}
+.st::before{content:'';position:absolute;inset-inline-start:-25px;top:16px;width:12px;height:12px;border-radius:50%;background:var(--bg);box-shadow:0 0 0 2px #B9C9C6}
+.st.done::before{background:var(--teal);box-shadow:0 0 0 2px var(--teal)}
+.st.now::before{inset-inline-start:-28px;top:14px;width:18px;height:18px;background:var(--teal);box-shadow:0 0 0 5px var(--soft)}
+.st.brk::before{width:8px;height:8px;inset-inline-start:-23px;top:12px;background:#B9C9C6;box-shadow:none}
+.row{display:flex;align-items:center;gap:12px;background:var(--surface);border-radius:20px;padding:12px 14px;width:100%;text-align:start}
+.row .t{flex:none;width:44px;font-size:13px;font-weight:600;color:var(--ink2);line-height:1.25}
+.row .t small{display:block;font-size:10.5px;color:var(--ink3);font-weight:400}
+.row .m{flex:1;min-width:0}
+.row .m b{display:block;font-size:15px;font-weight:600}
+.row .m span{display:block;font-size:12.5px;color:var(--ink3);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pill{flex:none;font-size:11.5px;font-weight:600;padding:4px 10px;border-radius:99px;background:var(--soft);color:var(--teal2)}
+.pill.g{background:var(--gold-soft);color:#8A4E12}
+.pill.c{background:var(--coral-soft);color:var(--coral)}
+.st.done .row{background:transparent;padding-block:8px}
+.st.done .row .m b{color:var(--ink2);font-weight:500}
+.st.brk .row{background:transparent;padding:4px 14px}
+.st.brk .row .m b{font-size:13px;font-weight:500;color:var(--ink3)}
+.nowc{position:relative;overflow:hidden;background:var(--teal);color:#fff;border-radius:28px;padding:18px}
+.nowc::after{content:'';position:absolute;width:200px;height:200px;border-radius:50%;border:34px solid rgba(255,255,255,.07);top:-90px;inset-inline-end:-80px}
+.nowc .k{display:inline-flex;gap:6px;align-items:center;font-size:12px;font-weight:600;background:rgba(255,255,255,.16);padding:4px 10px;border-radius:99px}
+.nowc .k i{width:7px;height:7px;border-radius:50%;background:#7CF0C9;animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.3}}
+.nowc h2{font-size:23px;font-weight:700;line-height:1.35;margin:10px 0 2px}
+.nowc .s{font-size:13px;opacity:.8}
+.bar{height:6px;border-radius:9px;background:rgba(255,255,255,.2);margin:14px 0 6px;overflow:hidden}
+.bar i{display:block;height:100%;width:var(--w);background:#fff;border-radius:9px}
+.bt{display:flex;justify-content:space-between;font-size:11.5px;opacity:.8}
+.nowc .acts{display:flex;gap:8px;margin-top:14px;position:relative;z-index:1}
+.go{flex:1;height:50px;border-radius:99px;background:#fff;color:var(--teal2);font-size:16px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px}
+.ghost{flex:none;height:50px;padding:0 16px;border-radius:99px;background:rgba(255,255,255,.14);color:#fff;font-size:13.5px;font-weight:600}
+.mini{margin-top:10px;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px;position:relative;z-index:1}
+.mini::-webkit-scrollbar{display:none}
+.mini span{flex:none;font-size:12px;background:rgba(255,255,255,.12);padding:6px 11px;border-radius:99px}
+.attach{margin:6px 0 0;display:flex;gap:8px;align-items:center;font-size:12.5px;color:var(--coral);background:var(--coral-soft);padding:9px 12px;border-radius:14px}
+.attach svg{width:16px;height:16px;flex:none}
+.sec{display:flex;align-items:center;justify-content:space-between;margin:24px 4px 10px}
+.sec h3{font-size:17px;font-weight:700}
+.sec a,.sec button.l{font-size:13px;color:var(--teal);font-weight:500;text-decoration:none}
+.grp{background:var(--surface);border-radius:22px;overflow:hidden}
+.ti{display:flex;align-items:center;gap:12px;min-height:52px;padding:0 16px;width:100%;text-align:start;font-size:14.5px}
+.ti+.ti{box-shadow:inset 0 1px 0 var(--line)}
+.ck{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid #B9C9C6;display:grid;place-items:center;transition:background .15s,border-color .15s}
+.ti.done .ck{background:var(--teal);border-color:var(--teal)}
+.ti.done .ck::after{content:'';width:9px;height:5px;border:2px solid #fff;border-top:0;border-inline-end:0;transform:rotate(-45deg) translate(1px,-1px)}
+.ti.done .tx{color:var(--ink3);text-decoration:line-through}
+.ti .tx{flex:1}
+.ti .tg{font-size:11px;color:var(--ink3)}
+.tomorrow{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px}
+.tomorrow::-webkit-scrollbar{display:none}
+.tm{flex:none;width:116px;background:var(--surface);border-radius:18px;padding:11px 12px}
+.tm small{font-size:11px;color:var(--ink3)}
+.tm b{display:block;font-size:14px;font-weight:600;margin-top:2px}
+.tm span{display:block;font-size:11.5px;color:var(--ink2)}
+.dhikr{margin-top:22px;text-align:center;font-size:13px;color:var(--ink3);line-height:1.9}
+
+/* ══════════ ب) لوحة الأدوات: مربّعات بحجومٍ مختلفة كأدوات الشاشة الرئيسية ══════════ */
+.b-top{display:flex;align-items:center;justify-content:space-between;margin:2px 2px 4px}
+.b-top .d{font-size:13px;color:var(--ink3)}
+.b-top .av{width:36px;height:36px;border-radius:50%;background:var(--soft);color:var(--teal2);display:grid;place-items:center;font-weight:700}
+.b-h1{font-size:30px;font-weight:700;line-height:1.25;margin:2px 2px 16px}
+.bento{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.w{background:var(--surface);border-radius:24px;padding:14px;position:relative;overflow:hidden;text-align:start;min-height:120px;display:flex;flex-direction:column}
+.w.span{grid-column:span 2}
+.w .wl{font-size:12px;font-weight:600;color:var(--ink3);display:flex;align-items:center;gap:6px}
+.w .wl svg{width:15px;height:15px}
+.w.now{background:var(--teal);color:#fff;min-height:200px}
+.w.now .wl{color:rgba(255,255,255,.75)}
+.w.now::after{content:'';position:absolute;width:220px;height:220px;border-radius:50%;border:38px solid rgba(255,255,255,.07);bottom:-110px;inset-inline-start:-70px}
+.w.now h2{font-size:26px;font-weight:700;line-height:1.3;margin-top:auto}
+.w.now .s{font-size:13px;opacity:.8;margin-bottom:12px}
+.w.now .row2{display:flex;gap:8px;align-items:center;position:relative;z-index:1}
+.clock{font-size:34px;font-weight:600;line-height:1;margin-inline-start:auto;text-align:end}
+.clock small{display:block;font-size:11px;font-weight:400;opacity:.75;margin-top:4px}
+.w.next h4,.w.att h4{font-size:17px;font-weight:600;margin-top:auto;line-height:1.35}
+.w.next p,.w.att p{font-size:12px;color:var(--ink3);margin-top:2px}
+.w.att{background:var(--coral-soft)}
+.w.att .wl{color:var(--coral)}
+.big{font-size:40px;font-weight:600;line-height:1;margin-top:auto}
+.big small{font-size:14px;font-weight:400;color:var(--ink3)}
+.podium{display:flex;align-items:flex-end;justify-content:center;gap:10px;margin-top:auto;padding-top:10px}
+.pd{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11.5px}
+.pd .c{width:42px;height:42px;border-radius:50%;color:#fff;display:grid;place-items:center;font-weight:600;font-size:17px;position:relative}
+.pd.p1 .c{width:52px;height:52px;font-size:20px;box-shadow:0 0 0 3px var(--gold)}
+.pd .n{font-size:11px;color:var(--ink3)}
+.w.ai{background:linear-gradient(150deg,#E2EFEC,#F8E6CF)}
+.w.ai h4{font-size:16px;font-weight:600;margin-top:auto;line-height:1.5}
+.w.ai .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.w.ai .chips span{font-size:12px;background:rgba(255,255,255,.75);padding:6px 10px;border-radius:99px}
+.strip{display:flex;gap:6px;margin-top:auto;padding-top:12px}
+.strip i{flex:1;height:38px;border-radius:10px;background:var(--tonal);display:grid;place-items:center;font-style:normal;font-size:11px;color:var(--ink2)}
+.strip i.d{background:var(--soft);color:var(--teal2)}
+.strip i.n{background:var(--teal);color:#fff;font-weight:600}
+.strip i.f{background:transparent;box-shadow:inset 0 0 0 1.5px var(--tonal);color:var(--ink3)}
+.edit{display:block;margin:18px auto 0;font-size:13px;color:var(--teal);font-weight:500;padding:10px 18px;border-radius:99px;background:var(--tonal)}
+
+/* ══════════ ج) الموجز: صباحٌ يُقرأ كرسالة، ثم «يحتاج منك» قائمة واحدة ══════════ */
+.c-hero{background:var(--surface);border-radius:28px;padding:20px 18px 18px;margin-bottom:12px}
+.c-hero .d{font-size:12.5px;color:var(--ink3)}
+.c-hero h1{font-size:26px;font-weight:700;line-height:1.3;margin:4px 0 10px}
+.c-hero p{font-size:15.5px;line-height:1.95;color:var(--ink2)}
+.c-hero p b{color:var(--ink);font-weight:600}
+.c-hero p .hl{color:var(--teal2);font-weight:600}
+.days{display:flex;gap:6px;margin-top:16px;overflow-x:auto;scrollbar-width:none}
+.days::-webkit-scrollbar{display:none}
+.dc{flex:none;min-width:66px;border-radius:16px;padding:8px 6px;text-align:center;background:var(--tonal);color:var(--ink2)}
+.dc small{display:block;font-size:10.5px;opacity:.8}
+.dc b{display:block;font-size:13.5px;font-weight:600;margin-top:1px}
+.dc.done{background:transparent;box-shadow:inset 0 0 0 1.5px var(--tonal);color:var(--ink3)}
+.dc.done b{text-decoration:line-through;text-decoration-thickness:1px}
+.dc.now{background:var(--teal);color:#fff}
+.dc.free{background:transparent;color:var(--ink3);box-shadow:inset 0 0 0 1.5px dashed}
+.dc.sel{outline:2.5px solid var(--teal2);outline-offset:2px}
+.detail{margin-top:12px;background:var(--bg);border-radius:20px;padding:14px;display:flex;gap:12px;align-items:center}
+.detail .m{flex:1}
+.detail .m b{display:block;font-size:16px;font-weight:600}
+.detail .m span{font-size:12.5px;color:var(--ink3)}
+.cta{flex:none;height:46px;padding:0 18px;border-radius:99px;background:var(--teal);color:#fff;font-size:14.5px;font-weight:600;display:flex;align-items:center;gap:6px}
+.cta svg{width:15px;height:15px}
+.need{background:var(--surface);border-radius:24px;overflow:hidden}
+.nd{display:flex;align-items:center;gap:12px;padding:13px 16px;width:100%;text-align:start}
+.nd+.nd{box-shadow:inset 0 1px 0 var(--line)}
+.nd .ic{flex:none;width:40px;height:40px;border-radius:14px;display:grid;place-items:center}
+.nd .ic svg{width:20px;height:20px}
+.nd .m{flex:1;min-width:0}
+.nd .m b{display:block;font-size:14.5px;font-weight:600;line-height:1.45}
+.nd .m span{display:block;font-size:12.5px;color:var(--ink3);margin-top:1px}
+.nd .act{flex:none;font-size:12.5px;font-weight:600;color:var(--teal2);background:var(--soft);padding:7px 12px;border-radius:99px}
+.ic.t{background:var(--soft);color:var(--teal2)}
+.ic.c{background:var(--coral-soft);color:var(--coral)}
+.ic.g{background:var(--gold-soft);color:#8A4E12}
+.nd.gone{opacity:0;transform:translateX(-30px);transition:.25s}
+.quick{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.q{display:flex;flex-direction:column;align-items:center;gap:7px;font-size:12px;color:var(--ink2)}
+.q span{width:58px;height:58px;border-radius:20px;background:var(--surface);display:grid;place-items:center;color:var(--teal2)}
+.q svg{width:24px;height:24px}
+.note{width:100%;min-height:84px;border:0;border-radius:20px;background:var(--surface);padding:14px 16px;font-family:inherit;font-size:14.5px;color:var(--ink);resize:none;line-height:1.8}
+.note:focus{outline:2px solid var(--teal);outline-offset:0}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<nav id="pick" aria-label="اتجاهات التصميم">
+  <button class="on" data-d="a">أ · خطّ اليوم</button>
+  <button data-d="b">ب · لوحة الأدوات</button>
+  <button data-d="c">ج · الموجز</button>
+</nav>
+
+<!-- ══════════ أ ══════════ -->
+<section class="dir on" id="d-a">
+  <p class="lead">اليوم كله خطٌّ زمنيٌّ واحد من الطابور إلى آخر حصة. ما انتهى يصغر، والحصة الجارية تتّسع لتصير بطاقة العمل، وما تحتاجه كل حصة (تنبيه طالب، تحضير ناقص) يظهر تحتها في مكانه.</p>
+  <div class="a-head">
+    <div><h1>صباح الخير، أ. عيسى</h1><div class="d">الأحد ٦ ديسمبر · ٥ حصص اليوم</div></div>
+    <div class="a-ring" style="--p:40" aria-label="أُنجز ٢ من ٥ حصص"><div><b class="num">٢/٥</b><small>حصص</small></div></div>
+  </div>
+  <div class="tl" style="--fh:38%">
+    <i class="fill"></i>
+    <div class="st done"><div class="row"><div class="t num">٧:٢٠</div><div class="m"><b>الطابور</b></div></div></div>
+    <div class="st done"><div class="row"><div class="t num">٧:٣٠</div><div class="m"><b>٧/١ · <bdi>٣-٢</bdi> التقريب</b></div><span class="pill">✓ أُنجز</span></div></div>
+    <div class="st done"><div class="row"><div class="t num">٨:١٠</div><div class="m"><b>٨/١ · <bdi>٥-٢</bdi> حل المعادلات</b></div><span class="pill">✓ أُنجز</span></div></div>
+    <div class="st now">
+      <div class="nowc">
+        <span class="k"><i></i> الآن · الحصة الثالثة</span>
+        <h2>٧/٢ · <bdi>٣-٣</bdi> جمع الأعداد العشرية وطرحها</h2>
+        <div class="s">التحضير جاهز · لعبة «سباق الأعداد»</div>
+        <div class="bar" style="--w:38%"><i></i></div>
+        <div class="bt num"><span>بدأت ٨:٥٠</span><span>باقي ٢٥ دقيقة</span></div>
+        <div class="acts"><button class="go">▶ ابدأ الحصة</button><button class="ghost">طلاب <bdi>٧/٢</bdi></button></div>
+        <div class="mini"><span>⭐ ١٢ نجمة اليوم</span><span>غائبان</span><span>آخر درس: <bdi>٣-٢</bdi></span></div>
+      </div>
+      <div class="attach"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 1 21h22L12 2zm1 14h-2v2h2v-2zm0-7h-2v5h2V9z"/></svg>بدر الحجري لديه ٣ مخالفات هذا الأسبوع — تابعه في هذه الحصة</div>
+    </div>
+    <div class="st brk"><div class="row"><div class="t num">٩:٣٠</div><div class="m"><b>استراحة · ٢٠ دقيقة</b></div></div></div>
+    <div class="st"><button class="row"><div class="t num">٩:٥٠<small>بعد ٦٠ د</small></div><div class="m"><b>٨/٣ · <bdi>٥-٣</bdi> المعادلات</b><span>لم يُحضَّر بعد</span></div><span class="pill c">حضّر</span></button></div>
+    <div class="st"><button class="row"><div class="t num">١٠:٣٠</div><div class="m"><b>٧/١ · <bdi>٣-٣</bdi> جمع الأعداد العشرية</b><span>التحضير جاهز</span></div><span class="pill">جاهز</span></button></div>
+  </div>
+
+  <div class="sec"><h3>مهامي اليوم</h3><button class="l">+ مهمة</button></div>
+  <div class="grp tasks">
+    <button class="ti"><i class="ck"></i><span class="tx">تصحيح اختبار <bdi>٨/١</bdi> القصير</span><span class="tg">قبل الخميس</span></button>
+    <button class="ti done"><i class="ck"></i><span class="tx">رفع درجات الفترة في نور</span></button>
+    <button class="ti"><i class="ck"></i><span class="tx">طباعة ورقة عمل <bdi>٣-٣</bdi></span></button>
+  </div>
+
+  <div class="sec"><h3>غداً</h3><a href="#">الجدول كامل</a></div>
+  <div class="tomorrow">
+    <div class="tm"><small class="num">٧:٣٠</small><b>٧/٢</b><span>٣-٤ الضرب</span></div>
+    <div class="tm"><small class="num">٨:١٠</small><b>٨/٣</b><span>٥-٣ المعادلات</span></div>
+    <div class="tm"><small class="num">٩:٥٠</small><b>٧/١</b><span>٣-٤ الضرب</span></div>
+    <div class="tm"><small class="num">١٠:٣٠</small><b>٨/١</b><span>٥-٣ المعادلات</span></div>
+  </div>
+  <div class="dhikr">سبحان الله وبحمده، سبحان الله العظيم</div>
+</section>
+
+<!-- ══════════ ب ══════════ -->
+<section class="dir" id="d-b">
+  <p class="lead">كل ما في اليوم «أدوات» بحجومٍ مختلفة كالشاشة الرئيسية للهاتف: الأهمّ أكبر. المعلّم يرتّبها ويخفي ما لا يحتاجه (زرّ «تعديل اللوحة» أسفلها).</p>
+  <div class="b-top"><div class="d">الأحد ٦ ديسمبر</div><div class="av">ع</div></div>
+  <div class="b-h1">صباح الخير، أ. عيسى</div>
+  <div class="bento">
+    <button class="w now span">
+      <div class="wl">● الآن · الحصة الثالثة</div>
+      <h2>٧/٢ · جمع الأعداد العشرية وطرحها</h2>
+      <div class="s">التحضير جاهز · لعبة «سباق الأعداد»</div>
+      <div class="row2"><span class="go" style="flex:none;padding:0 22px">▶ ابدأ</span><div class="clock num">٢٥<small>دقيقة باقية</small></div></div>
+    </button>
+    <button class="w next">
+      <div class="wl"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 11h-5v-2h3V6h2v7z"/></svg>التالية ٩:٥٠</div>
+      <h4>٨/٣ · المعادلات</h4><p>لم يُحضَّر — اضغط للتحضير</p>
+    </button>
+    <button class="w att">
+      <div class="wl"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 1 21h22L12 2zm1 14h-2v2h2v-2zm0-7h-2v5h2V9z"/></svg>يحتاج انتباه</div>
+      <h4>بدر الحجري</h4><p>٣ مخالفات هذا الأسبوع · <bdi>٧/٢</bdi></p>
+    </button>
+    <div class="w span">
+      <div class="wl">مسار اليوم</div>
+      <div class="strip num"><i class="f">طابور</i><i class="d">٧/١</i><i class="d">٨/١</i><i class="n">٧/٢</i><i>٨/٣</i><i>٧/١</i></div>
+    </div>
+    <button class="w">
+      <div class="wl">⭐ نجوم اليوم</div>
+      <div class="big num">٣٤ <small>نجمة</small></div>
+      <p style="font-size:12px;color:var(--ink3);margin-top:4px">في ٣ شعب · +٨ عن أمس</p>
+    </button>
+    <button class="w">
+      <div class="wl">الصدارة</div>
+      <div class="podium">
+        <div class="pd"><span class="c" style="background:#0F766E">أ</span><span class="n">١٩</span></div>
+        <div class="pd p1"><span class="c" style="background:#E25C3B">ر</span><span class="n">٢٤</span></div>
+        <div class="pd"><span class="c" style="background:#7C5AD9">ع</span><span class="n">١٧</span></div>
+      </div>
+    </button>
+    <button class="w">
+      <div class="wl">✓ مهامي</div>
+      <div class="big num">٢ <small>متبقية</small></div>
+      <p style="font-size:12px;color:var(--ink3);margin-top:4px">تصحيح اختبار <bdi>٨/١</bdi>…</p>
+    </button>
+    <button class="w">
+      <div class="wl">✎ مفكرة</div>
+      <p style="font-size:13.5px;color:var(--ink2);margin-top:auto;line-height:1.7">أحضر بطاقات الكسور لحصة <bdi>٧/١</bdi> غداً</p>
+    </button>
+    <div class="w ai span">
+      <div class="wl">✦ خُطّة AI</div>
+      <h4>اقتراحٌ لحصتك القادمة: نشاط تمهيدي بالنقود لجمع الأعداد العشرية</h4>
+      <div class="chips"><span>أنشئ لعبة للدرس</span><span>ورقة عمل</span><span>اسأل عن طالب</span></div>
+    </div>
+  </div>
+  <button class="edit">تعديل اللوحة</button>
+</section>
+
+<!-- ══════════ ج ══════════ -->
+<section class="dir" id="d-c">
+  <p class="lead">يبدأ اليوم برسالةٍ قصيرة تُقرأ في ثوانٍ بدل الجداول، ثم شريط الحصص للمس، ثم قائمة واحدة «يحتاج منك اليوم» تجمع التحضير الناقص والطلاب والمهام — تُنجَز وتختفي.</p>
+  <div class="c-hero">
+    <div class="d">الأحد ٦ ديسمبر</div>
+    <h1>صباح الخير، أ. عيسى</h1>
+    <p>أمامك <b>٥ حصص</b> اليوم، أنهيت منها <b>اثنتين</b>. أنت الآن مع <span class="hl">٧/٢</span> في درس جمع الأعداد العشرية، وتليها <b>٨/٣</b> بعد ساعة ولم تُحضَّر بعد.</p>
+    <div class="days num" id="days">
+      <button class="dc done" data-i="0"><small>٧:٣٠</small><b>٧/١</b></button>
+      <button class="dc done" data-i="1"><small>٨:١٠</small><b>٨/١</b></button>
+      <button class="dc now sel" data-i="2"><small>الآن</small><b>٧/٢</b></button>
+      <button class="dc" data-i="3"><small>٩:٥٠</small><b>٨/٣</b></button>
+      <button class="dc" data-i="4"><small>١٠:٣٠</small><b>٧/١</b></button>
+      <button class="dc free" data-i="5"><small>١١:١٠</small><b>فراغ</b></button>
+    </div>
+    <div class="detail" id="detail"></div>
+  </div>
+
+  <div class="sec"><h3>يحتاج منك اليوم</h3><span style="font-size:12.5px;color:var(--ink3)" id="ncount">٤</span></div>
+  <div class="need" id="need">
+    <div class="nd"><span class="ic t"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg></span><div class="m"><b>تحضير <bdi>٥-٣</bdi> المعادلات لـ <bdi>٨/٣</bdi></b><span>حصة ٩:٥٠ · جاهز في دقيقة</span></div><button class="act">حضّر</button></div>
+    <div class="nd"><span class="ic c"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 1 21h22L12 2zm1 14h-2v2h2v-2zm0-7h-2v5h2V9z"/></svg></span><div class="m"><b>بدر الحجري · ٣ مخالفات</b><span>٧/٢ · أقل من متوسط الشعبة في النجوم</span></div><button class="act">اسأل AI</button></div>
+    <div class="nd"><span class="ic g"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1L12 2z"/></svg></span><div class="m"><b>ريّان الحارثي بلغ ٢٥ نجمة</b><span>يستحق شهادة تقدير</span></div><button class="act">الشهادة</button></div>
+    <div class="nd"><span class="ic t"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm-9 14-5-5 1.4-1.4 3.6 3.6 7.6-7.6L19 8l-9 9z"/></svg></span><div class="m"><b>تصحيح اختبار <bdi>٨/١</bdi> القصير</b><span>مهمة · قبل الخميس</span></div><button class="act">تمّ</button></div>
+  </div>
+
+  <div class="sec"><h3>اختصارات</h3></div>
+  <div class="quick">
+    <button class="q"><span><svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.5 3.5 18 2l-1.5 1.5L15 2l-1.5 1.5L12 2l-1.5 1.5L9 2 7.5 3.5 6 2v14H3v3a3 3 0 0 0 3 3h12a3 3 0 0 0 3-3V2l-1.5 1.5zM19 19a1 1 0 0 1-2 0v-3H8V5h11v14z"/></svg></span>الجدول</button>
+    <button class="q"><span><svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 6H3a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h18a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2zm-10 7H8v3H6v-3H3v-2h3V8h2v3h3v2zm4.5 2a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm4-3a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/></svg></span>لعبة</button>
+    <button class="q"><span><svg viewBox="0 0 24 24" fill="currentColor"><path d="m19 9 1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25L19 9zm-7.5.5L9 4 6.5 9.5 1 12l5.5 2.5L9 20l2.5-5.5L17 12l-5.5-2.5z"/></svg></span>خُطّة AI</button>
+    <button class="q"><span><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a5 5 0 0 1 2.5 9.33V14l-2.5-1.2L9.5 14v-2.67A5 5 0 0 1 12 2zM8.6 15.1 6 22l6-2.6L18 22l-2.6-6.9-3.4 1.63-3.4-1.63z"/></svg></span>إنجازاتي</button>
+  </div>
+  <div class="sec"><h3>مفكرة اليوم</h3></div>
+  <textarea class="note" placeholder="اكتب ملاحظة سريعة…">أحضر بطاقات الكسور لحصة ٧/١ غداً</textarea>
+  <div class="dhikr">سبحان الله وبحمده، سبحان الله العظيم</div>
+</section>
+
+<nav id="tabs" aria-label="الأقسام">
+  <button class="on"><span class="pi"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V10h14v10z"/></svg></span>يومي</button>
+  <button><span class="pi"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 9.2h3V19H5V9.2zM10.6 5h2.8v14h-2.8V5zm5.6 8H19v6h-2.8v-6z"/></svg></span>الخطة</button>
+  <button><span class="pi"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1L12 2z"/></svg></span>طلابي</button>
+  <button><span class="pi"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 6H3a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h18a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2zm-10 7H8v3H6v-3H3v-2h3V8h2v3h3v2z"/></svg></span>الاستوديو</button>
+  <button><span class="pi"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h6v6H4V4zm10 0h6v6h-6V4zM4 14h6v6H4v-6zm10 0h6v6h-6v-6z"/></svg></span>المزيد</button>
+</nav>
+
+<script>
+const hap=n=>{try{navigator.vibrate&&navigator.vibrate(n)}catch(_){}};
+// اختيار الاتجاه (ويُحفظ، ويُقرأ من ?d=)
+function show(d){document.querySelectorAll('#pick button').forEach(b=>b.classList.toggle('on',b.dataset.d===d));
+  document.querySelectorAll('.dir').forEach(s=>s.classList.toggle('on',s.id==='d-'+d));try{localStorage.setItem('kh-py',d)}catch(_){}scrollTo(0,0);}
+document.querySelectorAll('#pick button').forEach(b=>b.onclick=()=>{hap(8);show(b.dataset.d)});
+const qs=new URLSearchParams(location.search);let d0=qs.get('d');try{d0=d0||localStorage.getItem('kh-py')}catch(_){}
+if(d0&&document.getElementById('d-'+d0))show(d0);
+if(qs.get('shot')){document.getElementById('pick').style.display='none';document.getElementById('tabs').style.position='static';}
+// المهام: لمسةٌ تُنجز
+document.querySelectorAll('.ti').forEach(t=>t.onclick=()=>{t.classList.toggle('done');hap(10)});
+// الموجز: شريط الحصص يعرض تفاصيل الحصة الملموسة
+const P=[
+  {t:'٧:٣٠ · أُنجزت',n:'<bdi>٧/١</bdi> · <bdi>٣-٢</bdi> التقريب',a:'ملخّص الحصة'},
+  {t:'٨:١٠ · أُنجزت',n:'<bdi>٨/١</bdi> · <bdi>٥-٢</bdi> حل المعادلات',a:'ملخّص الحصة'},
+  {t:'الآن · باقي ٢٥ دقيقة',n:'<bdi>٧/٢</bdi> · <bdi>٣-٣</bdi> جمع الأعداد العشرية',a:'ابدأ الحصة',go:1},
+  {t:'٩:٥٠ · بعد ساعة',n:'<bdi>٨/٣</bdi> · <bdi>٥-٣</bdi> المعادلات',a:'حضّر الآن'},
+  {t:'١٠:٣٠',n:'<bdi>٧/١</bdi> · <bdi>٣-٣</bdi> جمع الأعداد العشرية',a:'عاين التحضير'},
+  {t:'١١:١٠ · حصة فراغ',n:'وقتٌ للتحضير',a:'حضّر حصص الغد'}];
+function det(i){const p=P[i];document.getElementById('detail').innerHTML=`<div class="m"><span>${p.t}</span><b>${p.n}</b></div><button class="cta">${p.go?'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7L8 5z"/></svg>':''}${p.a}</button>`;
+  document.querySelectorAll('.dc').forEach(c=>c.classList.toggle('sel',+c.dataset.i===i));}
+document.querySelectorAll('.dc').forEach(c=>c.onclick=()=>{hap(6);det(+c.dataset.i)});det(2);
+// «يحتاج منك»: الإنجاز يُخفي البند
+const arN=n=>String(n).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
+document.querySelectorAll('.nd .act').forEach(b=>b.onclick=()=>{hap(12);const r=b.closest('.nd');r.classList.add('gone');setTimeout(()=>{r.remove();
+  const n=document.querySelectorAll('#need .nd').length;document.getElementById('ncount').textContent=arN(n);
+  if(!n)document.getElementById('need').innerHTML='<div class="nd"><div class="m"><b>لا شيء معلّق — يومٌ موفّق</b><span>كل ما يحتاجه اليوم أُنجز</span></div></div>';},260)});
+</script>
+</body>
+</html>
