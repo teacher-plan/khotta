@@ -23668,6 +23668,9 @@ if('serviceWorker' in navigator){
 }
 </script>
 <style id="c1-ux2-css">
+/* نافذة التأكيد فوق كل النوافذ والمسارح — تُفتح غالباً من داخل نافذةٍ أخرى */
+#c1-confirm-modal{z-index:9500}
+#toast-el{z-index:9600}
 /* المرحلة الثانية من هوية «بحر» — هندسة تجربة الاستخدام على الهاتف (٤ ديسمبر — طلب الأستاذ عيسى):
    عنوان القسم كبيراً يتقلّص إلى الشريط العلوي عند التمرير، وزرّ واحد لاختيار الصف والشعبة/المادة
    يفتح لوحة من الأسفل، والدروس صفوفاً مختصرة تفتح صفحة الدرس مستقلّة، وبطاقة «الآن» أعلى يومي.
@@ -23879,6 +23882,25 @@ if('serviceWorker' in navigator){
   });
   // الانتقال إلى قسمٍ آخر من داخل الدرس (المساعد، الاستوديو…) يغلق صفحة الدرس
   if(typeof c1GoNow==='function'){const _go=c1GoNow;c1GoNow=function(){pushClose();return _go.apply(this,arguments);};}
+
+  // ── ترتيب النوافذ: آخر نافذة تُفتح تظهر فوق ما قبلها (٤ ديسمبر — تسجيل الأستاذ عيسى) ──
+  // كانت النوافذ كلها بطبقةٍ واحدة (941) فيحكم ترتيبُها في الصفحة لا ترتيبُ فتحها؛ فنافذة التأكيد
+  // أو نافذةٌ فرعية تُفتح من لوحةٍ أُضيفت بعدها كانت تظهر خلفها. ومن فوق مسرح اللعبة أو الحصة الحيّة
+  // تبدأ النافذة فوق المسرح نفسه. ونافذة التأكيد فوق كل شيء دائماً (أسلوب CSS).
+  let zTop=941;
+  const STAGES='#live-stage,#grp-present,#gm-stage-bg,#gm-pick-bg,#ch-stage,#rs-stage,#img-full';
+  function zFloor(){let f=941;document.querySelectorAll(STAGES).forEach(el=>{const cs=getComputedStyle(el);
+    if(cs.display!=='none'&&cs.visibility!=='hidden'&&el.getClientRects().length)f=Math.max(f,parseInt(cs.zIndex,10)||0);});return f;}
+  function zRaise(m){
+    if(m.id==='c1-confirm-modal')return;
+    const anyOpen=document.querySelector('.c1-modal.open:not(#c1-confirm-modal)');
+    zTop=Math.max(zTop,zFloor())+1;if(!anyOpen||zTop>8900)zTop=Math.max(942,zFloor()+1);
+    m.style.zIndex=String(zTop);
+  }
+  new MutationObserver(ms=>{for(const r of ms){
+    if(r.type==='attributes'){const t=r.target;if(t.classList&&t.classList.contains('c1-modal')&&t.classList.contains('open')&&!(r.oldValue||'').split(/\s+/).includes('open'))zRaise(t);}
+    else r.addedNodes.forEach(n=>{if(n.nodeType===1&&n.classList.contains('c1-modal')&&n.classList.contains('open'))zRaise(n);});
+  }}).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class'],attributeOldValue:true});
 
   const boot=()=>{ctxAll();lt();window.c1PushSync();};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
