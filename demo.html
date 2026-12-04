@@ -8621,7 +8621,7 @@ async function ywBentoRender(){
     <div class="big">${egArNum(today)} <small>نجمة</small></div><p>${ncls.size?`في ${egArNum(ncls.size)} ${ncls.size>2?'شعب':'شعبة'}`:'لم تُمنح بعد'}${diff?` · ${diff>0?'+':'−'}${egArNum(Math.abs(diff))} عن أمس`:''}</p></button>`;
   const all=[];classes.forEach(c=>{const a=starArr(c.id);(c.students||[]).forEach((nm,i)=>{if(a[i])all.push({nm,n:a[i],i});});});
   all.sort((a,b)=>b.n-a.n);const top=all.slice(0,3);
-  const pd=(r,k)=>r?`<div class="ywb-pd ${k}"><span class="av" style="background:${STU_AV_COLS[r.i%STU_AV_COLS.length]}">${H([...(r.nm.trim()||'؟')][0])}</span><span class="n">${H(r.nm.split(/\s+/)[0])} · ${egArNum(r.n)}</span></div>`:'';
+  const pd=(r,k)=>r?`<div class="ywb-pd ${k}"><span class="av" style="background:${STU_AV_COLS[r.i%STU_AV_COLS.length]}">${H(stuIni(r.nm))}</span><span class="n">${H(r.nm.split(/\s+/)[0])} · ${egArNum(r.n)}</span></div>`:'';
   const podW=`<button type="button" class="ywb-w" onclick="c1Go('students')"><div class="wl">الصدارة</div>${top.length?`<div class="podium">${pd(top[1],'')}${pd(top[0],'p1')}${pd(top[2],'')}</div>`:'<p style="margin-top:auto">لا نجوم بعد</p>'}</button>`;
   // ٦) خُطّة AI
   const aiQ=nx?`حصة ${lbl(nx.v)} القادمة`:'حصصك القادمة';
@@ -11359,6 +11359,9 @@ function starConfetti(){
     if(t-t0<3200)requestAnimationFrame(f);else{cx.clearRect(0,0,cv.width,cv.height);cv.classList.remove('on');}
   })(t0);
 }
+// أول حرفٍ ظاهر من الاسم: بعض الأسماء المستوردة تبدأ بعلامات اتجاهٍ أو مسافاتٍ خفيّة
+// (U+200F وأخواتها) فكانت الدائرة تظهر فارغة (٤ ديسمبر)
+function stuIni(nm){const t=String(nm||'').replace(/[\u00A0\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g,'').trim();const m=t.match(/\p{L}/u);return m?m[0]:'؟';}
 const STU_AV_COLS=['#E25C3B','#0F766E','#7C5AD9','#E08A2B','#2F6FC0','#C2378A','#2E8B57','#B8553A'];
 const STAR_SVG='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1L12 2z"/></svg>';
 let starGrade=null,starClass=null,_starSaveTimer=null;
@@ -11560,10 +11563,10 @@ function starRenderBoard(){
   // والضغط المطوّل يفتح كل الإجراءات (خصم، مخالفة، الملف، الشهادة، التصفير). عرض «القائمة» كما كان.
   if(stuView!=='list'&&matchMedia('(max-width:760px)').matches){
     board.innerHTML=addRow+`<div class="stu-av-hint">${khG('المسي','المس')} الطالب ${khG('لتمنحيه','لتمنحه')} نجمة، ${khG('واضغطي','واضغط')} مطوّلاً للمزيد</div><div class="stu-av-grid">`+rows.map(r=>{
-      const ch=[...(r.nm.trim()||'؟')][0];
+      const ch=stuIni(r.nm);
       return `<button type="button" class="stu-av" data-c="${escAttr(cls.id)}" data-i="${r.i}" aria-label="${escAttr(r.nm)} — ${egArNum(r.s)} نجمة">
-        <span class="av" style="--ac:${STU_AV_COLS[r.i%STU_AV_COLS.length]}">${escHtml(ch)}<b class="st">${egArNum(r.s)}</b>${r.n?`<i class="vi${r.n>=3?' hi':''}">${egArNum(r.n)}</i>`:''}</span>
-        <span class="nm">${escHtml(r.nm.split(/\s+/)[0])}</span></button>`;}).join('')+'</div>';
+        <span class="av" style="--ac:${STU_AV_COLS[r.i%STU_AV_COLS.length]}"><span class="ch">${escHtml(ch)}</span><b class="st">${egArNum(r.s)}</b>${r.n?`<i class="vi${r.n>=3?' hi':''}">${egArNum(r.n)}</i>`:''}</span>
+        <span class="nm">${escHtml(r.nm.replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g,'').trim().split(/\s+/)[0])}</span></button>`;}).join('')+'</div>';
   }else
   board.innerHTML=addRow+`<div class="stu-grid ${stuView==='list'?'list-view':''}">`+rows.map(r=>`
     <div class="stu-card ${r.n>=3?'alert':(r.n?'warn':'')}">
@@ -23745,7 +23748,7 @@ if('serviceWorker' in navigator){
   const swBar=()=>{
     if(document.getElementById('sw-upd'))return;
     const b=document.createElement('div');b.id='sw-upd';
-    b.style.cssText='position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:9999;background:#2A1A12;color:#fff;border-radius:14px;padding:10px 14px;display:flex;gap:10px;align-items:center;font:700 13px inherit;box-shadow:0 10px 30px rgba(0,0,0,.3)';
+    b.style.cssText='position:fixed;bottom:'+(matchMedia('(max-width:760px)').matches&&document.body.classList.contains('inapp')?'calc(84px + env(safe-area-inset-bottom))':'16px')+';left:50%;transform:translateX(-50%);z-index:9999;background:#2A1A12;color:#fff;border-radius:14px;padding:10px 14px;display:flex;gap:10px;align-items:center;font:700 13px inherit;box-shadow:0 10px 30px rgba(0,0,0,.3)';
     b.innerHTML='<span>نسخةٌ جديدة من المنصة جاهزة</span><button style="border:0;border-radius:10px;padding:6px 12px;font:800 12.5px inherit;background:#E8C34A;color:#2A1A12;cursor:pointer">تحديث الآن</button>';
     b.querySelector('button').onclick=()=>location.reload();
     document.body.appendChild(b);
@@ -23866,8 +23869,9 @@ if('serviceWorker' in navigator){
   .stu-av-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px 6px;background:var(--surface);border-radius:26px;padding:18px 10px 16px}
   .stu-av{display:flex;flex-direction:column;align-items:center;gap:6px;border:0;background:none;padding:0;font-family:inherit;cursor:pointer;
     -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
-  .stu-av .av{position:relative;width:60px;height:60px;border-radius:50%;background:var(--ac);color:#fff;display:grid;place-items:center;
+  .stu-av .av{position:relative;width:60px;height:60px;border-radius:50%;background:var(--ac);color:#fff;display:block;
     font-family:var(--disp);font-size:24px;font-weight:600;transition:scale .12s ease-out}
+  .stu-av .av .ch{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;line-height:1}
   .stu-av:active .av{scale:.92}
   .stu-av.pressing .av{scale:.86;transition:scale .45s ease-out}
   .stu-av .st{position:absolute;bottom:-3px;inset-inline-end:-4px;min-width:24px;height:24px;padding:0 5px;border-radius:99px;background:#D9822B;color:#fff;
