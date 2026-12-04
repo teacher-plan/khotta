@@ -5412,6 +5412,7 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{b
     </div>
     <div id="tt-setup" class="hidden"></div>
     <div id="yw-main" class="hidden">
+      <div id="yw-bento"></div>
       <!-- بطاقة الحصة الجارية + جدول اليوم وغد (صفّان بتنسيق الجدول الكامل) -->
       <div id="yw-now-card"></div>
       <div class="tt2-wrap">
@@ -8420,8 +8421,9 @@ function renderYawmi(){
   renderTasks();
   ywRenderFahim();
   ywRenderInsights();
+  ywBentoRender();
   // التحديث الدوري يمسّ البطاقة الجارية والخلية المميّزة فقط — لا إعادة بناء الجدول
-  ywTick=setInterval(async()=>{ywRenderNowCard();ttMarkLive(await ttNowState());},30000);
+  ywTick=setInterval(async()=>{ywRenderNowCard();ywBentoRender();ttMarkLive(await ttNowState());},30000);
 }
 // ═ جدول اليوم وغد — صفّان بتنسيق الجدول الكامل نفسه، داخل يومي ═
 // اليوم وما يليه من أيام الدراسة؛ وفي العطلة يُعرض الأحد والاثنين
@@ -8541,6 +8543,90 @@ function ywRenderStars(){
   box.innerHTML=top.map((r,i)=>`<div class="star-lb-row"><span class="star-lb-rank">${egArNum(i+1)}</span><span class="star-lb-nm">${escHtml(r.nm)}</span>${scope==='all'?`<span class="star-cls-lbl">${escHtml(r.cls)}</span>`:''}<span class="star-lb-cnt">${egArNum(r.n)}</span></div>`).join('');
 }
 // مفكرة اليوم: حدث اليوم قابل للتحرير مباشرة هنا (حلّت محلّ مفكرة الأسبوع)
+
+// ══ «يومي» بتصميم «لوحة الأدوات» (ب) — لحساب الأستاذ عيسى وحده تجريبياً (٤ ديسمبر) ══
+// مربّعاتٌ بحجومٍ مختلفة: الحصة الجارية أكبرها، ثم التالية وما يحتاج انتباهاً، ومسار اليوم،
+// ونجوم اليوم والصدارة، واختصارات خُطّة AI. المهام والمفكرة تبقى تحتها كما هي.
+// في نسخة التجربة يُفعَّل بـ ?ywb=1 للمعاينة فقط.
+function ywBentoOn(){
+  if(nlIsLab())return true;
+  if(KH_DEMO){try{if(new URLSearchParams(location.search).get('ywb')==='1')localStorage.setItem('kh-ywb','1');return localStorage.getItem('kh-ywb')==='1';}catch(_){}}
+  return false;
+}
+function ywLessonName(lid,classId,subject){
+  const g=c1GradeOf(classId);if(!g||!lid)return'';
+  const units=(profile.plan_units&&profile.plan_units[planKey(g.num,subject)])||[];
+  for(const u of units)for(const l of u.lessons)if(l.id===lid)return l.name;return'';
+}
+async function ywBentoRender(){
+  const box=document.getElementById('yw-bento');if(!box)return;
+  const on=ywBentoOn();document.documentElement.classList.toggle('yw-b',on);
+  if(!on){box.innerHTML='';return;}
+  const st=await ttNowState(),t=await ttTimes();
+  const classes=c1AllClasses(),cls=id=>classes.find(c=>c.id===id);
+  const dayId=st.dayId,row=dayId?(ttData().schedule[dayId]||{}):{};
+  const now=new Date(),cur=now.getHours()*60+now.getMinutes();
+  const J=escJs,H=escHtml;
+  const ic={clk:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 11h-5v-2h3V6h2v7z"/></svg>',
+    warn:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 1 21h22L12 2zm1 14h-2v2h2v-2zm0-7h-2v5h2V9z"/></svg>',
+    star:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1L12 2z"/></svg>',
+    play:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7L8 5z"/></svg>',
+    ai:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="m19 9 1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25L19 9zm-7.5.5L9 4 6.5 9.5 1 12l5.5 2.5L9 20l2.5-5.5L17 12l-5.5-2.5z"/></svg>',
+    cal:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V10h14v10z"/></svg>'};
+  const lbl=(v)=>{const c=cls(v.c);return (c?c.name:'?')+(v.s?' · '+v.s:'');};
+  // ١) الحصة الجارية (أو التالية، أو انتهاء الدوام/العطلة)
+  let big='';
+  if(st.live&&st.v){
+    const lid=ywNowLessonId(st.v.c,st.v.s),ln=ywLessonName(lid,st.v.c,st.v.s),ready=lid&&planGet(lid).prep;
+    big=`<div class="ywb-w now span"><div class="wl"><i class="dot"></i>الآن · الحصة ${egArNum(st.p+1)}</div>
+      <h2>${H(ln||lbl(st.v))}</h2><div class="s">${H(lbl(st.v))}${ln?(ready?' · التحضير جاهز':' · لم يُحضَّر'):''}</div>
+      <div class="r2"><button type="button" class="go" data-c="${escAttr(st.v.c)}" data-s="${escAttr(st.v.s)}" data-l="${escAttr(lid)}" onclick="liveOpenFromBtn(this)">${ic.play}${khG('ابدئي','ابدأ')}</button>
+      <div class="clock">${egArNum(st.rem)}<small>دقيقة باقية</small></div></div></div>`;
+  }else if(st.next&&st.v){
+    big=`<div class="ywb-w now span"><div class="wl">التالية · الحصة ${egArNum(st.p+1)}</div>
+      <h2>${H(lbl(st.v))}</h2><div class="s">تبدأ ${H(t.periods[st.p][0])}</div>
+      <div class="r2"><button type="button" class="go" onclick="prepOpen('${J(st.v.c)}','${J(st.v.s)}')">تحضير الحصة</button>
+      <div class="clock">${egArNum(st.inMin)}<small>دقيقة حتى تبدأ</small></div></div></div>`;
+  }else{
+    big=`<div class="ywb-w now span calm"><div class="wl">${st.off?'عطلة':'انتهى الدوام'}</div>
+      <h2>${st.off?'يومٌ بلا حصص — استرح':'أنهيت حصص اليوم'}</h2><div class="s">${st.off?'جدول الأسبوع جاهزٌ متى احتجته':''+khG('أحسنتِ','أحسنت')+' — حصص الغد في الجدول'}</div>
+      <div class="r2"><button type="button" class="go" onclick="wksOpen()">${ic.cal}الجدول</button></div></div>`;
+  }
+  // ٢) التالية (بعد الجارية)
+  let nx=null;
+  if(dayId)for(let i=0;i<t.periods.length;i++){const s0=ttMins(t.periods[i][0]);if(s0>cur&&row[i]&&!(st.next&&st.p===i)){nx={i,v:row[i]};break;}}
+  let nxW;
+  if(nx){const lid=ywNowLessonId(nx.v.c,nx.v.s),ready=lid&&planGet(lid).prep;
+    nxW=`<button type="button" class="ywb-w" onclick="prepOpen('${J(nx.v.c)}','${J(nx.v.s)}')"><div class="wl">${ic.clk}التالية ${H(t.periods[nx.i][0])}</div>
+      <h4>${H(lbl(nx.v))}</h4><p>${ready?'التحضير جاهز':'لم يُحضَّر — المس للتحضير'}</p></button>`;}
+  else nxW=`<button type="button" class="ywb-w" onclick="wksOpen()"><div class="wl">${ic.clk}بعدها</div><h4>لا حصص أخرى اليوم</h4><p>المس لعرض الأسبوع</p></button>`;
+  // ٣) يحتاج انتباه: الطالب الأكثر مخالفات (٢+)
+  let worst=null;
+  classes.forEach(c=>{const b=behArr(c.id);(c.students||[]).forEach((nm,i)=>{const n=(b[i]||[]).filter(e=>e.kind==='viol').length;if(n>=2&&(!worst||n>worst.n))worst={c,i,nm,n};});});
+  const atW=worst?`<button type="button" class="ywb-w att" onclick="stuOpenFile('${J(worst.c.id)}',${worst.i})"><div class="wl">${ic.warn}يحتاج انتباه</div>
+      <h4>${H(worst.nm)}</h4><p>${worst.n===2?'مخالفتان':egArNum(worst.n)+(worst.n>10?' مخالفة':' مخالفات')} · ${H(worst.c.name)}</p></button>`
+    :`<button type="button" class="ywb-w okc" onclick="c1Go('students')"><div class="wl">${ic.star}طلابك</div><h4>لا تنبيهات</h4><p>لا طالب بمخالفتين أو أكثر</p></button>`;
+  // ٤) مسار اليوم
+  let strip='';
+  if(dayId){strip=t.periods.map((pp,i)=>{const v=row[i],c=v&&cls(v.c),s0=ttMins(pp[0]),e0=ttMins(pp[1]);
+      const k=!v?'f':(cur>=e0?'d':(cur>=s0?'n':''));return `<i class="${k}">${v?H(c?c.name:'?'):'—'}</i>`;}).join('');}
+  const stripW=dayId?`<button type="button" class="ywb-w span stw" onclick="wksOpen()"><div class="wl">مسار اليوم</div><div class="strip">${strip}</div></button>`:'';
+  // ٥) نجوم اليوم + الصدارة
+  let today=0,yest=0,ncls=new Set();const y=new Date(Date.now()-864e5).toDateString();
+  classes.forEach(c=>behArr(c.id).forEach(l=>(l||[]).forEach(e=>{if(e.kind!=='star')return;if(behIsToday(e.date)){today++;ncls.add(c.id);}else if(new Date(e.date).toDateString()===y)yest++;})));
+  const diff=today-yest;
+  const starsW=`<button type="button" class="ywb-w" onclick="c1Go('students')"><div class="wl">${ic.star}نجوم اليوم</div>
+    <div class="big">${egArNum(today)} <small>نجمة</small></div><p>${ncls.size?`في ${egArNum(ncls.size)} ${ncls.size>2?'شعب':'شعبة'}`:'لم تُمنح بعد'}${diff?` · ${diff>0?'+':'−'}${egArNum(Math.abs(diff))} عن أمس`:''}</p></button>`;
+  const all=[];classes.forEach(c=>{const a=starArr(c.id);(c.students||[]).forEach((nm,i)=>{if(a[i])all.push({nm,n:a[i],i});});});
+  all.sort((a,b)=>b.n-a.n);const top=all.slice(0,3);
+  const pd=(r,k)=>r?`<div class="ywb-pd ${k}"><span class="av" style="background:${STU_AV_COLS[r.i%STU_AV_COLS.length]}">${H([...(r.nm.trim()||'؟')][0])}</span><span class="n">${H(r.nm.split(/\s+/)[0])} · ${egArNum(r.n)}</span></div>`:'';
+  const podW=`<button type="button" class="ywb-w" onclick="c1Go('students')"><div class="wl">الصدارة</div>${top.length?`<div class="podium">${pd(top[1],'')}${pd(top[0],'p1')}${pd(top[2],'')}</div>`:'<p style="margin-top:auto">لا نجوم بعد</p>'}</button>`;
+  // ٦) خُطّة AI
+  const aiQ=nx?`حصة ${lbl(nx.v)} القادمة`:'حصصك القادمة';
+  const aiW=`<div class="ywb-w ai span"><div class="wl">${ic.ai}خُطّة AI</div><h4>جهّز ${H(aiQ)}: تمهيد، أسئلة تقويم، فروق فردية</h4>
+    <div class="chips"><button type="button" onclick="c1Go('fahim')">اسأل خُطّة AI</button><button type="button" onclick="c1Go('studio')">أنشئ لعبة للدرس</button><button type="button" onclick="c1Go('ach')">إنجازاتي</button><button type="button" onclick="c1Go('lib')">المكتبة</button></div></div>`;
+  box.innerHTML=`<div class="ywb">${big}${nxW}${atW}${stripW}${starsW}${podW}${aiW}</div>`;
+}
 function ywRenderNote(){
   const box=document.getElementById('yw-note');if(!box)return;
   const d=new Date();
@@ -23803,6 +23889,58 @@ if('serviceWorker' in navigator){
   .stu-act button.warn,.stu-act button.warn svg{color:#C8553D}
   .stu-act button:active{background:var(--bh-tonal)}
 }
+
+/* «يومي» بتصميم لوحة الأدوات (ب) — html.yw-b لحساب الأستاذ عيسى وحده */
+#yw-bento{display:none}
+html.yw-b #yw-bento{display:block}
+html.yw-b #yw-now-card,html.yw-b #page-yawmi .tt2-wrap,html.yw-b #yw-insights,html.yw-b #page-yawmi .yw-grid>.yw-acts{display:none!important}
+html.yw-b #page-yawmi .yw-grid{display:block;margin-top:12px}
+html.yw-b #page-yawmi .yw-grid>.yw-card{border-radius:24px}
+html.yw-b #page-yawmi .wrap{display:flex;flex-direction:column}
+html.yw-b #yw-dhikr{order:9;margin:22px 0 0;border:0;background:none;justify-content:center;color:var(--muted);font-weight:500}
+.ywb{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (min-width:900px){.ywb{grid-template-columns:repeat(4,1fr)}.ywb .ywb-w.ai{grid-column:1/-1}}
+.ywb-w{position:relative;overflow:hidden;display:flex;flex-direction:column;min-height:124px;padding:14px;border:0;border-radius:24px;background:var(--surface);
+  font-family:inherit;color:var(--ink);text-align:start;cursor:pointer}
+.ywb-w.span{grid-column:span 2}
+.ywb-w .wl{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--muted)}
+.ywb-w .wl svg{width:15px;height:15px;flex:none}
+.ywb-w h4{margin-top:auto;font-size:17px;font-weight:600;line-height:1.4}
+.ywb-w p{font-size:12px;color:var(--muted);margin-top:3px;line-height:1.6}
+.ywb-w.now{background:var(--red);color:#fff;min-height:200px;cursor:default}
+.ywb-w.now.calm{background:var(--red-d)}
+.ywb-w.now .wl{color:rgba(255,255,255,.78)}
+.ywb-w.now .dot{width:7px;height:7px;border-radius:50%;background:#7CF0C9;animation:ywbP 1.6s ease-in-out infinite}
+@keyframes ywbP{50%{opacity:.3}}
+.ywb-w.now::after{content:'';position:absolute;width:220px;height:220px;border-radius:50%;border:38px solid rgba(255,255,255,.07);bottom:-110px;inset-inline-start:-70px;pointer-events:none}
+.ywb-w.now h2{margin-top:auto;font-family:var(--disp);font-size:25px;font-weight:700;line-height:1.3;color:#fff}
+.ywb-w.now .s{font-size:13px;opacity:.82;margin:2px 0 12px}
+.ywb-w .r2{display:flex;align-items:center;gap:10px;position:relative;z-index:1}
+.ywb-w .go{display:inline-flex;align-items:center;gap:7px;height:48px;padding:0 22px;border:0;border-radius:99px;background:#fff;color:var(--red-d);font-family:inherit;font-size:16px;font-weight:700;cursor:pointer}
+.ywb-w .go svg{width:16px;height:16px}
+.ywb-w .clock{margin-inline-start:auto;text-align:end;font-size:34px;font-weight:600;line-height:1}
+.ywb-w .clock small{display:block;font-size:11px;font-weight:400;opacity:.75;margin-top:4px}
+.ywb-w.att{background:#F7DED7}.ywb-w.att .wl{color:#C8553D}
+.ywb-w.okc .wl{color:var(--red-d)}
+.ywb-w .big{margin-top:auto;font-size:38px;font-weight:600;line-height:1}
+.ywb-w .big small{font-size:14px;font-weight:400;color:var(--muted)}
+.ywb-w.stw{min-height:0}
+.ywb-w .strip{display:flex;gap:6px;margin-top:auto;padding-top:12px}
+.ywb-w .strip i{flex:1;min-width:0;height:38px;border-radius:10px;background:var(--bh-tonal);display:grid;place-items:center;font-style:normal;font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden}
+.ywb-w .strip i.d{background:var(--bh-soft);color:var(--red-d)}
+.ywb-w .strip i.n{background:var(--red);color:#fff;font-weight:600}
+.ywb-w .strip i.f{background:transparent;box-shadow:inset 0 0 0 1.5px var(--bh-tonal)}
+.ywb-w .podium{display:flex;align-items:flex-end;justify-content:center;gap:8px;margin-top:auto;padding-top:10px}
+.ywb-w .ywb-pd{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
+.ywb-w .ywb-pd .av{width:40px;height:40px;border-radius:50%;color:#fff;display:grid;place-items:center;font-weight:600;font-size:16px}
+.ywb-w .ywb-pd.p1 .av{width:50px;height:50px;font-size:19px;box-shadow:0 0 0 3px #D9822B}
+.ywb-w .ywb-pd .n{font-size:10.5px;color:var(--muted);white-space:nowrap;max-width:62px;overflow:hidden;text-overflow:ellipsis}
+.ywb-w.ai{background:linear-gradient(150deg,var(--bh-tonal),#F8E6CF);cursor:default}
+.ywb-w.ai h4{font-size:15.5px;line-height:1.55}
+.ywb-w .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.ywb-w .chips button{border:0;border-radius:99px;background:rgba(255,255,255,.8);padding:8px 12px;font-family:inherit;font-size:12.5px;color:var(--ink);cursor:pointer}
+@media (max-width:420px){.ywb-w .ywb-pd .av{width:32px;height:32px;font-size:14px}.ywb-w .ywb-pd.p1 .av{width:42px;height:42px;font-size:17px}.ywb-w .podium{gap:5px}.ywb-w .ywb-pd .n{max-width:48px}}
+@media (prefers-reduced-motion:reduce){.ywb-w.now .dot{animation:none}}
 </style>
 <script id="c1-ux2">
 (()=>{
