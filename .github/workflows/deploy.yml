@@ -30,6 +30,17 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: '20' }
       - run: node tools/check-html.mjs
+      # الفحص الآلي في متصفّح حقيقي (٤ ديسمبر): يفتح نسخة التجربة مولّدةً من
+      # cycle1.html الحالي على مقاس الهاتف والآيباد والحاسوب ويتنقّل بين الصفحات،
+      # ويوقف النشر عند خطأ JavaScript أو تمرّرٍ أفقي أو أيقونةٍ ضخمة أو علامة
+      # تعارض. هو ما كان سيمنع «السهم الضخم» و«علامات التعارض» من الوصول للمعلّمين.
+      - name: توليد نسخة التجربة للفحص
+        run: node tools/build-demo.mjs
+      - name: تثبيت المتصفّح
+        run: npm i --no-save --no-package-lock playwright@1.63.0 && npx playwright install --with-deps chromium
+      - name: الفحص الآلي (هاتف، آيباد، حاسوب)
+        timeout-minutes: 5
+        run: node tools/smoke.cjs
 
   deploy:
     needs: check
