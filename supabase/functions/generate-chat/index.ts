@@ -98,7 +98,9 @@ Deno.serve(async (req) => {
     // — لا لأن الحصّة نفدت فعلاً. النوعان يقرآن نفس الحصّة الموحّدة، فلا
     // فرق في القرار.
     const wantsImgQuota = wantImage || isEdit;
-    const quota = await takeQuota(admin, user.id, user.email || "", wantsImgQuota ? "img" : "text", st);
+    const quota = await takeQuota(admin, user.id, user.email || "", wantsImgQuota ? "img" : "text", st, { feature: wantsImgQuota ? "chat_img" : "chat" });
+    // حدّ الميزة في الباقة (٤ ديسمبر): الرمز يحمل الميزة والحدّ لتسمّيهما رسالة المعلّم
+    if (!quota.ok && quota.error === "feature_limit") return json({ error: `feature_limit:${quota.feature}:${quota.limit}` }, 429);
     // تمييزٌ لازم: fail-closed يعني أنّ عطلاً في القاعدة يمنع التوليد أيضاً —
     // فلو قلنا «نفد رصيدك» لكذبنا على المعلّمة وأرسلناها تشكو رصيداً سليماً.
     if (!quota.ok) return quota.error === "quota_unavailable"

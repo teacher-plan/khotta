@@ -1224,6 +1224,24 @@ input,textarea,select{font-size:16px !important;}
 .ab-view img{max-width:100%;max-height:100%;object-fit:contain}
 .c1msg-closed-tag{background:#E3DCC9;color:#7A715B;font-size:10.5px;font-weight:800;border-radius:10px;padding:2px 9px}
 
+
+/* حدود الباقات (٤ ديسمبر) */
+.pfl-sum{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.pfl-sum .b{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px}
+.pfl-sum .t{font-size:12px;color:var(--muted);font-weight:700}
+.pfl-sum .v{font-size:22px;font-weight:800;color:var(--gold);margin-top:4px;font-variant-numeric:tabular-nums}
+.pfl-sum .s{font-size:11.5px;color:var(--muted);margin-top:4px;line-height:1.6}
+.pfl-sum .m.bad{color:var(--red)} .pfl-sum .m.ok{color:var(--g2)}
+.pfl-f{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:10px}
+.pfl-f h4{font-size:14.5px;font-weight:800;margin:0}
+.pfl-f .d{font-size:11.5px;color:var(--muted);margin-top:2px}
+.pfl-f .row{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:10px;margin-top:10px;align-items:end}
+.pfl-f select,.pfl-f input{width:100%;box-sizing:border-box;margin:0;height:42px;padding:0 10px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text);font-family:inherit;font-size:14px}
+.pfl-f select:focus,.pfl-f input:focus{outline:2px solid var(--gold);outline-offset:1px}
+.pfl-f .c{font-size:11.5px;color:var(--muted);margin-top:8px;line-height:1.7}
+.pfl-f .c b{color:var(--text)}
+.pfl-f .est{color:var(--red);font-weight:700}
+@media (max-width:640px){.pfl-sum{grid-template-columns:1fr}.pfl-f .row{grid-template-columns:1fr 1fr}.pfl-f .row>:first-child{grid-column:1/-1}}
 </style>
 <style id="orb-css">
 .orb-t{font-size:12.5px;font-weight:800;margin:14px 0 8px;color:var(--text)}
@@ -1842,6 +1860,7 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{b
   <div id="aipanel-overview" style="display:none"></div>
   <div id="aipanel-models" style="display:none"></div>
   <div id="aipanel-limits" style="display:none"></div>
+  <div id="aipanel-plans" style="display:none"><div id="pfl-root"><div class="eg-card" style="color:var(--muted)">جارٍ التحميل…</div></div></div>
   <div id="aipanel-prompts" style="display:none"></div>
   <div id="aipanel-books" style="display:none"></div>
   <div id="aipanel-games" style="display:none"></div>
@@ -3929,6 +3948,7 @@ const AI_TABS=[
   {id:'overview',nm:'نظرة عامة',ic:'📊'},
   {id:'models',  nm:'النماذج والمفاتيح',ic:'🧠'},
   {id:'limits',  nm:'الحدود والميزانية',ic:'💰'},
+  {id:'plans',   nm:'حدود الباقات',ic:'📦'},
   {id:'prompts', nm:'توجيه الذكاء',ic:'📝'},
   {id:'books',   nm:'المناهج والاختبارات',ic:'📚'},
   {id:'games',   nm:'الألعاب',ic:'🎮'},
@@ -4004,6 +4024,7 @@ function switchAiTab(tab){
   if(tab==='overview'){aiOverview();loadOrBalance();}
   if(tab==='models'){loadOrBalance();if(typeof renderTaskModels==='function')renderTaskModels(_aiSettings||{});}
   if(tab==='limits'){if(typeof gpAdminList==='function')gpAdminList();}
+  if(tab==='plans')pflLoad();
   if(tab==='games'){gmSfxSlots();gmLoadThemes().then(()=>gcfgLoad());}
 }
 // نظرة عامة: ما يحتاجه المشرف قبل أي إعداد — هل المولّد يعمل، وكم بقي، ومن
@@ -6870,6 +6891,132 @@ async function saveAiLimits(){
 // v=المهمّة ترفق صور صفحات الكتاب فلا يصلح لها إلا نموذجٌ يقرأ الصور.
 // كانت كلها تُعرَض عليها النماذج نفسها، فيُختار نصّيٌّ لمهمّةٍ بصرية فتُسقَط
 // الصور بصمت ويؤلّف النموذج الدرس من معرفته العامة بدل الكتاب المعتمد.
+
+// ══ حدود الباقات (٤ ديسمبر — طلب الأستاذ عيسى) ══
+// لكل ميزة ذكاء اصطناعي: النموذج الذي تستدعيه، ومتوسّط تكلفة الاستدعاء الحقيقية من
+// ai_cost_log (آخر ٦٠ يوماً) لذلك النموذج، وحدّ كل باقة طوال الاشتراك، وتكلفة المعلّم.
+// الحدّ يُفرض في الخادم (_shared/quota.ts → AI_FEATURES: القائمة نفسها هنا وهناك).
+const PFL_IMG_MODELS=[['google/gemini-3.1-flash-image-preview','Gemini 3.1 Flash Image — أعلى جودة'],['google/gemini-2.5-flash-image','Gemini 2.5 Flash Image — أرخص']];
+const PFL_TXT_MODELS=[['google/gemini-2.5-flash-lite','Gemini Flash-Lite — الأرخص',1],['deepseek/deepseek-chat','DeepSeek V3 — نصّي فقط',0],
+  ['google/gemini-2.5-flash','Gemini 2.5 Flash — متوازن',1],['openai/gpt-5-mini','GPT-5 mini',1],['anthropic/claude-haiku-4.5','Claude Haiku 4.5',1],
+  ['google/gemini-2.5-pro','Gemini 2.5 Pro — دقيق وغالٍ',1],['anthropic/claude-sonnet-4.6','Claude Sonnet 4.6 — الأغلى',1]];
+// أسعارٌ تقريبية ($ لكل مليون رمز: إدخال، إخراج) — تُستعمل فقط لتقدير نموذجٍ لم يُجرَّب بعد
+// في ميزةٍ ما، بنسبته إلى النموذج الذي له بيانات حقيقية. الصور: $ لكل صورة.
+const PFL_PRICE={'google/gemini-2.5-flash-lite':[.10,.40],'deepseek/deepseek-chat':[.30,.90],'google/gemini-2.5-flash':[.30,2.5],
+  'openai/gpt-5-mini':[.25,2],'anthropic/claude-haiku-4.5':[1,5],'google/gemini-2.5-pro':[1.25,10],'anthropic/claude-sonnet-4.6':[3,15]};
+const PFL_IMG_PRICE={'google/gemini-3.1-flash-image-preview':.09,'google/gemini-2.5-flash-image':.039};
+const AI_FEATURES=[
+  {k:'chat',nm:'رسائل خُطّة AI',d:'كل رسالة يرسلها المعلّم في المحادثة',fns:['generate-chat'],kind:'text',mk:'model_chat',dm:'google/gemini-2.5-flash-lite',note:'المحادثة توجّه الأسئلة الصعبة والصور تلقائياً إلى نماذج أقوى، فالتكلفة متوسّط الخليط'},
+  {k:'chat_img',nm:'الصور داخل المحادثة',d:'كل صورة يرسمها خُطّة AI أو يعدّلها',fns:['generate-chat'],kind:'img',mk:'model_chat_image',img:1,dm:'google/gemini-3.1-flash-image-preview'},
+  {k:'infographic',nm:'الملخّصات المرسومة (إنفوجرافيك)',d:'كل ملخّص مرسوم أو شريحة مرسومة',fns:['generate-infographic'],mk:'model_infographic',img:1,dm:'google/gemini-3.1-flash-image-preview'},
+  {k:'mindmap',nm:'الخرائط المفاهيمية',d:'كل خريطة مفاهيمية',fns:['generate-mindmap'],mk:'model_mindmap',dm:'google/gemini-2.5-flash'},
+  {k:'game',nm:'الألعاب',d:'كل توليد لمحتوى لعبة',fns:['generate-game-content'],mk:'model_game',dm:'google/gemini-2.5-flash'},
+  {k:'plan',nm:'تحضير الدروس',d:'كل خطة درس تُولَّد',fns:['generate-lesson-plan'],mk:'model_plan',dm:'google/gemini-2.5-flash'},
+  {k:'exam',nm:'الاختبارات',d:'كل اختبار من المولّد أو من صورة',fns:['generate-exam','generate-exam-vision'],mk:'model_exam',dm:'google/gemini-2.5-flash'},
+  {k:'exam_khotta',nm:'اختبارات خُطّة',d:'كل اختبار من مولّد خُطّة المتقدّم',fns:['exam-khotta'],mk:'model_exam_khotta',dm:'google/gemini-2.5-pro'},
+  {k:'summary',nm:'تلخيص صفحات الدرس',d:'كل تلخيص لصفحات من الكتاب',fns:['summarize-lesson-pages'],mk:'model_summary',vis:1,dm:'google/gemini-2.5-flash'},
+  {k:'insights',nm:'رؤى الأداء',d:'كل تحليل لأداء الطلاب',fns:['c1-insights'],mk:'model_insights',dm:'google/gemini-2.5-flash',note:'النموذج مشترك مع «مساعد نور»'},
+  {k:'noor',nm:'مساعد نور',d:'كل صياغة لنموذج نور',fns:['c1-noor-lab'],mk:'model_insights',dm:'google/gemini-2.5-flash',note:'النموذج مشترك مع «رؤى الأداء»'},
+  {k:'roster',nm:'استخراج أسماء الطلاب',d:'كل صورة كشف يُستخرج منها الأسماء',fns:['extract-roster'],mk:'',dm:'google/gemini-2.5-flash'},
+];
+let _pfl=null;
+async function pflLoad(){
+  const root=document.getElementById('pfl-root');if(!root)return;
+  const {data,error}=await sb.rpc('admin_ai_limits');
+  if(error){root.innerHTML='<div class="eg-card" style="color:var(--red)">تعذّر التحميل: '+escHtml(error.message)+'</div>';return;}
+  _pfl=data||{};_pfl.models={};
+  pflRender();
+}
+function pflStat(f,model){ // [متوسّط $ للاستدعاء، عدد الاستدعاءات] لنموذجٍ بعينه أو للخليط كله
+  const rows=(_pfl.stats||[]).filter(r=>f.fns.includes(r.fn)&&(!f.kind||r.kind===f.kind)&&(!model||r.model===model));
+  const n=rows.reduce((a,r)=>a+r.n,0);if(!n)return [null,0];
+  return [rows.reduce((a,r)=>a+r.avg_usd*r.n,0)/n,n];
+}
+function pflBlend(m){const p=PFL_PRICE[m];return p?(p[0]*3+p[1])/4:null;}
+function pflCost(f){ // {usd, est:تقديري؟, n}
+  const st=_pfl.settings||{},chosen=_pfl.models[f.k]!==undefined?_pfl.models[f.k]:(f.mk&&st[f.mk])||'';
+  if(!chosen){const [a,n]=pflStat(f);return {usd:a,n,est:false,model:''};}
+  const [a,n]=pflStat(f,chosen);if(a!=null)return {usd:a,n,est:false,model:chosen};
+  // لا بيانات لهذا النموذج في هذه الميزة: نقدّر بنسبة سعره إلى أكثر نموذجٍ استُعمل فيها
+  const rows=(_pfl.stats||[]).filter(r=>f.fns.includes(r.fn)&&(!f.kind||r.kind===f.kind)).sort((x,y)=>y.n-x.n);
+  if(f.img){const p=PFL_IMG_PRICE[chosen];return {usd:p??(rows[0]&&rows[0].avg_usd),n:0,est:true,model:chosen};}
+  const ref=rows.find(r=>pflBlend(r.model));const bc=pflBlend(chosen);
+  if(ref&&bc)return {usd:ref.avg_usd*bc/pflBlend(ref.model),n:0,est:true,model:chosen};
+  return {usd:rows[0]?rows[0].avg_usd:null,n:0,est:true,model:chosen};
+}
+function pflLim(plan,k){const el=document.querySelector(`.pfl-in[data-p="${plan}"][data-k="${k}"]`);
+  if(el)return el.value===''?null:Math.max(0,parseInt(el.value)||0);
+  const r=(_pfl.limits||[]).find(x=>x.plan===plan&&x.feature===k);return r?r.max:null;}
+function pflUse(plan,f){ // متوسّط الاستدعاءات الفعلية لكل معلّم نشط في الباقة، والأعلى
+  const rows=(_pfl.usage||[]).filter(u=>u.plan===plan&&f.fns.includes(u.fn)&&(!f.kind||u.kind===f.kind));
+  const T=(_pfl.teachers||{})[plan]||0,calls=rows.reduce((a,u)=>a+u.calls,0);
+  return {avg:T?calls/T:0,max:rows.reduce((a,u)=>Math.max(a,u.max_calls),0)};
+}
+const pflOmr=usd=>usd==null?'—':(usd*(parseFloat((_pfl.settings||{}).usd_omr_rate)||0.3845));
+const pflFmt=(omr,d=3)=>omr==='—'?'—':egToArabic(omr.toFixed(d))+' ر.ع';
+function pflRender(){
+  const root=document.getElementById('pfl-root');if(!root||!_pfl)return;
+  const st=_pfl.settings||{},T=_pfl.teachers||{};
+  root.innerHTML=`<div class="eg-card"><div class="eg-step-title">📦 حدود استخدام الذكاء الاصطناعي لكل باقة</div>
+    <div style="font-size:12.5px;color:var(--muted);line-height:1.8">حدّد عدد مرّات استعمال كل ميزة <b>طوال مدّة الاشتراك</b> (${egToArabic(st.sub_days||150)} يوماً). اترك الخانة فارغة لتكون الميزة بلا حدّ.
+    التكلفة من متوسّط التكلفة الحقيقية لكل استدعاء في آخر ٦٠ يوماً بحسب النموذج المختار؛ وما كُتب <span class="est">تقديري</span> فنموذجٌ لم يُستعمل بعد في تلك الميزة، قُدّرت تكلفته بنسبة سعره.
+    ويبقى حدّ الرصيد العام (${egToArabic(st.budget_omr||13)} ر.ع للكاملة، ${egToArabic(st.budget_omr_trainee||6)} للمتدرّب) سقفَ أمانٍ فوق هذه الحدود.</div></div>
+    <div class="pfl-sum" id="pfl-sum"></div>
+    ${AI_FEATURES.map(f=>{
+      const cur=_pfl.models[f.k]!==undefined?_pfl.models[f.k]:(f.mk&&st[f.mk])||'';
+      const list=f.img?PFL_IMG_MODELS:PFL_TXT_MODELS.filter(m=>!f.vis||m[2]);
+      const extra=cur&&!list.some(m=>m[0]===cur)?`<option value="${escHtml(cur)}" selected>${escHtml(cur)}</option>`:'';
+      const sel=f.mk?`<select class="pfl-m" data-k="${f.k}" dir="ltr" onchange="_pfl.models['${f.k}']=this.value;pflRender()">
+          <option value=""${cur?'':' selected'}>تلقائي (${escHtml(f.dm.split('/')[1])})</option>${list.map(m=>`<option value="${m[0]}"${m[0]===cur?' selected':''}>${escHtml(m[1])}</option>`).join('')}${extra}</select>`
+        :`<div style="font-size:12px;color:var(--muted);padding:9px 0">${escHtml(f.dm.split('/')[1])} (ثابت في الخادم)</div>`;
+      const inp=pl=>{const v=pflLim(pl,f.k);return `<div><label class="eg-lbl" style="margin-top:0">${pl==='full'?'الباقة الكاملة':'المتدرّب'}</label>
+        <input class="pfl-in" type="number" min="0" inputmode="numeric" placeholder="بلا حدّ" data-p="${pl}" data-k="${f.k}" value="${v==null?'':v}" oninput="pflTotals()"></div>`;};
+      return `<div class="pfl-f" data-k="${f.k}"><h4>${escHtml(f.nm)}</h4><div class="d">${escHtml(f.d)}${f.note?' — '+escHtml(f.note):''}</div>
+        <div class="row"><div><label class="eg-lbl" style="margin-top:0">النموذج</label>${sel}</div>${inp('full')}${inp('trainee')}</div>
+        <div class="c" id="pfl-c-${f.k}"></div></div>`;}).join('')}
+    <button class="eg-generate" onclick="pflSave(this)">💾 حفظ الحدود والنماذج</button>`;
+  pflTotals();
+}
+function pflTotals(){
+  if(!_pfl)return;const st=_pfl.settings||{};
+  const tot={full:{max:0,inf:0,exp:0},trainee:{max:0,inf:0,exp:0}};
+  AI_FEATURES.forEach(f=>{
+    const c=pflCost(f),one=pflOmr(c.usd);const el=document.getElementById('pfl-c-'+f.k);
+    const parts=[`تكلفة الاستدعاء: <b>${pflFmt(one,4)}</b>${c.est?' <span class="est">تقديري</span>':(c.n?` (من ${egToArabic(c.n)} استدعاء)`:'')}`];
+    ['full','trainee'].forEach(pl=>{
+      const lim=pflLim(pl,f.k),u=pflUse(pl,f);const o=one==='—'?0:one;
+      if(lim==null)tot[pl].inf++;else tot[pl].max+=lim*o;
+      tot[pl].exp+=(lim==null?u.avg:Math.min(u.avg,lim))*o;
+      parts.push(`${pl==='full'?'الكاملة':'المتدرّب'}: ${lim==null?'بلا حدّ':'أقصى <b>'+pflFmt(lim*o)+'</b> للمعلّم'} · الاستخدام الفعلي متوسّط ${egToArabic(u.avg.toFixed(1))} وأعلى ${egToArabic(u.max)}`);
+    });
+    if(el)el.innerHTML=parts.join('<br>');
+  });
+  // ما لا يُحدّ (استخراج الدروس من الكتاب يجري تلقائياً عند إضافة كتاب) يدخل في المتوقّع فقط
+  const bk={fns:['book-extract']};['full','trainee'].forEach(pl=>{const u=pflUse(pl,bk);const [a]=pflStat(bk);if(a)tot[pl].exp+=u.avg*pflOmr(a);});
+  const price={full:parseFloat(st.sub_full_price)||0,trainee:parseFloat(st.sub_trainee_price)||0};
+  const cap={full:parseFloat(st.budget_omr)||13,trainee:parseFloat(st.budget_omr_trainee)||6};
+  document.getElementById('pfl-sum').innerHTML=['full','trainee'].map(pl=>{
+    const t=tot[pl],worst=t.inf?cap[pl]:Math.min(t.max,cap[pl]),m=price[pl]?((price[pl]-worst)/price[pl]*100):0;
+    return `<div class="b"><div class="t">${pl==='full'?'الباقة الكاملة':'باقة المتدرّب'} · ${egToArabic((_pfl.teachers||{})[pl]||0)} معلّم نشط · السعر ${egToArabic(price[pl])} ر.ع</div>
+      <div class="v">${pflFmt(worst,2)}</div>
+      <div class="s">أقصى تكلفة للمعلّم الواحد إن استنفد كل الحدود${t.inf?` (فيها ${t.inf===1?'ميزة واحدة':t.inf===2?'ميزتان':egToArabic(t.inf)+(t.inf<=10?' ميزات':' ميزة')} بلا حدّ، فالسقف هو الرصيد العام ${egToArabic(cap[pl])} ر.ع)`:''}<br>
+      المتوقّع بالاستخدام الفعلي الحالي: <b>${pflFmt(t.exp,2)}</b><br>
+      <span class="m ${m<30?'bad':'ok'}">هامش الربح في أسوأ حال: ${egToArabic(m.toFixed(0))}٪</span></div></div>`;}).join('');
+}
+async function pflSave(btn){
+  btn.disabled=true;const old=btn.textContent;btn.textContent='⏳ جارٍ الحفظ…';
+  try{
+    const lim=[...document.querySelectorAll('.pfl-in')].map(i=>({plan:i.dataset.p,feature:i.dataset.k,max:i.value===''?'':String(Math.max(0,parseInt(i.value)||0))}));
+    const {error}=await sb.rpc('admin_ai_limits_save',{p:lim});if(error)throw error;
+    // النماذج: المفاتيح نفسها التي تقرؤها الدوالّ (model_*). «تلقائي» قيمةٌ فارغة فيعود الافتراضي
+    const ch={};AI_FEATURES.forEach(f=>{if(f.mk&&_pfl.models[f.k]!==undefined)ch[f.mk]=_pfl.models[f.k];});
+    // قيمةٌ فارغة لا حذف: الدوالّ تقرأ «st.model_x || الافتراضي» فالفارغ يعيد الافتراضي
+    const up=Object.entries(ch).map(([key,value])=>({key,value:value||'',updated_at:new Date().toISOString()}));
+    if(up.length){const r=await sb.from('ai_settings').upsert(up,{onConflict:'key'});if(r.error)throw r.error;}
+    toast('✅ حُفظت حدود الباقات','ok');await pflLoad();
+  }catch(e){toast('فشل الحفظ: '+(e.message||e),true);}
+  finally{btn.disabled=false;btn.textContent=old;}
+}
 const AI_TASKS=[
   {k:'plan',        n:'خطّة الدرس',            d:'أثقل مهمّة وأهمّها — لا يُنصح بتخفيفها'},
   {k:'presentation',n:'العرض التقديمي',  v:1,  d:'يقرأ صفحات الكتاب — يلزمه نموذج رؤية'},

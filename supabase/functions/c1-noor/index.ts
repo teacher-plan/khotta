@@ -149,7 +149,9 @@ async function labAi(admin: Any, user: Any, b: Any) {
     user_ = `الصف: ${String(b.grade || "")}\nالمادة: ${String(b.subject || "")}\nالدرس: ${String(b.lesson || "")}\nالوحدة: ${String(b.unit || "")}\nالحالة: ${b.when === "next" ? "درسٌ قادم لم يُدرَّس بعد — اجعل السؤال تمهيدياً يستثير الفضول ويستدعي معرفةً سابقة" : "آخر درسٍ دُرِّس — اجعل السؤال يعمّق الفهم ويطبّقه"}${b.hint ? "\nملاحظة المعلّم: " + String(b.hint).slice(0, 300) : ""}`;
   } else return json({ error: "bad_task" }, 400);
 
-  const quota = await takeQuota(admin, user.id, user.email || "", "text", st);
+  const quota = await takeQuota(admin, user.id, user.email || "", "text", st, { feature: "noor" });
+  // حدّ الميزة في الباقة (٤ ديسمبر): الرمز يحمل الميزة والحدّ لتسمّيهما رسالة المعلّم
+  if (!quota.ok && quota.error === "feature_limit") return json({ error: `feature_limit:${quota.feature}:${quota.limit}` }, 429);
   if (!quota.ok) return json({ error: "quota_exceeded", message: "نفدت حصّة الذكاء الاصطناعي." }, 429);
   const model = st.model_insights || st.model_chat || st.chat_model || st.ai_model || "google/gemini-2.5-flash";
   const orResp = await orFetch("https://openrouter.ai/api/v1/chat/completions", {

@@ -131,7 +131,9 @@ Deno.serve(async (req) => {
     const { data: stRows } = await admin.from("ai_settings").select("key,value");
     const st: Record<string, string> = {};
     (stRows || []).forEach((x: { key: string; value: string }) => { st[x.key] = x.value; });
-    const quota = await takeQuota(admin, user.id, user.email || "", "text", st);
+    const quota = await takeQuota(admin, user.id, user.email || "", "text", st, { feature: "exam_khotta" });
+    // حدّ الميزة في الباقة (٤ ديسمبر): الرمز يحمل الميزة والحدّ لتسمّيهما رسالة المعلّم
+    if (!quota.ok && quota.error === "feature_limit") return json({ error: `feature_limit:${quota.feature}:${quota.limit}` }, 429);
     if (!quota.ok) return json({ error: "quota_exceeded", message: "نفدت حصّة الذكاء الاصطناعي." }, 429);
     const model = st.model_exam_khotta || "google/gemini-2.5-pro";
 

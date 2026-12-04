@@ -246,7 +246,9 @@ Deno.serve(async (req) => {
       userMsg = question;
     }
 
-    const quota = await takeQuota(admin, user.id, user.email || "", "text", st);
+    const quota = await takeQuota(admin, user.id, user.email || "", "text", st, { feature: "insights" });
+    // حدّ الميزة في الباقة (٤ ديسمبر): الرمز يحمل الميزة والحدّ لتسمّيهما رسالة المعلّم
+    if (!quota.ok && quota.error === "feature_limit") return json({ error: `feature_limit:${quota.feature}:${quota.limit}` }, 429);
     if (!quota.ok) return quota.error === "quota_unavailable"
       ? json({ error: "quota_unavailable" }, 503)
       : json({ error: "quota_exceeded", used: quota.used, limit: quota.limit }, 429);
