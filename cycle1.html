@@ -445,25 +445,6 @@ body.inapp #c1-budget-btn{display:flex}
 @media(prefers-reduced-motion:reduce){.bg-spark{display:none}}
 
 /* الشعار المتدفق — مربعات شعار خُطّة تنبض تتابعاً */
-.loader-squares{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;width:78px;height:78px;margin:0 auto 14px}
-.lsq{border-radius:7px;animation:sqPulse 1.4s ease-in-out infinite}
-.lsq-1{background:#487848;animation-delay:0s}
-.lsq-2{background:#C0A848;animation-delay:.1s}
-.lsq-3{background:#301800;animation-delay:.2s}
-.lsq-4{background:#D86048;animation-delay:.3s}
-.lsq-5{background:var(--border);animation-delay:.4s}
-.lsq-6{background:#A83030;animation-delay:.5s}
-.lsq-7{background:#D86048;opacity:.7;animation-delay:.6s}
-.lsq-8{background:#C0A848;opacity:.7;animation-delay:.7s}
-.lsq-9{background:#301800;opacity:.5;animation-delay:.8s}
-@keyframes sqPulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(.65);opacity:.35}}
-@media(prefers-reduced-motion:reduce){.lsq{animation:none}}
-
-/* شاشة الانتظار أثناء الحفظ */
-#cy-busy{position:fixed;inset:0;z-index:999;background:rgba(48,24,0,.5);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;flex-direction:column}
-#cy-busy.on{display:flex}
-#cy-busy .loader-squares{width:60px;height:60px;margin-bottom:10px}
-#cy-busy-txt{color:#fff;font-weight:800;font-size:13.5px}
 
 /* مؤشّر تحميل غير حاجب — لا يمنع التصفّح أثناء التوليد (مثل الإنفوجرافيك) */
 #cy-busy-light{position:fixed;inset-inline-end:14px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:998;background:#2b1d10;color:#fff;border-radius:14px;padding:10px 16px;display:none;align-items:center;gap:10px;box-shadow:0 10px 24px rgba(0,0,0,.28);font-size:13px;font-weight:700;max-width:calc(100vw - 28px);pointer-events:none}
@@ -5160,6 +5141,9 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{b
 .plan-uchip.done{border:0}
 .pl-offall{background:var(--bh-soft);color:var(--red-d);border-radius:99px;font-weight:600}
 .tt2-btn{border:0;background:var(--bh-tonal);border-radius:99px}
+/* الشارة الصغيرة للعمليات الجارية في الخلفية: بلون الهوية، وفوق شريط التنقّل في الهاتف */
+#cy-busy-light{background:var(--red-deep);border-radius:99px}
+@media (max-width:760px){body.inapp #cy-busy-light{bottom:calc(76px + max(env(safe-area-inset-bottom) - 10px,6px));inset-inline-end:auto;left:50%;transform:translateX(-50%)}}
 .c1-pagehead.deco{background:var(--red);border:0;box-shadow:none;border-radius:26px;color:#fff}
 .c1-pagehead.deco h1{color:#fff}.c1-pagehead.deco p,.c1-pagehead.deco .tag{color:rgba(255,255,255,.82)}
 .c1-pagehead.deco .pd{display:none}
@@ -5194,7 +5178,6 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{b
 <!-- ══ شاشة الدخول ══ -->
 <div id="auth-screen">
   <div class="auth-card">
-    <div class="loader-squares" role="img" aria-label="خُطّة"><div class="lsq lsq-1"></div><div class="lsq lsq-2"></div><div class="lsq lsq-3"></div><div class="lsq lsq-4"></div><div class="lsq lsq-5"></div><div class="lsq lsq-6"></div><div class="lsq lsq-7"></div><div class="lsq lsq-8"></div><div class="lsq lsq-9"></div></div>
     <h1>منصة <b>خُطّة</b></h1>
     <div class="sub">لمعلمات ومعلمي الصفوف (١ – ١٢)<br/>مساحتك الجديدة تُبنى الآن بحُلّة خاصة بك</div>
     <div id="auth-loading-box"><div class="spin"></div>جارٍ التحقق…</div>
@@ -5211,10 +5194,6 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{b
 </div>
 
 <!-- ══ التطبيق ══ -->
-<div id="cy-busy">
-  <div class="loader-squares" role="img" aria-label="يحفظ"><div class="lsq lsq-1"></div><div class="lsq lsq-2"></div><div class="lsq lsq-3"></div><div class="lsq lsq-4"></div><div class="lsq lsq-5"></div><div class="lsq lsq-6"></div><div class="lsq lsq-7"></div><div class="lsq lsq-8"></div><div class="lsq lsq-9"></div></div>
-  <div id="cy-busy-txt">يحفظ</div>
-</div>
 <div id="cy-busy-light" role="status"><div class="cbl-spin"></div><span id="cy-busy-light-txt"></span></div>
 <button id="c1-corner" onclick="c1Board(true)" title="التنقل بين الأقسام" aria-label="التنقل"></button>
 <nav id="c1-tabbar" aria-label="الأقسام"></nav>
@@ -7944,16 +7923,18 @@ async function rosterUpload(input){
     if(btn){btn.disabled=false;btn.textContent='رفع قوائم الطلاب';}
   }
 }
+// لا شاشة انتظار حاجبة بعد اليوم (٤ ديسمبر — طلب الأستاذ عيسى: «اجعلها تعمل في الخلفية»):
+// العمليات الطويلة (رفع ملف، تجهيز لعبة…) تُظهر الشارة الصغيرة غير الحاجبة في الزاوية،
+// وبعد ٧٠٠م.ث فقط كي لا تومض في العمليات السريعة. المعلّم يواصل العمل أثناءها.
+let _cyBusyT=null,_cyBusyOn=false;
 function cyBusy(text){
-  const el=document.getElementById('cy-busy');if(!el)return;
-  document.getElementById('cy-busy-txt').textContent=text||'يحفظ';
-  el.classList.add('on');
-  // شبكةُ أمانٍ للتجربة وحدها: الشاشة تحجب كلَّ ضغطة، فلو بقيت مفتوحةً في
-  // مسارٍ لم أختبره ظنّت الزائرةُ أن الموقع تعلّق وغادرت. لا تمسّ المنتج.
+  clearTimeout(_cyBusyT);
+  _cyBusyT=setTimeout(()=>{_cyBusyOn=true;cyBusyLight((text||'يحفظ')+'…');},700);
   if(KH_DEMO){clearTimeout(_demoBusyGuard);_demoBusyGuard=setTimeout(cyBusyDone,6000);}
 }
 function cyBusyDone(){
-  const el=document.getElementById('cy-busy');if(el)el.classList.remove('on');
+  clearTimeout(_cyBusyT);_cyBusyT=null;
+  if(_cyBusyOn){_cyBusyOn=false;cyBusyLightDone();}
 }
 // نسخة غير حاجبة: شارة صغيرة زاوية الشاشة بدل حجب كامل، للعمليات التي يجب
 // أن تسمح للمعلّمة بمواصلة التصفّح أثناءها (توليد الإنفوجرافيك بالاستوديو)
@@ -8119,7 +8100,8 @@ function cy1Save(partial,busyText){
   if(!navigator.onLine){c1OffKeepLocal();return Promise.resolve(true);}
   // بلا busyText صريح: حفظٌ خلفيٌّ (كالنجوم) يُحدَّث محلياً فوراً بلا حجب الشاشة،
   // فتضغط المعلمة نجمةً بعد نجمةٍ بسرعة دون أن يعترضها مؤشر تحميل
-  if(busyText)cyBusy(busyText);
+  // كل حفظٍ يجري في الخلفية بلا شاشة انتظار (٤ ديسمبر — طلب الأستاذ عيسى): التعديل ظاهرٌ فوراً،
+  // والرفع يتمّ بعدها، وأي إخفاقٍ يُبلَّغ برسالةٍ صغيرة. busyText بقي في التوقيع فلا تتغيّر النداءات.
   clearTimeout(_cy1FlushTimer);
   _cy1FlushTimer=setTimeout(cy1Flush,900);
   return new Promise(res=>_cy1Waiters.push(res));
