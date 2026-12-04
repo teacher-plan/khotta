@@ -8485,6 +8485,19 @@ function ywNowLessonId(classId,subject){
 async function ywRenderNowCard(){
   const box=document.getElementById('yw-now-card');if(!box)return;
   const st=await ttNowState();
+  // الهاتف (هوية «بحر»): البطاقة تظهر للحصة القادمة أيضاً، فتبقى «الآن» أعلى يومي طوال الدوام
+  if(st.next&&st.v&&matchMedia('(max-width:760px)').matches){
+    const c=c1AllClasses().find(x=>x.id===st.v.c);
+    box.innerHTML=`<div class="rail-now-card">
+      <div class="t">التالية · بعد ${egArNum(st.inMin)} دقيقة</div>
+      <div class="b">${escHtml((c?c.name:'?')+' · '+(st.v.s||''))}</div>
+      <div class="r">الحصة ${egArNum(st.p+1)}</div>
+      <div class="rail-now-btns">
+        <button class="solid" onclick="prepOpen('${escJs(st.v.c)}','${escJs(st.v.s)}')">تحضير الحصة</button>
+      </div>
+    </div>`;
+    return;
+  }
   if(!st.live||!st.v){box.innerHTML='';return;}
   const c=c1AllClasses().find(x=>x.id===st.v.c);
   // تحديث plan_units قبل حساب معرّف الدرس: بدونه يُبنى زرّ «ابدأ الحصة»
@@ -8493,7 +8506,7 @@ async function ywRenderNowCard(){
   if(_g)await planUnitsRefresh(_g.num,st.v.s);
   const pct=Math.round((1-st.rem/st.len)*100);
   box.innerHTML=`<div class="rail-now-card">
-    <div class="t">الحصة ${egArNum(st.p+1)} — جارية الآن</div>
+    <div class="t">الآن · الحصة ${egArNum(st.p+1)}</div>
     <div class="b">${escHtml((c?c.name:'?')+' · '+(st.v.s||''))}</div>
     <div class="r">تبقّى ${egArNum(st.rem)} دقيقة</div>
     <div class="rail-bar"><i style="width:${pct}%"></i></div>
@@ -9847,6 +9860,7 @@ function planPaintUnits(units,classes,box,planLoadErr,key){
   }
   if(row)planUnitsNav(row);
   if(Math.abs(window.scrollY-winY)>2)window.scrollTo(0,winY);
+  if(window.c1PushSync)c1PushSync();
 }
 // يُظهر سهم كل اتجاهٍ فيه وحداتٌ محجوبة فقط (الاتجاه يمين←يسار: scrollLeft سالبٌ في RTL)
 function planUnitsNav(row){
@@ -23671,6 +23685,226 @@ if('serviceWorker' in navigator){
   });
 }
 </script>
+<style id="c1-ux2-css">
+/* المرحلة الثانية من هوية «بحر» — هندسة تجربة الاستخدام على الهاتف (٤ ديسمبر — طلب الأستاذ عيسى):
+   عنوان القسم كبيراً يتقلّص إلى الشريط العلوي عند التمرير، وزرّ واحد لاختيار الصف والشعبة/المادة
+   يفتح لوحة من الأسفل، والدروس صفوفاً مختصرة تفتح صفحة الدرس مستقلّة، وبطاقة «الآن» أعلى يومي.
+   كله للهاتف فقط (≤٧٦٠px)؛ الحاسوب واللوح الكبير كما كانا. */
+@media (max-width:760px){
+  /* ١) العنوان الكبير: اسم القسم كبيراً، والجملة الوصفية تحته سطراً هادئاً */
+  body.inapp #c1-appbar{background:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;transition:background .2s,box-shadow .2s}
+  body.inapp #c1-appbar.c1-solid{background:var(--bh-bar);box-shadow:0 1px 0 var(--border);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4)}
+  body.inapp #c1-appbar b{opacity:0;translate:0 4px;transition:opacity .18s,translate .18s}
+  body.inapp #c1-appbar.c1-ttl b{opacity:1;translate:0 0}
+  body.inapp .page:not(#page-yawmi) .c1-pagehead:not(.deco) .tag{display:block;font-family:var(--disp);font-size:32px;font-weight:700;line-height:1.25;color:var(--ink);margin:0 0 2px}
+  body.inapp .page:not(#page-yawmi) .c1-pagehead:not(.deco) h1{font-family:inherit;font-size:14.5px;font-weight:500;line-height:1.6;color:var(--muted)}
+  body.inapp .page:not(#page-yawmi) .c1-pagehead:not(.deco) p{display:none}
+  body.inapp #page-yawmi .c1-pagehead h1{font-size:28px}
+  body.inapp #page-plan .plan-bar{display:none}
+
+  /* ٢) زرّ السياق: «الصف الثالث · الرياضيات» بدل القوائم المنسدلة */
+  .c1-ctx{display:inline-flex;align-items:center;gap:8px;max-width:100%;margin:0 0 14px;padding:9px 16px 9px 12px;border:0;border-radius:99px;
+    background:var(--bh-soft);color:var(--red-deep);font-family:inherit;font-size:14px;font-weight:600;cursor:pointer}
+  .c1-ctx .dot{width:8px;height:8px;border-radius:50%;background:var(--red);flex:none}
+  .c1-ctx span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .c1-ctx svg{flex:none;width:16px;height:16px;opacity:.7}
+  .c1-sel-row.c1-ctx-on{display:none}
+  .c1-ctxs h3{font-size:19px;margin:0 0 12px}
+  .c1-ctxs .grp{font-size:12.5px;font-weight:600;color:var(--muted);margin:14px 4px 6px}
+  .c1-ctxs .lst{background:var(--surface);border-radius:20px;overflow:hidden}
+  .c1-ctxs .opt{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:0 16px;border:0;background:none;font-family:inherit;font-size:15px;font-weight:500;color:var(--ink);text-align:start;cursor:pointer}
+  .c1-ctxs .opt+.opt{box-shadow:inset 0 1px 0 var(--border)}
+  .c1-ctxs .opt i{width:22px;height:22px;border-radius:50%;border:2px solid #B9C9C6;flex:none;display:grid;place-items:center}
+  .c1-ctxs .opt.on{font-weight:700}
+  .c1-ctxs .opt.on i{border-color:var(--red);background:radial-gradient(circle,var(--red) 0 5px,transparent 5.5px)}
+  #c1-ctx-modal .c1-mbox{background:var(--bg)}
+
+  /* ٣) الدروس صفوفاً مختصرة؛ اللمس يفتح صفحة الدرس */
+  #plan-sections .plan-lesson.pl2{padding:12px 14px;border-radius:20px;cursor:pointer;position:relative}
+  #plan-sections .plan-lesson.pl2 :is(.pl2-grid,.pl2-start,.pl2-ask){display:none}
+  #plan-sections .plan-lesson.pl2 .pl2-top{padding-inline-end:22px}
+  #plan-sections .plan-lesson.pl2::after{content:'';position:absolute;left:18px;top:50%;width:8px;height:8px;border-top:2px solid #9AABA8;border-left:2px solid #9AABA8;transform:translateY(-50%) rotate(-45deg)}
+  .plan-lesson.pl2::before{display:none}
+  #plan-sections .plan-lesson.pl2:active{background:var(--bh-tonal)}
+  .pl2-dots{display:flex;gap:4px;margin-top:6px}
+  .pl2-dots i{width:6px;height:6px;border-radius:50%;background:#C9D8D5}
+  .pl2-dots i.on{background:var(--red)}
+  #plan-sections .plan-lesson .plan-lesson-nm{font-size:15px}
+
+  #c1-push{position:fixed;inset:0;z-index:212;background:var(--bg);display:flex;flex-direction:column;transform:translateX(-100%);visibility:hidden;
+    transition:transform .38s cubic-bezier(.32,.72,0,1),visibility 0s linear .38s;will-change:transform}
+  #c1-push.on{transform:none;visibility:visible;transition:transform .38s cubic-bezier(.32,.72,0,1),visibility 0s}
+  html.c1-push-open body{overflow:hidden}
+  #c1-push .cp-bar{flex:none;display:flex;align-items:center;gap:8px;height:calc(52px + env(safe-area-inset-top));padding:env(safe-area-inset-top) 8px 0 16px;
+    background:var(--bh-bar);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);box-shadow:0 1px 0 var(--border)}
+  #c1-push .cp-back{display:flex;align-items:center;gap:2px;border:0;background:none;font-family:inherit;font-size:16px;font-weight:500;color:var(--red);padding:8px 6px;cursor:pointer}
+  #c1-push .cp-back svg{width:22px;height:22px}
+  #c1-push .cp-bar b{flex:1;min-width:0;font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;transition:opacity .18s}
+  #c1-push.cp-ttl .cp-bar b{opacity:1}
+  #c1-push .cp-body{flex:1;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:14px 16px calc(100px + env(safe-area-inset-bottom))}
+  #c1-push .cp-eyebrow{font-size:13px;color:var(--muted);font-weight:500}
+  #c1-push .cp-title{font-family:var(--disp);font-size:28px;font-weight:700;line-height:1.3;margin:2px 0 16px;text-wrap:balance}
+  #c1-push .plan-lesson{background:none;padding:0;border-radius:0}
+  #c1-push .pl2-top{background:var(--surface);border-radius:20px;padding:12px 14px}
+  #c1-push .pl-tt .pl-unit{display:none}
+  #c1-push .pl-tt .plan-lesson-nm{font-size:14px;font-weight:500;color:var(--muted)}
+  #c1-push .pl2-grid{display:flex;flex-direction:column;gap:0;margin-top:14px;background:var(--surface);border-radius:22px;overflow:hidden}
+  #c1-push .pl2-grid>*{grid-column:auto}
+  #c1-push .pl2-tile{flex-direction:row;justify-content:flex-start;gap:14px;min-height:58px;border-radius:0;background:none;padding:0 16px;font-size:15px;font-weight:500;text-align:start}
+  #c1-push .pl2-tile+.pl2-tile{box-shadow:inset 0 1px 0 var(--border)}
+  #c1-push .pl2-tile svg{width:22px;height:22px;flex:none}
+  #c1-push .pl2-tile>span:last-child{flex:1}
+  #c1-push .pl2-tile::after{content:'';width:8px;height:8px;border-top:2px solid #9AABA8;border-left:2px solid #9AABA8;transform:rotate(-45deg);flex:none;margin-inline-start:4px}
+  #c1-push .pl2-ck{position:static;order:3;width:auto;height:auto;padding:3px 10px;border-radius:99px;background:var(--bh-soft);color:var(--red-d);font-size:11.5px;font-weight:600}
+  #c1-push .pl2-ck svg{display:none}
+  #c1-push .pl2-ck::before{content:'جاهز'}
+  #c1-push .pl2-ask{margin-top:14px;min-height:52px;background:var(--surface);border:0;border-radius:20px}
+  #c1-push .pl2-start{position:fixed;inset-inline:16px;bottom:calc(14px + env(safe-area-inset-bottom));width:auto;height:56px;margin:0;border-radius:99px;font-size:17px;z-index:2;box-shadow:0 10px 24px rgba(11,92,86,.28)}
+  @media (prefers-reduced-motion:reduce){#c1-push,#c1-push.on{transition:opacity .2s,visibility 0s;transform:none;opacity:0}#c1-push.on{opacity:1}}
+
+  /* ٤) بطاقة «الآن» أعلى يومي */
+  #yw-now-card .rail-now-card{position:relative;overflow:hidden;margin:0 0 16px;background:var(--red);border-radius:28px;padding:18px 18px 16px;box-shadow:none}
+  #yw-now-card .rail-now-card::after{content:'';position:absolute;width:190px;height:190px;border-radius:50%;border:34px solid rgba(255,255,255,.07);top:-80px;inset-inline-end:-70px;pointer-events:none}
+  #yw-now-card .rail-now-card .t{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;opacity:1;background:rgba(255,255,255,.16);padding:4px 10px;border-radius:99px}
+  #yw-now-card .rail-now-card .b{font-size:24px;font-weight:700;margin-top:10px}
+  #yw-now-card .rail-bar{margin-top:12px}
+  #yw-now-card .rail-now-btns button.solid{background:#fff;color:var(--red-d);border-radius:99px;min-height:50px;font-size:16px}
+  #yw-now-card .rail-now-btns button:not(.solid){border-radius:99px}
+}
+</style>
+<script id="c1-ux2">
+(()=>{
+  const phone=matchMedia('(max-width:760px)');
+  const CHEV='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg>';
+
+  // ── ١) العنوان الكبير يتقلّص إلى الشريط العلوي ──
+  let raf=0;
+  function lt(){
+    raf=0;const bar=document.getElementById('c1-appbar');if(!bar)return;
+    const pg=document.querySelector('.page.active');
+    const h=pg&&(pg.querySelector('.c1-pagehead:not(.deco) .tag:not([hidden])')||pg.querySelector('.c1-pagehead h1'));
+    const hb=bar.getBoundingClientRect().bottom;
+    let ttl=true;
+    if(h&&h.offsetParent){const r=h.getBoundingClientRect();ttl=r.bottom<hb+2;}
+    bar.classList.toggle('c1-solid',scrollY>4);
+    bar.classList.toggle('c1-ttl',ttl);
+  }
+  const q=()=>{if(!raf)raf=requestAnimationFrame(lt);};
+  addEventListener('scroll',q,{passive:true});addEventListener('resize',q);
+  new MutationObserver(q).observe(document.body,{subtree:true,attributes:true,attributeFilter:['class']});
+
+  // ── ٢) زرّ السياق: يلخّص قوائم الصف/المادة/الشعبة ويفتحها لوحةً واحدة ──
+  const label=s=>{const o=s.options[s.selectedIndex];return o?o.textContent.trim():'';};
+  function ctxText(row){return [...row.querySelectorAll('select.c1-select')].filter(s=>s.options.length&&!s.closest('.hidden')).map(label).filter(Boolean).join(' · ');}
+  function ctxInit(row){
+    if(row.dataset.ctx)return;const sels=row.querySelectorAll('select.c1-select');if(sels.length<2)return;
+    row.dataset.ctx='1';
+    const b=document.createElement('button');b.type='button';b.className='c1-ctx';
+    b.innerHTML='<i class="dot"></i><span></span>'+CHEV;
+    b.onclick=()=>ctxOpen(row);
+    row.parentNode.insertBefore(b,row);row._ctx=b;
+    const sync=()=>{const t=ctxText(row);b.querySelector('span').textContent=t||'اختر';b.hidden=!t;row.classList.toggle('c1-ctx-on',phone.matches&&!!t);};
+    row._sync=sync;sync();
+    new MutationObserver(sync).observe(row,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['disabled']});
+  }
+  let ctxRow=null;
+  function ctxPaint(){
+    const m=document.getElementById('c1-ctx-modal');if(!m||!ctxRow)return;
+    const box=m.querySelector('.c1-ctxs');
+    box.innerHTML='<h3>اختر</h3>'+[...ctxRow.querySelectorAll('select.c1-select')].filter(s=>s.options.length&&!s.disabled).map((s,si)=>{
+      const nm=s.id.includes('grade')?'الصف':s.id.includes('class')?'الشعبة':s.id.includes('subj')?'المادة':s.id.includes('lesson')?'الدرس':'';
+      return (nm?`<div class="grp">${nm}</div>`:'')+'<div class="lst">'+[...s.options].map((o,i)=>`<button type="button" class="opt${i===s.selectedIndex?' on':''}" data-s="${si}" data-i="${i}"><i></i><span>${escHtml(o.textContent.trim())}</span></button>`).join('')+'</div>';
+    }).join('');
+  }
+  function ctxOpen(row){
+    ctxRow=row;let m=document.getElementById('c1-ctx-modal');
+    if(!m){m=document.createElement('div');m.className='c1-modal';m.id='c1-ctx-modal';
+      m.innerHTML='<div class="c1-mbox"><div class="c1-ctxs"></div></div>';
+      m.onclick=e=>{if(e.target===m)ctxClose();};
+      m.addEventListener('click',e=>{
+        const o=e.target.closest('.opt');if(!o||!ctxRow)return;
+        const s=[...ctxRow.querySelectorAll('select.c1-select')].filter(s=>s.options.length&&!s.disabled)[+o.dataset.s];if(!s)return;
+        const i=+o.dataset.i;try{khHaptic(8);}catch(_){}
+        if(s.selectedIndex!==i){s.selectedIndex=i;s.dispatchEvent(new Event('change',{bubbles:true}));}
+        // القائمة الأخيرة تُغلق اللوحة؛ ما قبلها قد يغيّر خيارات ما بعده فنعيد رسمها
+        const all=[...ctxRow.querySelectorAll('select.c1-select')].filter(s=>s.options.length&&!s.disabled);
+        if(all.indexOf(s)===all.length-1)setTimeout(ctxClose,140);else setTimeout(ctxPaint,60);
+      });
+      document.body.appendChild(m);}
+    ctxPaint();m.classList.add('open');
+  }
+  function ctxClose(){const m=document.getElementById('c1-ctx-modal');if(m)m.classList.remove('open');ctxRow&&ctxRow._sync&&ctxRow._sync();ctxRow=null;}
+  const ctxAll=()=>document.querySelectorAll('.page .c1-sel-row').forEach(r=>{ctxInit(r);r._sync&&r._sync();});
+  phone.addEventListener('change',ctxAll);
+
+  // ── ٣) صفحة الدرس المستقلّة ──
+  let pushId=null;
+  function pushEl(){
+    let p=document.getElementById('c1-push');if(p)return p;
+    p=document.createElement('div');p.id='c1-push';p.setAttribute('aria-hidden','true');
+    p.innerHTML='<div class="cp-bar"><button type="button" class="cp-back" aria-label="رجوع"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8.6 16.6 13.2 12 8.6 7.4 10 6l6 6-6 6z"/></svg>الخطة</button><b></b></div><div class="cp-body"></div>';
+    p.querySelector('.cp-back').onclick=()=>pushBack();
+    const body=p.querySelector('.cp-body');
+    body.addEventListener('scroll',()=>{const t=body.querySelector('.cp-title');p.classList.toggle('cp-ttl',!!t&&t.getBoundingClientRect().bottom<p.querySelector('.cp-bar').getBoundingClientRect().bottom);},{passive:true});
+    document.body.appendChild(p);return p;
+  }
+  function pushFill(keepScroll){
+    const p=document.getElementById('c1-push');if(!p||!pushId)return;
+    const card=document.querySelector(`#plan-sections .plan-lesson[data-id="${CSS.escape(pushId)}"]`);
+    if(!card){pushClose();return;}
+    const body=p.querySelector('.cp-body'),y=body.scrollTop;
+    const nm=(card.querySelector('.plan-lesson-nm')||{}).textContent||'';
+    const unit=(document.querySelector('#plan-sections .plan-uhead b')||{}).textContent||'';
+    const num=(card.querySelector('.pl-unit')||{}).textContent||'';
+    p.querySelector('.cp-bar b').textContent=nm;
+    body.innerHTML=`<div class="cp-eyebrow">${escHtml([num,unit].filter(Boolean).join(' · '))}</div><div class="cp-title">${escHtml(nm)}</div>`+card.outerHTML;
+    const c=body.querySelector('.plan-lesson');if(c){c.classList.add('cp-card');
+      const pr=c.querySelector('.plan-lesson-nm');if(pr)pr.textContent='الإنجاز في شعبك — '+khG('المسي','المس')+' الدائرة';}
+    if(keepScroll)body.scrollTop=y;
+  }
+  function pushOpen(id){
+    if(!phone.matches)return;
+    pushId=id;const p=pushEl();pushFill(false);p.querySelector('.cp-body').scrollTop=0;p.classList.remove('cp-ttl');
+    try{history.pushState({c1:'plan',lesson:id},'');}catch(_){}
+    requestAnimationFrame(()=>{p.classList.add('on');p.setAttribute('aria-hidden','false');document.documentElement.classList.add('c1-push-open');});
+  }
+  function pushClose(){
+    const p=document.getElementById('c1-push');pushId=null;if(!p)return;
+    p.classList.remove('on');p.setAttribute('aria-hidden','true');document.documentElement.classList.remove('c1-push-open');
+  }
+  function pushBack(){if(history.state&&history.state.lesson)history.back();else pushClose();}
+  window.c1PushSync=()=>{
+    // صفوف الدروس: نقاط الأدوات الجاهزة تحت العنوان
+    document.querySelectorAll('#plan-sections .plan-lesson.pl2').forEach(c=>{
+      if(c.querySelector('.pl2-dots'))return;
+      const tiles=[...c.querySelectorAll('.pl2-grid .pl2-tile')];
+      const d=document.createElement('div');d.className='pl2-dots';d.setAttribute('aria-hidden','true');
+      d.innerHTML=tiles.map(t=>`<i${t.classList.contains('ok')?' class="on"':''}></i>`).join('');
+      const tt=c.querySelector('.pl-tt');if(tt)tt.appendChild(d);
+    });
+    if(pushId)pushFill(true);
+  };
+  document.addEventListener('click',e=>{
+    if(!phone.matches)return;
+    const c=e.target.closest&&e.target.closest('#plan-sections .plan-lesson.pl2');
+    if(!c||e.target.closest('button,a,input,label'))return;
+    pushOpen(c.dataset.id);
+  });
+  addEventListener('popstate',e=>{
+    const st=e.state||{};
+    if(st.lesson){if(!pushId&&document.querySelector(`#plan-sections .plan-lesson[data-id="${CSS.escape(st.lesson)}"]`)){pushId=st.lesson;const p=pushEl();pushFill(false);p.classList.add('on');document.documentElement.classList.add('c1-push-open');}}
+    else pushClose();
+  });
+  // الانتقال إلى قسمٍ آخر من داخل الدرس (المساعد، الاستوديو…) يغلق صفحة الدرس
+  if(typeof c1GoNow==='function'){const _go=c1GoNow;c1GoNow=function(){pushClose();return _go.apply(this,arguments);};}
+
+  const boot=()=>{ctxAll();lt();window.c1PushSync();};
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
+  setTimeout(ctxAll,1500);
+  document.addEventListener('change',e=>{if(e.target.matches&&e.target.matches('select.c1-select'))setTimeout(ctxAll,0);},true);
+  window.c1CtxRefresh=ctxAll;
+})();
+</script>
 <script id="c1-gestures">
 // المرحلة ٢ من السلاسة — إيماءات التطبيق (انظر وسم c1-gestures-css).
 // أحداث اللمس لا المؤشّر: المتصفّح يُلغي أحداث المؤشّر حين يقرّر هو التمرير،
@@ -23709,7 +23943,7 @@ if('serviceWorker' in navigator){
     if(!pwa()||!document.body.classList.contains('inapp')||anyModal())return;
     // ٢) الرجوع: من الحافة اليمنى (بداية السطر في العربية، كرجوع الآيفون في التطبيقات العربية)
     if(P.clientX>innerWidth-22&&depth>0&&!scroller(t,null,'x')){
-      g={k:'back',x0:P.clientX,y0:P.clientY,on:false,pg:document.querySelector('.page.active'),tr:[{t:e.timeStamp,v:P.clientX}]};return;}
+      g={k:'back',x0:P.clientX,y0:P.clientY,on:false,pg:document.querySelector('#c1-push.on')||document.querySelector('.page.active'),tr:[{t:e.timeStamp,v:P.clientX}]};return;}
     // ٣) السحب للتحديث: في أعلى الصفحة فقط، وفي الأقسام الرئيسية
     const cur=((document.querySelector('.page.active')||{}).id||'').replace('page-','');
     const sy=scroller(t,null,'y');
