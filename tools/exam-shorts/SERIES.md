@@ -114,8 +114,8 @@ ffmpeg -i $S/raw.mp4 -c:v libx264 -crf 26 -preset slow -pix_fmt yuv420p -c:a aac
     - ٣ `uazovIlcY-Y` ← ٦ ديسمبر · ٤ `0IoMGBuCGnw` ← ٧ · ٥ `ZVCcg13lfJo` ← ٨ · ٦ `3gozQ1M3xt0` ← ٩
     - ٧ `kma9dTUDf6Q` ← ١٠ · ٨ `YcT_kttUNq4` ← ١١ · ٩ `QmUhCh5B1EY` ← ١٢ · ١٠ `Z_VlpUHb5ps` ← ١٣
     - ١١ `ZDLjKB6I7V8` ← ١٤ · ١٢ `c3QnlY_nXDs` ← ١٥ · ١٣ `d9slcfuBrAs` ← ١٦ · ١٤ `k4SCWdizMps` ← ١٧ ديسمبر
-  - النسخ القديمة الخاصّة بالصوت المنسوخ (٤–١٤: `Ho5YkYYxfFs` `jU8MZVf-OMg` `zTKUz5_6gvI` `cmuY5yVQi5w` `QJDuUvjkLHs` `NLZy2kF55uQ` `F2I7B1bXxLw` `UUOMa0BMTIg` `wBPmduaZSVs` `wRw4c7g-lrY` `x3gsMIwUalo`) أُزيلت من القائمة، وما زالت خاصّة على القناة حتى يقرّر الأستاذ عيسى حذفها.
+  - النسخ القديمة الخاصّة بالصوت المنسوخ (٤–١٤: `Ho5YkYYxfFs` `jU8MZVf-OMg` `zTKUz5_6gvI` `cmuY5yVQi5w` `QJDuUvjkLHs` `NLZy2kF55uQ` `F2I7B1bXxLw` `UUOMa0BMTIg` `wBPmduaZSVs` `wRw4c7g-lrY` `x3gsMIwUalo`) أُزيلت من القائمة ثم **حُذفت من القناة** بطلب الأستاذ عيسى (٥ ديسمبر).
   - **Drive:** استُبدل محتوى ملفات الحلقات ٣–١٤ في المجلد بالنسخ الجديدة (بالمعرّفات نفسها، فالروابط لم تتغيّر).
   - **تقسيم التعليق:** يُولَّد تعليق الحلقة كاملاً مرة واحدة ثم يُقسَّم إلى المشاهد بمحاذاة تفريغ whisper (medium) مع النص كله؛ ويُراجَع كل حدّ بتفريغ أول المشهد وآخره. إن أسقط whisper مقطعاً فالقطع يُصحَّح يدوياً عند الوقفة الصحيحة (حدث في الحلقات ٣ و٩ و١٤).
-- **صفحة الحفظ:** https://claude.ai/artifact/Wa3N6cro7Yi5f491ZEdxKH (الحلقات بجودتها الكاملة مع أغلفتها، وزرّ حفظ مرتّب).
+- **صفحة الحفظ:** https://claude.ai/artifact/Wa3N6cro7Yi5f491ZEdxKH (الحلقات بجودتها الكاملة مع أغلفتها، وزرّ حفظ مرتّب؛ الحلقات ٣–١٤ فيها بصوت «أحمد» منذ ٥ ديسمبر).
 - المفاتيح (`GDRIVE_CLIENT_ID`، `GDRIVE_CLIENT_SECRET`، `GDRIVE_REFRESH_TOKEN`، `YOUTUBE_REFRESH_TOKEN`) مكانها متغيّرات بيئة «Default» فقط، لا المحادثة ولا المستودع. عميل OAuth: «khotta-upload» في مشروع Google Cloud «Drive».
