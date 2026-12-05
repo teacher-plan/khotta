@@ -6706,7 +6706,9 @@ const AI_FEATURES=[
   {k:'plan',nm:'تحضير الدروس',d:'كل خطة درس تُولَّد',fns:['generate-lesson-plan'],mk:'model_plan',dm:'google/gemini-3.5-flash-lite'},
   {k:'exam',nm:'الاختبارات',d:'كل اختبار من المولّد أو من صورة',fns:['generate-exam','generate-exam-vision'],mk:'model_exam',dm:'google/gemini-3.5-flash-lite'},
   {k:'exam_khotta',nm:'اختبارات خُطّة',d:'كل اختبار من مولّد خُطّة المتقدّم',fns:['exam-khotta'],mk:'model_exam_khotta',dm:'google/gemini-3.1-pro-preview'},
-  {k:'summary',nm:'تلخيص صفحات الدرس',d:'كل تلخيص لصفحات من الكتاب',fns:['summarize-lesson-pages'],mk:'model_summary',vis:1,dm:'google/gemini-3.5-flash-lite'},
+  {k:'extract',nm:'قراءة الدرس الشاملة (عند التحضير)',d:'تُقرأ صفحات كتاب الطالب والنشاط ودليل المعلم مرة واحدة للدرس على المنصّة كلها، ويُبنى منها «مستخلص الدرس» الذي تُنتَج منه كل الميزات بلا صور',fns:['book-extract'],mk:'model_book_extract',vis:1,nolim:1,dm:'google/gemini-3.1-pro-preview',note:'المرة الوحيدة التي تُرسَل فيها صور الكتاب؛ نموذجٌ قوي هنا يرفع جودة كل ما يُبنى بعده'},
+  {k:'versions',nm:'نسخ الدرس',d:'نسخٌ مشتقّة من المستخلص نصّاً (نسخة الاختبار ونسخ الألعاب والتحضير والملخّص)، مرة واحدة للدرس',fns:['lesson-exam','lesson-games','lesson-prep','lesson-summary','lesson-verify'],mk:'model_lesson_versions',nolim:1,dm:'google/gemini-3.8-flash'},
+  {k:'summary',nm:'تلخيص صفحات الدرس',d:'كل طلب تلخيص لصفحات الدرس؛ يُؤخذ من المستخلص إن وُجد، ولا يُستعمل هذا النموذج إلا لصفحاتٍ خارج المنهج',fns:['summarize-lesson-pages'],mk:'model_summary',vis:1,dm:'google/gemini-3.5-flash-lite'},
   {k:'insights',nm:'رؤى الأداء',d:'كل تحليل لأداء الطلاب',fns:['c1-insights'],mk:'model_insights',dm:'google/gemini-3.5-flash-lite',note:'النموذج مشترك مع «مساعد نور»'},
   {k:'noor',nm:'مساعد نور',d:'كل صياغة لنموذج نور',fns:['c1-noor-lab'],mk:'model_insights',dm:'google/gemini-3.5-flash-lite',note:'النموذج مشترك مع «رؤى الأداء»'},
   {k:'roster',nm:'استخراج أسماء الطلاب',d:'كل صورة كشف يُستخرج منها الأسماء',fns:['extract-roster'],mk:'',dm:'google/gemini-3.5-flash-lite'},
@@ -6726,7 +6728,7 @@ function pflStat(f,model){ // [متوسّط $ للاستدعاء، عدد الا
 }
 function pflBlend(m){const p=PFL_PRICE[m];return p?(p[0]*3+p[1])/4:null;}
 function pflCost(f){ // {usd, est:تقديري؟, n}
-  const st=_pfl.settings||{},chosen=_pfl.models[f.k]!==undefined?_pfl.models[f.k]:(f.mk&&st[f.mk])||'';
+  const st=_pfl.settings||{},chosen=(_pfl.models[f.k]!==undefined?_pfl.models[f.k]:(f.mk&&st[f.mk])||'')||(f.nolim?f.dm:'');
   if(!chosen){const [a,n]=pflStat(f);return {usd:a,n,est:false,model:''};}
   const [a,n]=pflStat(f,chosen);if(a!=null)return {usd:a,n,est:false,model:chosen};
   // لا بيانات لهذا النموذج في هذه الميزة: نقدّر بنسبة سعره إلى أكثر نموذجٍ استُعمل فيها
@@ -6764,7 +6766,7 @@ function pflRender(){
       const inp=pl=>{const v=pflLim(pl,f.k);return `<div><label class="eg-lbl" style="margin-top:0">${pl==='full'?'الباقة الكاملة':'المتدرّب'}</label>
         <input class="pfl-in" type="number" min="0" inputmode="numeric" placeholder="بلا حدّ" data-p="${pl}" data-k="${f.k}" value="${v==null?'':v}" oninput="pflTotals()"></div>`;};
       return `<div class="pfl-f" data-k="${f.k}"><h4>${escHtml(f.nm)}</h4><div class="d">${escHtml(f.d)}${f.note?' — '+escHtml(f.note):''}</div>
-        <div class="row"><div><label class="eg-lbl" style="margin-top:0">النموذج</label>${sel}</div>${inp('full')}${inp('trainee')}</div>
+        <div class="row"><div><label class="eg-lbl" style="margin-top:0">النموذج</label>${sel}</div>${f.nolim?'<div class="d" style="grid-column:1/-1">على مستوى المنصّة: لا حدّ له ولا يُحسب على رصيد المعلّم</div>':inp('full')+inp('trainee')}</div>
         <div class="c" id="pfl-c-${f.k}"></div></div>`;}).join('')}
     <button class="eg-generate" onclick="pflSave(this)">💾 حفظ الحدود والنماذج</button>`;
   pflTotals();
@@ -6774,7 +6776,8 @@ function pflTotals(){
   const tot={full:{max:0,inf:0,exp:0},trainee:{max:0,inf:0,exp:0}};
   AI_FEATURES.forEach(f=>{
     const c=pflCost(f),one=pflOmr(c.usd);const el=document.getElementById('pfl-c-'+f.k);
-    const parts=[`تكلفة الاستدعاء: <b>${pflFmt(one,4)}</b>${c.est?' <span class="est">تقديري</span>':(c.n?` (من ${egToArabic(c.n)} استدعاء)`:'')}`];
+    const parts=[`تكلفة ${f.nolim?'الدرس الواحد':'الاستدعاء'}: <b>${pflFmt(one,4)}</b>${c.est?' <span class="est">تقديري</span>':(c.n?` (من ${egToArabic(c.n)} استدعاء)`:'')}`];
+    if(f.nolim){if(el)el.innerHTML=parts.join('');return;}
     ['full','trainee'].forEach(pl=>{
       const lim=pflLim(pl,f.k),u=pflUse(pl,f);const o=one==='—'?0:one;
       if(lim==null)tot[pl].inf++;else tot[pl].max+=lim*o;
