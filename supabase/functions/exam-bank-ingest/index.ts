@@ -53,10 +53,10 @@ const CPROMPT = `أنت خبير مناهج في سلطنة عُمان. لديك
 قرائن مساعدة: «صفحة النموذج» صفحة كتاب الطالب في نموذج الإجابة (قد تقلّ عن صفحة الفهرس بصفحة أو صفحتين لاختلاف الطبعة) فالدرس غالباً الذي تقع الصفحة في مداه؛ و«رمز النموذج» قد يكون رقم الدرس (ويُطبع مقلوباً أحياناً) أو رمز إطار كامبريدج — وكلاهما قد يخطئ، فالمضمون هو الحَكَم.
 إن لم يناسب المفردةَ أيُّ درسٍ في الفهرس فاجعل lesson "".
 conf: "high" إن كان الدرس واضحاً، "low" إن ترددت بين درسين أو أكثر.
-أعد JSON فقط: {"items":[{"i":رقم المفردة في القائمة,"lesson":"٧-١","conf":"high"}]}`;
+أعد JSON فقط: {"items":[{"i":رقم المفردة في القائمة,"lesson":"مفتاح الدرس كما في الفهرس (٧-١ أو #١٤)","conf":"high"}]}`;
 
 async function classify(apiKey: string, st: Record<string, string>, model: string, rows: Any[], items: Any[], codeOf: (l: string) => string, admin: Any) {
-  const idx = rows.map((x) => `${toAr(codeOf(x.lesson))} | ${String(x.lesson).replace(/^\s*[0-9٠-٩]+\s*[-–]\s*[0-9٠-٩]+\s*/, "")} | ص${toAr(x.page ?? "؟")}`).join("\n");
+  const idx = rows.map((x) => `${codeOf(x.lesson) ? toAr(codeOf(x.lesson)) : "#" + x.sort} | ${String(x.lesson).replace(/^\s*[0-9٠-٩]+\s*[-–]\s*[0-9٠-٩]+\s*/, "")} | ص${toAr(x.page ?? "؟")}`).join("\n");
   const cut = (s: unknown, n: number) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
   const list = items.map((it, i) => {
     const parts = Array.isArray(it.parts) ? it.parts.map((p: Any) => `(${p.label}) ${cut(p.stem, 120)}`).join(" ") : "";
@@ -73,7 +73,7 @@ async function classify(apiKey: string, st: Record<string, string>, model: strin
   const p = parseAiJson(String(j?.choices?.[0]?.message?.content || ""));
   const arr: Any[] = p.ok && Array.isArray((p.value as Any)?.items) ? (p.value as Any).items : [];
   const out = new Map<number, { code: string; conf: string }>();
-  arr.forEach((x) => { const i = parseInt(toEn(x?.i)); const c = toEn(String(x?.lesson || "")).replace(/\s|–/g, (ch) => (ch === "–" ? "-" : "")).match(/\d+-\d+/); if (i >= 0) out.set(i, { code: c ? c[0] : "", conf: x?.conf === "low" ? "low" : "high" }); });
+  arr.forEach((x) => { const i = parseInt(toEn(x?.i)); const L = toEn(String(x?.lesson || "")).replace(/\s|–/g, (ch) => (ch === "–" ? "-" : "")); const c = L.match(/\d+-\d+/) || L.match(/#(\d+)/); if (i >= 0) out.set(i, { code: c ? c[0] : "", conf: x?.conf === "low" ? "low" : "high" }); });
   return out;
 }
 
@@ -82,9 +82,10 @@ async function classify(apiKey: string, st: Record<string, string>, model: strin
 async function placer(admin: Any, s: { subject: string; grade: number; semester: string }) {
   const { data: cur } = await admin.from("curriculum").select("id,unit,lesson,page,book_no")
     .eq("subject", s.subject).eq("grade", +s.grade).eq("semester", s.semester).order("sort");
-  const rows: Any[] = (cur || []).filter((x: Any) => (x.book_no || 1) === 1);
+  // صفوف المراجعة والتمارين العامة والقاموس ليست دروساً تُنسب إليها مفردة
+  const rows: Any[] = (cur || []).filter((x: Any) => (x.book_no || 1) === 1 && !/تمارين ومسائل عامة|مراجعة نهاية|قاموس المصطلحات/.test(String(x.lesson)));
   const codeOf = (l: string) => toEn((String(l).match(/^\s*([0-9٠-٩]+\s*[-–]\s*[0-9٠-٩]+)/) || [])[1] || "").replace(/\s|–/g, (c) => (c === "–" ? "-" : ""));
-  const byCode = new Map(rows.map((x) => [codeOf(x.lesson), x]));
+  const byCode = new Map(rows.map((x) => [codeOf(x.lesson) || "#" + x.sort, x]));
   const byPage = (pg: number) => { let best: Any = null; for (const x of rows) { const p = parseInt(x.page); if (p && p <= pg) best = x; } return best; };
   const det = (it: Any) => {
     const pg = parseInt(toEn(it.book_page)) || 0;
