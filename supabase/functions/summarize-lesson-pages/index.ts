@@ -12,7 +12,7 @@ import { withSubject } from "../_shared/subjectProfile.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { takeQuota, refundQuota, logAiCost } from "../_shared/quota.ts";
 import { orFetch, ensureVision, orErrCode } from "../_shared/ai.ts";
-import { curFor, bookExtract, readCache, bookKey, EXTRACT_VERSION, extractVersionFor } from "../_shared/lessonExtract.ts";
+import { curFor, ensureExtract, readCache, bookKey, EXTRACT_VERSION, extractVersionFor } from "../_shared/lessonExtract.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -78,13 +78,14 @@ Deno.serve(async (req) => {
     // وآخر الوحدة تطول — وما يزيد كان يُقصّ صامتاً فيُلخَّص الدرس ناقصاً بلا
     // أن يُلحظ، ويُبنى على الملخّص الناقص خطةٌ وانفوجرافيك ولعبةٌ وأسئلة.
     const images: string[] = Array.isArray(b.images) ? b.images.slice(0, 20) : [];
-    if (!images.length) return json({ error: "no_images" }, 400);
 
-    // الدرس معروف في المنهج: قراءة واحدة تُنتج الملخّص و«مستخلص الاختبارات» معاً وتُخزَّن للمنصّة كلها
+    // الدرس معروف في المنهج: «مستخلص الدرس» الشامل — الخادم يجمع صفحات كتاب الطالب والنشاط والدليل
+    // بنفسه ويقرؤها بالنموذج القوي مرّة واحدة للمنصّة كلها (٦ ديسمبر)
     if (cur) {
-      const ex = await bookExtract(admin, st, apiKey, cur, images, { grade, subject, userId: user.id }).catch(() => null);
+      const ex = await ensureExtract(admin, st, apiKey, cur, { grade, subject, userId: user.id }).catch(() => null);
       if (ex?.summary) return json({ summary: ex.summary, model: ex.model, extracted: true });
     }
+    if (!images.length) return refund({ error: "no_images" }, 400);
 
     const model = ensureVision(st.model_summary || st.vision_model || "google/gemini-3.5-flash-lite", "google/gemini-3.5-flash-lite");
 

@@ -16,7 +16,7 @@ import { r2Put, r2Exists, r2PublicUrl } from "../_shared/r2.ts";
 import { refundQuota, logAiCost } from "../_shared/quota.ts";
 import { orFetch, orErrCode } from "../_shared/ai.ts";
 import { parseAiJson } from "../_shared/aiJson.ts";
-import { curFor, bookExtract } from "../_shared/lessonExtract.ts";
+import { curFor, ensureExtract } from "../_shared/lessonExtract.ts";
 
 // deno-lint-ignore no-explicit-any
 type Any = any;
@@ -121,8 +121,8 @@ export async function layeredInfographic(admin: Any, user: Any, st: Record<strin
   if (!grade || !subject || !lesson) return await refund({ error: "no_lessons" }, 400);
   const cur = await curFor(admin, grade, subject, unit, lesson).catch(() => null);
   if (!cur) return await refund({ error: "no_lesson", message: "الدرس غير موجود في المنهج." }, 404);
-  const images: string[] = A(b.images).slice(0, 8).map(String);
-  const ex = await bookExtract(admin, st, apiKey, cur, images, { grade, subject, userId: user.id }).catch(() => null);
+  // «مستخلص الدرس» وحده — لا صور (قرار ٦ ديسمبر)
+  const ex = await ensureExtract(admin, st, apiKey, cur, { grade, subject, userId: user.id }).catch(() => null);
   if (!ex || !ex.summary) return await refund({ error: "no_extract", message: "تعذّرت قراءة صفحات الدرس من الكتاب." }, 409);
   const layout: "cols" | "bg" = b.layout === "cols" || b.layout === "bg" ? b.layout : layoutFor(subject);
 
@@ -134,7 +134,7 @@ export async function layeredInfographic(admin: Any, user: Any, st: Record<strin
       "ملخّص صفحات الدرس:\n" + String(ex.summary).slice(0, 6000),
       e.rules?.length ? "القواعد والتعريفات كما وردت:\n- " + e.rules.slice(0, 14).join("\n- ") : "",
       e.vocabulary?.length ? "المصطلحات:\n- " + e.vocabulary.slice(0, 14).map((v: Any) => v.ar + (v.def ? ": " + v.def : "")).join("\n- ") : "",
-      e.figures?.length ? "الأشكال والأنشطة:\n- " + e.figures.slice(0, 8).join("\n- ") : "",
+      e.figures?.length ? "الأشكال والأنشطة:\n- " + e.figures.slice(0, 8).map((f: Any) => typeof f === "string" ? f : `${f.desc || ""} ${f.values || ""}`.trim()).join("\n- ") : "",
       e.worked_examples?.length ? "أمثلة الدرس:\n- " + e.worked_examples.slice(0, 6).map((w: Any) => `${w.problem} ← ${w.answer}`).join("\n- ") : "",
     ].filter(Boolean).join("\n\n");
     const model = st.model_info_text || st.model_summary || "google/gemini-3.5-flash-lite";

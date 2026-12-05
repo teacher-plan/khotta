@@ -3,8 +3,8 @@
 // انظر _shared/lessonSource.ts.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { isServiceRoleRequest } from "../_shared/adminGuard.ts";
-import { curFor, lessonBookImages, readCache } from "../_shared/lessonExtract.ts";
-import { buildMaster, deriveVersion, srcKey, MASTER_VERSION, VERSIONS, type SrcKind } from "../_shared/lessonSource.ts";
+import { curFor, readCache, ensureExtract, bookKey } from "../_shared/lessonExtract.ts";
+import { deriveVersion, srcKey, VERSIONS, masterFromExtract, type SrcKind } from "../_shared/lessonSource.ts";
 
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-lab-as", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
@@ -44,10 +44,10 @@ Deno.serve(async (req) => {
     (stRows || []).forEach((x: { key: string; value: string }) => { st[x.key] = x.value; });
     const meta = { grade, subject, semester: cur.semester, userId: user.id };
     const T0 = Date.now();
-    // force: «all» يعيد قراءة الصفحات، و«versions» يعيد اشتقاق النسخ من الأمّ المخزّنة فقط
-    let master: Any = b.force === "all" ? null : await readCache(admin, srcKey(cur.id, "master"));
-    if (!(master && master.v === MASTER_VERSION && master.data))
-      master = await buildMaster(admin, st, apiKey, cur, await lessonBookImages(admin, cur, grade, subject, 22), { ...meta, force: true });
+    // المرجع «مستخلص الدرس» (book-extracts) — force: «all» يعيد قراءته، و«versions» يعيد اشتقاق النسخ منه فقط
+    if (b.force === "all") await admin.storage.from("library-files").remove([bookKey(cur.id)]).catch(() => null);
+    const ex = await ensureExtract(admin, st, apiKey, cur, meta).catch(() => null);
+    const master: Any = masterFromExtract(ex);
     if (!master) return json({ error: "master_failed" }, 502);
     const tM = Date.now() - T0;
     // stage «master»: القراءة وحدها (حدّ زمن الدالة)، ثم طلبٌ ثانٍ للنسخ من الأمّ المخزّنة

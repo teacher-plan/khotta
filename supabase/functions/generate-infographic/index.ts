@@ -11,9 +11,11 @@ import { subjectRules, isEnglishSubject } from "../_shared/subjectProfile.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { takeQuota, refundQuota, logAiCost } from "../_shared/quota.ts";
 import { orFetch, orErrCode } from "../_shared/ai.ts";
-import { curFor, readCache, bookKey } from "../_shared/lessonExtract.ts";
+import { curFor, readCache, ensureExtract, extractText } from "../_shared/lessonExtract.ts";
 import { conceptPrompt, CONCEPT_EMAILS } from "./concept.ts";
 import { layeredInfographic } from "./layered.ts";
+// deno-lint-ignore no-explicit-any
+type Any = any;
 import { layeredConcept } from "./concept_layered.ts";
 
 const cors = {
@@ -81,8 +83,17 @@ Deno.serve(async (req) => {
     const lessonNames: string[] = Array.isArray(b.lessonNames) ? b.lessonNames.map(String) : [];
     const teacherPrompt = String(b.teacherPrompt || "").slice(0, 1500);
     // صفحات الدرس من الكتاب المقطّع (مرجع محتوى)
-    const bookImages: string[] = Array.isArray(b.images) ? b.images.slice(0, 10) : [];
-    const bookContext = String(b.bookContext || "").slice(0, 4000);
+    // لا صور كتابٍ أبداً (قرار ٦ ديسمبر): المحتوى من «مستخلص الدرس» وحده، والصور تُقرأ مرّة واحدة عند بنائه
+    const bookImages: string[] = [];
+    let bookContext = String(b.bookContext || "").slice(0, 4000);
+    if (Array.isArray(b.lessonNames) && b.lessonNames.length && !b.concept && !b.layered) {
+      const cur0 = await curFor(admin, grade, subject, String(b.unit || ""), String(b.lessonNames[0])).catch(() => null);
+      const ex0: Any = cur0 ? await Promise.race([
+        ensureExtract(admin, st, apiKey, cur0, { grade, subject, userId: user.id }).catch(() => null),
+        new Promise<null>((res) => setTimeout(() => res(null), 80_000)),
+      ]) : null;
+      if (ex0 && ex0.summary) bookContext = extractText({ summary: ex0.summary, exam: ex0.exam }, 9000);
+    }
     // الدقة ثابتةٌ من الخادم لا من العميل: لا موضعٌ في الواجهة يرسل size
     // إطلاقاً (تحقّقٌ بمسح شامل لكل نداءات هذه الدالة)، فقبولها من العميل
     // كان يسمح لمن يستدعي الدالة مباشرةً (بلا واجهة) بطلب 4K — الأغلى —
@@ -100,7 +111,7 @@ Deno.serve(async (req) => {
     if (cm) {
       if (!CONCEPT_EMAILS.includes((user.email || "").toLowerCase())) return await refund({ error: "forbidden" }, 403);
       const cur = await curFor(admin, grade, subject, String(b.unit || ""), lessonNames[0]).catch(() => null);
-      const ex = cur ? await readCache(admin, bookKey(cur.id)) : null;
+      const ex: Any = cur ? await ensureExtract(admin, st, apiKey, cur, { grade, subject, userId: user.id }).catch(() => null) : null;
       if (!ex || !ex.summary) return await refund({ error: "no_extract", message: "حضّر الدرس أولاً: الخريطة تُبنى من قراءة صفحات الدرس أثناء التحضير." }, 409);
       const mm = await readCache(admin, `mindmaps/${cur.id}.json`);
       const want = ["radial", "tree", "flow"].includes(cm.type) ? cm.type : "radial";
@@ -145,7 +156,7 @@ Deno.serve(async (req) => {
       bookImages.length
         ? "الصور المرفقة هي صفحات هذا الدرس الفعلية من كتاب الطالب المعتمد — افحصها بصرياً بدقّة، اقرأ كل نصٍّ ورقمٍ ورسمٍ فيها فعلياً، والتزم بمحتواها الفعلي الحرفي (لا تُلخّص الفكرة العامة وتبني محتوى جديداً من عندك، ولا تعتمد على أي ملخصٍ سابق أو تخمينٍ من عنوان الدرس فقط)."
         : bookContext
-        ? `لا صفحات كتابٍ خام مرفقة — إليك ملخصٌ نصي سابق لمحتوى الدرس فقط كبديلٍ مؤقت، التزم بمحتواه الفعلي حرفياً (لا تُلخّص الفكرة العامة وتبني محتوى جديداً من عندك، ولا تُعمِّم أو تفترض محتوى غير موجود فيه):\n${bookContext}`
+        ? `إليك «مستخلص الدرس» من الكتاب المعتمد (منقولاً من صفحاته)، التزم بمحتواه الفعلي حرفياً (لا تُلخّص الفكرة العامة وتبني محتوى جديداً من عندك، ولا تُعمِّم أو تفترض محتوى غير موجود فيه):\n${bookContext}`
         : "لا صفحات كتاب مرفقة — بناءً على خبرتك بمنهج كامبردج المعتمد في سلطنة عُمان لهذا الصف والمادة، توقّع المحتوى الفعلي المرجّح لهذا الدرس تحديداً (لا محتوى عام) والتزم به.",
       "رتّب المفاهيم والقواعد والحقائق الفعلية من الدرس في أقسامٍ واضحة مرقّمة بنفس تسلسل الكتاب (أولاً، ثانياً، ثالثاً...) مع تمثيل بصري مرسوم لكل مفهوم.",
       "ممنوعٌ كتابة أي سؤال تمرين أو تقويم، وممنوعٌ كتابة أي مثالٍ (سواء منقولاً من الكتاب أو مُبتكَراً من عندك) داخل الإنفوجرافيك — اكتفِ بعرض المفاهيم والحقائق والقواعد نفسها فقط، بلا أسئلة وبلا أمثلة إطلاقاً.",

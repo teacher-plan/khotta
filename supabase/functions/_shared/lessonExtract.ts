@@ -14,9 +14,15 @@ import { logAiCost } from "./quota.ts";
 
 // deno-lint-ignore no-explicit-any
 type Any = any;
-export const EXTRACT_VERSION = 2; // ٢ (٥ ديسمبر): قراءة موحّدة — كتاب الطالب والنشاط ودليل المعلم في نداءٍ واحد
-// الإنجليزية: نسخة ٢ — ما خُزّن قبلها كان بالعربية فيُعاد استخراجه بالإنجليزية
-export const extractVersionFor = (subject: string) => (isEnglishSubject(subject) ? 3 : EXTRACT_VERSION);
+// ٢ (٥ ديسمبر): قراءة موحّدة — كتاب الطالب والنشاط ودليل المعلم في نداءٍ واحد
+// ٣ (٦ ديسمبر، قرار الأستاذ عيسى): القراءة بنموذج قوي ونقلٌ كامل لمحتوى الدرس — «مستخلص الدرس» هو المرجع
+//   الوحيد لكل ما يُولَّد عن الدرس بعده (التحضير، الألعاب، الملخّص، خريطة المفاهيم، الاختبار) بنماذج أرخص
+//   ودون إرسال أي صورة؛ الصور تُقرأ هنا فقط، مرّة واحدة للمنصّة كلها.
+export const EXTRACT_VERSION = 3;
+// الإنجليزية: رقمها أعلى بواحد — ما خُزّن قبلها كان بالعربية فيُعاد استخراجه بالإنجليزية
+export const extractVersionFor = (subject: string) => (isEnglishSubject(subject) ? 4 : EXTRACT_VERSION);
+// النموذج القوي لقراءة الدرس (صفّ «قراءة الدرس الشاملة» في لوحة الإدارة)
+export const STRONG_READER = "google/gemini-3.1-pro-preview";
 export const guideKey = (guideId: number | string, curId: number | string) => `guide-summaries/${guideId}-${curId}.json`;
 export const bookKey = (curId: number | string) => `book-extracts/${curId}.json`;
 
@@ -41,12 +47,13 @@ export async function readCache(admin: Any, key: string): Promise<Any | null> {
 }
 
 const EXAM_SHAPE = {
+  content: ["كل نصّ الشرح والتعريفات والملاحظات بترتيب ظهوره في كتاب الطالب، كل فقرة عنصر — منقولاً لا ملخّصاً"],
   objectives: [{ code: "الرمز إن طُبع في الصفحة (مثل 9N1.2) وإلا \"\"", text: "نصّ الهدف/ما سوف تتعلّمه" }],
   vocabulary: [{ ar: "المصطلح", en: "term", def: "تعريفه كما ورد" }],
   rules: ["كل قاعدة/خاصية/تعريف/طريقة كما وردت حرفياً، مع رموزها"],
   worked_examples: [{ ref: "مثال ١ ص ٢٤", problem: "نصّ المثال بأعداده", steps: ["خطوات الحل كما في الكتاب"], answer: "الناتج" }],
-  exercises: [{ ref: "تمرين ٣ ص ٢٥", text: "نصّ التمرين بأعداده كاملاً", parts: ["(أ) …", "(ب) …"], kind: "حسابي|كلامي|استدلال|إنشاء|قراءة شكل" }],
-  figures: ["وصف دقيق لكل شكل/جدول/خط أعداد/شبكة مهمّ: ماذا يعرض وبأي قيم"],
+  exercises: [{ ref: "تمرين ٣ ص ٢٥", book: "الطالب|النشاط", text: "نصّ التمرين بأعداده كاملاً", parts: ["(أ) …", "(ب) …"], answer: "الإجابة إن وردت (في الدليل مثلاً)", kind: "حسابي|كلامي|استدلال|إنشاء|قراءة شكل", figure: "رمز شكله إن كان له شكل (مثل ش٢)" }],
+  figures: [{ id: "ش١", kind: "جدول|خط أعداد|شبكة|مخطط|رسم هندسي|صورة", desc: "وصف دقيق يكفي لإعادة رسمه: ماذا يعرض، وكل قيمه وتسمياته وأبعاده", values: "القيم والأبعاد والتسميات كما طُبعت" }],
   contexts: ["السياقات الحياتية المستعملة في الدرس (عُمانية أو غيرها)"],
   notation: "طريقة كتابة الرموز في الكتاب (الكسور، القوى، الجذور، الوحدات…)",
   pitfalls: ["تنبيهات أو أخطاء شائعة ذكرها الكتاب"],
@@ -69,11 +76,12 @@ export async function bookExtract(admin: Any, st: Record<string, string>, apiKey
   const actN = images.filter((u) => /-ab\/p\d+\.jpg/.test(String(u))).length;
   if (cached && cached.v === extractVersionFor(meta.subject) && cached.summary && (cached.act || !actN)) return cached;
   if (!images.length) return null;
-  const model = ensureVision(st.model_book_extract || st.model_summary || st.vision_model || "google/gemini-3.5-flash-lite", "google/gemini-3.5-flash-lite");
+  const model = ensureVision(st.model_book_extract || STRONG_READER, STRONG_READER);
   const system = [
     "أنت مساعد بحث تربوي دقيق. أمامك في رسالةٍ واحدة كل مصادر درسٍ واحد من منهج سلطنة عُمان معاً: صفحات كتاب الطالب، ثم كتاب النشاط (إن وُجد)، ثم دليل المعلم (إن وُجد). اقرأها كلها وابنِ منها «مستخلص الدرس الشامل» الذي يُبنى منه التحضير واللعبة والإنفوجرافيك وخريطة المفاهيم والاختبار.",
     `الدرس المقصود: «${cur.lesson}» من «${cur.unit}». قد تظهر في الصفحات أجزاء من دروس مجاورة — تجاهلها.`,
     "اقرأ الصفحات بدقّة تامّة، ولا تُضف أي معلومة من عندك ولا من معرفة عامة. انقل الأعداد والرموز كما وردت حرفياً.",
+    "هذا المستخلص هو المرجع الوحيد للدرس: لن يرى أحدٌ الصفحات بعده. فانقل كل شيء كاملاً — كل فقرة شرح، وكل مثال بخطواته، وكل تمرين بكل أجزائه وأعداده من الكتابين (لا تكتب «إلخ» ولا «تمارين مشابهة»)، وكل شكل أو جدول بقيمه — دون اختصار.",
     "أعد JSON فقط بثلاثة حقول:",
     "١) summary: ملخّص نصّي متصل شامل بالعربية الفصحى (٣٠٠–٥٥٠ كلمة) يدمج المصادر الثلاثة: أهداف الدرس، المفاهيم بالترتيب، والأمثلة والأرقام والقواعد كما وردت، والأنشطة والتمارين، والمصطلحات، والأخطاء الشائعة التي ينبّه إليها الدليل — فقرات قصيرة بلا عناوين ولا حشو.",
     "٢) exam: مستخلص مفصّل يكفي معلّماً لكتابة أسئلة اختبار من هذا الدرس دون رؤية الصفحات — انقل كل الأمثلة المحلولة بخطواتها، وكل التمارين بنصّها وأعدادها وأجزائها، وصِف الأشكال والجداول بقيمها. لا تختصر التمارين.",
@@ -96,13 +104,13 @@ export async function bookExtract(admin: Any, st: Record<string, string>, apiKey
     headers: { "Authorization": "Bearer " + apiKey, "Content-Type": "application/json", "HTTP-Referer": "https://khotati.com", "X-Title": "Khotta Lesson Page Extractor" },
     body: JSON.stringify({
       model, messages: [{ role: "system", content: withSubject(system, meta.subject, "extract") }, { role: "user", content }],
-      temperature: 0.1, max_tokens: 20000, response_format: { type: "json_object" }, reasoning: { max_tokens: 1024 },
+      temperature: 0.1, max_tokens: 32000, response_format: { type: "json_object" }, reasoning: { effort: "medium" },
     }),
   }, { st, task: "summary" });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) { console.error("book_extract", r.status, String(j?.error?.message || "").slice(0, 200)); return null; }
   if (meta.userId) await logAiCost(admin, meta.userId, "book-extract", "text", model, j?.usage);
-  const p = parseAiJson(String(j?.choices?.[0]?.message?.content || ""));
+  const p: Any = parseAiJson(String(j?.choices?.[0]?.message?.content || ""));
   if (!p.ok || !p.value || typeof p.value.summary !== "string" || !p.value.summary.trim()) return null;
   const out = { v: extractVersionFor(meta.subject), lesson: cur.lesson, unit: cur.unit, summary: p.value.summary.trim(), exam: p.value.exam || {}, guide: null as Any, model, at: new Date().toISOString(), pages: images.length, act: actN || 0, guide_pages: gp ? gp.images.length : 0 };
   const g = p.value.guide;
@@ -117,13 +125,23 @@ export async function bookExtract(admin: Any, st: Record<string, string>, apiKey
 }
 
 // صور صفحات الدرس من كتاب الطالب (الصيغة نفسها في الواجهة: الورقة = الصفحة + الإزاحة − ١)
-export async function lessonBookImages(admin: Any, cur: Any, grade: string | number, subject: string, max = 20): Promise<string[]> {
+// withActivity: تُلحق صفحات الدرس نفسه من «كتاب النشاط» (book_no ٢) بعد صفحات كتاب الطالب، كما تفعل الواجهة
+export async function lessonBookImages(admin: Any, cur: Any, grade: string | number, subject: string, max = 20, withActivity = false): Promise<string[]> {
+  const { data: rows } = await admin.from("curriculum").select("id,sort,page,book_no,lesson").eq("grade", Number(grade)).eq("subject", subject).eq("semester", cur.semester).order("sort");
+  const own = await bookPages(admin, rows || [], cur, grade, subject, max);
+  if (!withActivity || (cur.book_no || 1) !== 1) return own;
+  const ab = (rows || []).find((r: Any) => (r.book_no || 1) === 2 && r.lesson === cur.lesson);
+  if (!ab) return own;
+  const act = await bookPages(admin, rows || [], { ...ab, semester: cur.semester }, grade, subject, Math.max(0, max - own.length));
+  return [...own, ...act];
+}
+
+async function bookPages(admin: Any, rows: Any[], cur: Any, grade: string | number, subject: string, max: number): Promise<string[]> {
   const bookNo = cur.book_no || 1;
-  const { data: rows } = await admin.from("curriculum").select("id,sort,page,book_no").eq("grade", Number(grade)).eq("subject", subject).eq("semester", cur.semester).order("sort");
-  const sorted = (rows || []).filter((r: Any) => (r.book_no || 1) === bookNo);
+  const sorted = rows.filter((r: Any) => (r.book_no || 1) === bookNo);
   const i = sorted.findIndex((r: Any) => r.id === cur.id);
   const start = parseInt(cur.page) || 0;
-  if (!start || i < 0) return [];
+  if (!start || i < 0 || max <= 0) return [];
   const { data: bs } = await admin.from("book_sources").select("base_path,page_count,offset_pages").eq("grade", String(grade)).eq("subject", subject).eq("semester", cur.semester).eq("book_no", bookNo).maybeSingle();
   if (!bs?.base_path) return [];
   let end = bs.page_count || start;
@@ -135,6 +153,25 @@ export async function lessonBookImages(admin: Any, cur: Any, grade: string | num
     out.push(admin.storage.from("library-files").getPublicUrl(`${bs.base_path}/p${sh}.jpg`).data.publicUrl);
   }
   return out;
+}
+
+// المستخلص المخزَّن، وإلا يُبنى الآن من صفحات الكتابين والدليل (القراءة القوية) — الطريق الوحيد إلى الصور
+export async function ensureExtract(admin: Any, st: Record<string, string>, apiKey: string, cur: Any,
+  meta: { grade: string | number; subject: string; userId?: string }): Promise<Any | null> {
+  const c = await readCache(admin, bookKey(cur.id));
+  if (c && c.v === extractVersionFor(meta.subject) && c.summary) return c;
+  const imgs = await lessonBookImages(admin, cur, meta.grade, meta.subject, 20, true);
+  if (!imgs.length) return c && c.summary ? c : null;   // لا صفحات في المكتبة: أقدم مستخلص أفضل من لا شيء
+  return (await bookExtract(admin, st, apiKey, cur, imgs, meta).catch(() => null)) || (c && c.summary ? c : null);
+}
+
+// نصّ المستخلص الذي تُرسله الميزات للنموذج بدل الصور
+export function extractText(ex: Any, max = 24000): string {
+  if (!ex) return "";
+  const parts = [`ملخّص الدرس:\n${ex.summary || ""}`];
+  if (ex.exam && Object.keys(ex.exam).length) parts.push(`محتوى الدرس منقولاً من الكتابين:\n${JSON.stringify(ex.exam)}`);
+  if (ex.guide && Object.keys(ex.guide).length) parts.push(`دليل المعلم:\n${JSON.stringify(ex.guide)}`);
+  return parts.join("\n\n").slice(0, max);
 }
 
 // ── دليل المعلم: قراءة صفحات الدرس من الدليل مرّة واحدة (مخزَّنة في guide-summaries/) — منقولة من generate-lesson-plan ──
