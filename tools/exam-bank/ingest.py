@@ -4,7 +4,8 @@
 لأقسامٍ محدّدة (CATS: أرقام أقسام المادة، مثل 279 = رياضيات الصف السابع، الفصل الأول ٢٠٢٣-٢٠٢٤)،
 ويقرن كل ملف «الأسئلة» بـ«نموذج الإجابة» للمحافظة والفترة نفسيهما، ويحوّل صفحاتهما صوراً،
 ويرسلهما إلى دالّة exam-bank-ingest فتفكّكهما إلى مفردات منسوبة إلى دروسها.
-المتغيّرات: SVC (مفتاح الخدمة)، CATS، LIMIT (اختياري: أقصى عدد امتحانات)، ONLY (اختياري: رقم ملف أسئلة).
+المتغيّرات: SVC (مفتاح الخدمة)، CATS، LIMIT (اختياري: أقصى عدد امتحانات)، ONLY (اختياري: رقم ملف أسئلة)،
+RECLASSIFY (اختياري: أرقام مصادر تُعاد نسبة مفرداتها إلى الدروس فقط).
 """
 import os, re, sys, json, html, base64, subprocess, tempfile, glob, time
 import requests
@@ -63,7 +64,23 @@ def pages(url, d, tag):
     return ["data:image/jpeg;base64," + base64.b64encode(open(f, "rb").read()).decode() for f in fs]
 
 
+def call(body, timeout=200):
+    try:
+        r = requests.post(FN, headers={"Authorization": "Bearer " + SVC, "apikey": SVC, "Content-Type": "application/json"},
+                          data=json.dumps(body), timeout=timeout)
+        return r.json() if r.headers.get("content-type", "").startswith("application/json") else {"status": r.status_code, "text": r.text[:300]}
+    except Exception as e:
+        return {"error": str(e)}
+
+
 def main():
+    # إعادة التصنيف وحدها: RECLASSIFY=1,4,5 (أرقام exam_bank_sources) — بلا تحميل ولا تفريغ
+    rc = [x.strip() for x in os.environ.get("RECLASSIFY", "").split(",") if x.strip()]
+    if rc:
+        for sid in rc:
+            t0 = time.time(); res = call({"reclassify": int(sid), **({"model": os.environ["MODEL"]} if os.environ.get("MODEL") else {})}, 150)
+            print(f"   مصدر {sid} | {round(time.time()-t0)}ث → {json.dumps(res, ensure_ascii=False)}", flush=True)
+        return
     cats = [c.strip() for c in os.environ.get("CATS", "").split(",") if c.strip()]
     limit = int(os.environ.get("LIMIT") or 0); only = os.environ.get("ONLY", "").strip()
     done = 0; report = []
@@ -92,12 +109,10 @@ def main():
                 meta = dict(source="zawity", ext_id=qid, key_ext_id=kid, subject=subject, grade=grade, semester=sem, year=year,
                             governorate=gov, session=sess, title=t, pdf_url=qurl, key_url=kurl)
                 t0 = time.time()
-                try:
-                    r = requests.post(FN, headers={"Authorization": "Bearer " + SVC, "apikey": SVC, "Content-Type": "application/json"},
-                                      data=json.dumps({"meta": meta, "q_images": qi, "key_images": ki, **({"model": os.environ["MODEL"]} if os.environ.get("MODEL") else {})}), timeout=200)
-                    res = r.json() if r.headers.get("content-type", "").startswith("application/json") else {"status": r.status_code, "text": r.text[:300]}
-                except Exception as e:
-                    res = {"error": str(e)}
+                body = {"meta": meta, "q_images": qi, "key_images": ki, **({"model": os.environ["MODEL"]} if os.environ.get("MODEL") else {})}
+                for attempt in range(2):  # ردٌّ بـ JSON معطوب يحدث أحياناً — محاولة ثانية
+                    res = call(body)
+                    if res.get("ok") or res.get("error") != "no_items": break
             print(f"   {qid}+{kid} {gov} | {sess} | صفحات {len(qi)}+{len(ki)} | {round(time.time()-t0)}ث → {json.dumps(res, ensure_ascii=False)}", flush=True)
             report.append(res); done += 1
     ok = sum(1 for r in report if r.get("ok"))
