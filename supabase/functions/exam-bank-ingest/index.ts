@@ -73,8 +73,7 @@ async function classify(apiKey: string, st: Record<string, string>, model: strin
   const p = parseAiJson(String(j?.choices?.[0]?.message?.content || ""));
   const arr: Any[] = p.ok && Array.isArray((p.value as Any)?.items) ? (p.value as Any).items : [];
   const out = new Map<number, { code: string; conf: string }>();
-  arr.forEach((x) => { const i = parseInt(toEn(x?.i)); const L = toEn(String(x?.lesson || "")).replace(/\s|–/g, (ch) => (ch === "–" ? "-" : "")); const c = L.match(/\d+-\d+/); const h = c ? null : L.match(/#?(\d+)/); if (i >= 0) out.set(i, { code: c ? c[0] : h ? "#" + h[1] : "", conf: x?.conf === "low" ? "low" : "high" }); });
-  (out as Any).sample = arr.slice(0, 3);
+  arr.forEach((x) => { const i = parseInt(toEn(x?.i)); const L = toEn(String(x?.lesson || "")).replace(/\s|–/g, (ch) => (ch === "–" ? "-" : "")); const c = L.match(/\d+-\d+/); const h = c ? null : L.match(/#?(\d+)/); if (i >= 0) out.set(i, { code: c ? c[0] : h ? "#" + h[1] : String(x?.lesson || "").trim() ? "t:" + String(x.lesson).trim() : "", conf: x?.conf === "low" ? "low" : "high" }); });
   return out;
 }
 
@@ -87,6 +86,8 @@ async function placer(admin: Any, s: { subject: string; grade: number; semester:
   const rows: Any[] = (cur || []).filter((x: Any) => (x.book_no || 1) === 1 && !/تمارين ومسائل عامة|مراجعة نهاية|قاموس المصطلحات/.test(String(x.lesson)));
   const codeOf = (l: string) => toEn((String(l).match(/^\s*([0-9٠-٩]+\s*[-–]\s*[0-9٠-٩]+)/) || [])[1] || "").replace(/\s|–/g, (c) => (c === "–" ? "-" : ""));
   const byCode = new Map(rows.map((x) => [codeOf(x.lesson) || "#" + x.sort, x]));
+  const tnorm = (t: string) => String(t).replace(/^\s*[0-9٠-٩]+\s*[-–]\s*[0-9٠-٩]+\s*/, "").replace(/[أإآ]/g, "ا").replace(/[^\p{L}\p{N}]+/gu, "");
+  const byTitle = new Map(rows.map((x) => [tnorm(x.lesson), x]));
   const byPage = (pg: number) => { let best: Any = null; for (const x of rows) { const p = parseInt(x.page); if (p && p <= pg) best = x; } return best; };
   const det = (it: Any) => {
     const pg = parseInt(toEn(it.book_page)) || 0;
@@ -105,7 +106,8 @@ async function placer(admin: Any, s: { subject: string; grade: number; semester:
   const finalize = (it: Any, c?: { code: string; conf: string }) => {
     const d = det(it);
     const pg = parseInt(toEn(it.book_page)) || 0;
-    const ax = c?.code ? byCode.get(c.code) : null;
+    // النموذج يعيد أحياناً عنوان الدرس بدل مفتاحه: نطابقه بعد تطبيع الترقيم
+    const ax = c?.code ? (c.code.startsWith("t:") ? byTitle.get(tnorm(c.code.slice(2))) : byCode.get(c.code)) : null;
     let x: Any = d.x, match = d.match;
     if (ax) {
       x = ax; match = "ai";
@@ -144,7 +146,7 @@ Deno.serve(async (req) => {
         matches[f.match] = (matches[f.match] || 0) + 1;
         await admin.from("exam_bank_items").update(f).eq("id", it.id);
       }
-      return json({ ok: true, source_id: s0.id, items: (its || []).length, matches, sample: (cls as Any).sample });
+      return json({ ok: true, source_id: s0.id, items: (its || []).length, matches });
     }
 
     const m = b.meta || {};
