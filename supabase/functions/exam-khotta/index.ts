@@ -86,7 +86,12 @@ Deno.serve(async (req) => {
     // ── الدروس وصفحاتها من curriculum + book_sources + teacher_guides ──
     const { data: cur } = await admin.from("curriculum").select("id,unit,lesson,sort,page,book_no")
       .eq("semester", semester).eq("grade", grade).eq("subject", SUBJECT).order("sort");
-    const rows: Any[] = cur || [];
+    // ٥ ديسمبر: المنهج يسجّل الدرس لكتاب الطالب (book_no ١) وكتاب النشاط (٢) بالاسم نفسه. الصور
+    // من كتاب الطالب (book_sources book_no ١)، فالصفحة ونهاية الدرس تُحسبان من صفوفه وحدها —
+    // كان الخلط يأخذ رقم صفحة كتاب النشاط أحياناً ويقصّ مدى الدرس عند درس الكتاب الآخر.
+    const all: Any[] = cur || [];
+    const b1 = all.filter((r) => (r.book_no || 1) === 1);
+    const rows: Any[] = b1.length ? b1 : all;
     const sel = wanted.map((w) => rows.find((r) => r.unit === w.unit && r.lesson === w.lesson)).filter(Boolean);
     if (sel.length !== wanted.length) return json({ error: "lesson_not_found", message: "تعذّر العثور على بعض الدروس في المنهج." }, 400);
     const { data: bs } = await admin.from("book_sources").select("*").eq("grade", String(grade)).eq("subject", SUBJECT).eq("semester", semester).eq("book_no", 1).maybeSingle();

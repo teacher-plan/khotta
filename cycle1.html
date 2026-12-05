@@ -11736,8 +11736,12 @@ function ekGrades(){
 }
 function ekOpen(){if(!ek.grade)ek.grade=ekGrades()[0]||7;exView='ek';ek.lessons=null;exRender();ekLoadLessons();window.scrollTo(0,0);}
 async function ekLoadLessons(){
-  const rows=await c1Curriculum(profile.semester||'الفصل الأول','الرياضيات',ek.grade,'unit,lesson,sort,page');
-  ek.lessons=(rows||[]).map(r=>({unit:r.unit,lesson:r.lesson,page:r.page}));
+  const rows=await c1Curriculum(profile.semester||'الفصل الأول','الرياضيات',ek.grade,'unit,lesson,sort,page,book_no');
+  // ٥ ديسمبر: الدرس مسجّلٌ مرّتين في المنهج (كتاب الطالب book_no ١ وكتاب النشاط ٢) بالاسم نفسه،
+  // فكان يظهر مكرّراً ويُختار مع نظيره فيُحسب درسين. درسٌ واحد لكل اسم، بصفحة كتاب الطالب.
+  const seen=new Map();
+  (rows||[]).slice().sort((a,b)=>(a.book_no||1)-(b.book_no||1)).forEach(r=>{const k=r.unit+'|'+r.lesson;if(!seen.has(k))seen.set(k,r);});
+  ek.lessons=(rows||[]).filter(r=>seen.get(r.unit+'|'+r.lesson)===r).map(r=>({unit:r.unit,lesson:r.lesson,page:r.page}));
   if(exView==='ek')exRender();
 }
 function ekSet(k,v){ek[k]=v;if(k==='grade'){ek.sel={};ek.lessons=null;ekLoadLessons();}if(k==='kind'){ek.sel={};}exRender();}
