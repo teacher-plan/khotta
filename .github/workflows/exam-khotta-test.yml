@@ -11,22 +11,45 @@ on:
         description: 'بريد حساب المختبر'
         required: true
         default: 'xx@y.com'
+      uploads:
+        description: 'مجلد في المستودع تُرفع ملفاته إلى library-files بمساراتها النسبية قبل الاختبار (مثل supabase/_uploads/manual-extracts)'
+        required: false
+        default: ''
+      purge:
+        description: 'مسارات في library-files تُحذف قبل الاختبار، مفصولة بفواصل (مثل lesson-src/4892/exam.json)'
+        required: false
+        default: ''
 
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+        if: ${{ inputs.uploads != '' }}
       - name: Call
         env:
           TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           REF: mkdsnnfkkdwdkywnwnjh
           BODY: ${{ inputs.body }}
           AS: ${{ inputs.as }}
+          UPLOADS: ${{ inputs.uploads }}
+          PURGE: ${{ inputs.purge }}
         run: |
           set -uo pipefail
           KEY=$(curl -s "https://api.supabase.com/v1/projects/$REF/api-keys?reveal=true" -H "Authorization: Bearer $TOKEN" \
             | jq -r '[.[] | select(.name=="service_role")][0].api_key')
           echo "::add-mask::$KEY"
+          if [ -n "$PURGE" ]; then
+            curl -s -X DELETE "https://$REF.supabase.co/storage/v1/object/library-files" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+              --data-binary "$(jq -n --arg p "$PURGE" '{prefixes:($p|split(",")|map(gsub("^ +| +$";"")))}')" | jq -r 'length|"purged: \(.)"'
+          fi
+          if [ -n "$UPLOADS" ]; then
+            ( cd "$UPLOADS" && find . -type f -name '*.json' | sed 's|^\./||' ) | while read -r f; do
+              c=$(curl -s -o /dev/null -w '%{http_code}' -X POST "https://$REF.supabase.co/storage/v1/object/library-files/$f" \
+                -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" -H "x-upsert: true" --data-binary "@$UPLOADS/$f")
+              echo "upload $f $c"
+            done
+          fi
           curl -s -m 400 -X POST "https://$REF.supabase.co/functions/v1/exam-khotta" \
             -H "Authorization: Bearer $KEY" -H "apikey: $KEY" -H "x-lab-as: $AS" -H "Content-Type: application/json" \
             --data-binary "$BODY" > out.json
