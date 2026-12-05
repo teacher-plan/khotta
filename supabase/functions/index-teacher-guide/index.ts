@@ -8,6 +8,7 @@
 // الأسرار: OPENROUTER_API_KEY
 // ════════════════════════════════════════════════════════════════
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { isServiceRoleRequest } from "../_shared/adminGuard.ts";
 import { r2PublicUrl } from "../_shared/r2.ts";
 import { parseAiJson } from "../_shared/aiJson.ts";
 import { orFetch, ensureVision, orErrCode } from "../_shared/ai.ts";
@@ -50,10 +51,13 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
-    const jwt = authHeader.replace("Bearer ", "");
-    const { data: { user }, error: userErr } = await admin.auth.getUser(jwt);
-    if (userErr || !user) return json({ error: "unauthorized" }, 401);
-    if ((user.email || "").toLowerCase() !== ADMIN_EMAIL) return json({ error: "forbidden" }, 403);
+    // المشرف، أو سير عمل الاستيراد بمفتاح الخدمة (فهرسة أدلة الفصل الثاني آلياً)
+    if (!isServiceRoleRequest(req)) {
+      const jwt = authHeader.replace("Bearer ", "");
+      const { data: { user }, error: userErr } = await admin.auth.getUser(jwt);
+      if (userErr || !user) return json({ error: "unauthorized" }, 401);
+      if ((user.email || "").toLowerCase() !== ADMIN_EMAIL) return json({ error: "forbidden" }, 403);
+    }
 
     const apiKey = Deno.env.get("OPENROUTER_API_KEY");
     if (!apiKey) return json({ error: "server_not_configured" }, 500);
@@ -73,8 +77,8 @@ Deno.serve(async (req) => {
       .select("id,unit,lesson,sort,page")
       .eq("semester", guide.semester)
       .eq("grade", guide.grade)
+      .lt("sort", 1000)   // صفوف كتاب النشاط (sort ١٠٠٠+) تكرّر الدروس نفسها: تُطابَق دروس كتاب الطالب وحدها
       .eq("subject", guide.subject)
-      .or("book_no.is.null,book_no.eq.1")   // دروس كتاب الطالب وحدها: صفوف كتاب النشاط تكرارٌ لها بأسمائها نفسها
       .order("sort", { ascending: true });
     if (cErr || !curRows || !curRows.length) {
       await admin.from("teacher_guides").update({ status: "index_failed" }).eq("id", guideId);
