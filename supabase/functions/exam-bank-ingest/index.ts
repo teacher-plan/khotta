@@ -73,7 +73,8 @@ async function classify(apiKey: string, st: Record<string, string>, model: strin
   const p = parseAiJson(String(j?.choices?.[0]?.message?.content || ""));
   const arr: Any[] = p.ok && Array.isArray((p.value as Any)?.items) ? (p.value as Any).items : [];
   const out = new Map<number, { code: string; conf: string }>();
-  arr.forEach((x) => { const i = parseInt(toEn(x?.i)); const L = toEn(String(x?.lesson || "")).replace(/\s|–/g, (ch) => (ch === "–" ? "-" : "")); const c = L.match(/\d+-\d+/) || L.match(/#(\d+)/); if (i >= 0) out.set(i, { code: c ? c[0] : "", conf: x?.conf === "low" ? "low" : "high" }); });
+  arr.forEach((x) => { const i = parseInt(toEn(x?.i)); const L = toEn(String(x?.lesson || "")).replace(/\s|–/g, (ch) => (ch === "–" ? "-" : "")); const c = L.match(/\d+-\d+/); const h = c ? null : L.match(/#?(\d+)/); if (i >= 0) out.set(i, { code: c ? c[0] : h ? "#" + h[1] : "", conf: x?.conf === "low" ? "low" : "high" }); });
+  (out as Any).sample = arr.slice(0, 3);
   return out;
 }
 
@@ -143,7 +144,7 @@ Deno.serve(async (req) => {
         matches[f.match] = (matches[f.match] || 0) + 1;
         await admin.from("exam_bank_items").update(f).eq("id", it.id);
       }
-      return json({ ok: true, source_id: s0.id, items: (its || []).length, matches });
+      return json({ ok: true, source_id: s0.id, items: (its || []).length, matches, sample: (cls as Any).sample });
     }
 
     const m = b.meta || {};
