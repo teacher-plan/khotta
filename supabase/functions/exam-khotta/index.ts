@@ -131,6 +131,17 @@ Deno.serve(async (req) => {
     }
     if (!sel.some((r) => (bookImgs[r.id] || []).length)) return json({ error: "no_pages", message: "لا توجد صفحات كتابٍ مرفوعة لهذه الدروس في مكتبة المنصّة." }, 400);
     const codes = lessonsOut.map((l) => l.code);
+    // «توزيع المفردات» (٥ ديسمبر): اختيار المعلّم لدرس كل مفردة ونوعها، في حدود فئة الشبكة فقط
+    // (mcq/long ثابتان، و«الأخرى» من OTHER). الهدف والصعوبة والدرجة تبقى للوثيقة.
+    const plan: { lesson: string; type: string }[] | null = Array.isArray(b.plan) && gridRows && b.plan.length === gridRows.length
+      ? gridRows.map((r: Any, i: number) => {
+        const x = b.plan[i] || {}, li = parseInt(x.lesson);
+        const t = String(x.type || "");
+        return { lesson: li >= 0 && li < codes.length ? codes[li] : "", type: r[0] === "other" && OTHER.includes(t) ? t : "" };
+      })
+      : null;
+    const planOn = !!plan && plan.some((x) => x.lesson || x.type);
+    const TYPE_AR: Record<string, string> = SPEC_MATH.types;
 
     // ── الطلب ──
     const { data: stRows } = await admin.from("ai_settings").select("key,value");
@@ -179,6 +190,7 @@ Deno.serve(async (req) => {
       `أهداف التقويم: ${Object.entries(SPEC_MATH.ao).map(([k, v]: Any) => `${k} ${v.name}`).join("، ")}. الصعوبة: ${Object.entries(SPEC_MATH.levels).map(([k, v]: Any) => `${k} ${v.name}: ${v.desc}`).join(" | ")}`,
       bg ? `للصف ${grade}: اختيار من متعدد ${bg.mcq.count} مفردتان بدرجة ${bg.mcq.each}؛ ${bg.long ? `إجابة طويلة واحدة بـ${bg.long.marks} درجات (أجزاء أ، ب، ج لكل جزء درجة)؛ ` : ""}مفردات أخرى ${bg.other.count[0]}–${bg.other.count[1]} مجموعها ${bg.other.marks} درجات، كلٌّ بـ${bg.other.each[0]}–${bg.other.each[1]}. ${calc}` : "",
       gridRows ? `الشبكة المعتمدة (${gridName}) — التزم بها بالترتيب حرفياً (النوع، الهدف، الصعوبة، الدرجة) في النموذجين:\n${gridText}` : "",
+      planOn ? "اختيار المعلّم لمفردات الشبكة (إلزامي حرفياً في النموذجين (أ) و(ب)، مع بقاء الهدف والصعوبة والدرجة كما في الشبكة):\n" + plan!.map((x, i) => `المفردة ${i + 1}: ${x.lesson ? "من الدرس " + x.lesson : "الدرس حسب التوزيع"}؛ ${x.type ? "النوع " + x.type + " (" + TYPE_AR[x.type] + ")" : "النوع حسب الشبكة"}`).join("\n") + "\nوزّع المفردات غير المحدّدة على بقية الدروس لتغطّي العدد المطلوب منها." : "",
       MARKS_RULES(kind),
       "قواعد كتابة المفردات (إلزامية):\n" + WRITING,
       "كتابة الرموز في الرياضيات:\n" + MATH_RULES,
@@ -224,7 +236,7 @@ Deno.serve(async (req) => {
       }
       const p = parseAiJson(raw);
       ex = p.ok ? p.value : null;
-      errs = ex ? validate(ex, kind, grade, codes, gridRows, ranges) : ["الردّ ليس JSON صالحاً بالشكل المطلوب."];
+      errs = ex ? validate(ex, kind, grade, codes, gridRows, ranges, planOn ? plan : null) : ["الردّ ليس JSON صالحاً بالشكل المطلوب."];
       if (!errs.length) break;
       messages.push({ role: "assistant", content: raw.slice(0, 12000) });
       messages.push({ role: "user", content: "الفحص الآلي بمواصفات الوثيقة وجد هذه المخالفات؛ صحّحها كلها وأعد JSON كاملاً بالشكل نفسه:\n- " + errs.join("\n- ") });
@@ -234,7 +246,7 @@ Deno.serve(async (req) => {
     const out = {
       kind, spec: SPEC_MATH.id, subject: "math", grade, semester, number,
       title: String(ex.title || `${tool.name} ${number === 1 ? "الأول" : "الثاني"}`),
-      grid: gridName || null, lessons: lessonsOut, forms: { "أ": ex.forms["أ"], "ب": ex.forms["ب"] },
+      grid: gridName || null, plan: planOn ? plan : null, lessons: lessonsOut, forms: { "أ": ex.forms["أ"], "ب": ex.forms["ب"] },
       tool: { name: tool.name, total: tool.total, duration: tool.duration_short || tool.duration_text, rules: tool.rules, answer_key_columns: tool.answer_key_columns || null, ao: tool.ao, level: tool.level },
       calculator: kind === "short_test" ? !!tool.calculator[band(grade, tool.calculator)] : false,
       document: SPEC_MATH.document, model, pages_used: images.length, text_lessons: textLessons,

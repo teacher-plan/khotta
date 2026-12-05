@@ -2365,6 +2365,13 @@ body:has(#page-fahim.active){overflow:hidden}
 .ek-pv-bar{display:flex;gap:8px;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;border-bottom:1px solid var(--border,#E3D2BD);background:var(--surface,#FFFDF9)}
 .ek-pv-bar .c1-mbtn{flex:none}
 #ek-pv-f{flex:1;width:100%;border:0;background:#fff}
+.ek-pr{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;border:1.5px solid var(--border);border-radius:12px;padding:9px 10px;margin-bottom:7px;background:var(--card)}
+.ek-pr.on{border-color:#127A72;background:#F2FAF8}.ek-pr-n{width:26px;height:26px;border-radius:50%;background:#E6F2EF;color:#0E5E57;font-weight:800;display:grid;place-items:center;font-size:13px}
+.ek-pr-m{display:flex;flex-direction:column;gap:1px;font-size:13px}.ek-pr-m small{font-size:11.5px;color:var(--muted)}
+.ek-pr-c{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:6px}.ek-pr-c .c1-select{width:100%;min-width:0;max-width:none;font-size:12.5px;padding:9px 12px 9px 30px;background-position:left 8px center;background-size:16px;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.ek-pr-c .c1-select-wrap{min-width:0;max-width:none}.ek-pr-c .c1-select-fake{padding:9px 12px;font-size:12.5px}.ek-pr-c .c1-select-fake span{flex:1;min-width:0}
+.ek-pr-fix{display:flex;align-items:center;font-size:12px;color:var(--muted);padding-inline:6px}
+.ek-warn{margin:8px 0 0;padding:8px 10px;border-radius:10px;background:#FDECEC;color:#9B1C22;font-size:12.5px;line-height:1.7}
 .ek-saved{display:grid;gap:8px}
 .ek-saved-it{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:start;font:inherit;padding:10px 12px;border-radius:12px;border:1px solid var(--border,#E3D2BD);background:var(--surface,#FFFDF9);color:var(--ink,#2A1503);cursor:pointer}
 .ek-saved-it small{color:var(--muted,#8A7563);font-size:12px}
@@ -11734,10 +11741,48 @@ function exRender(){
 // ══ إعداد الاختبارات وفق وثيقة التقويم (مهارة exam-khotta) — تجريبي لحساب المختبر ══
 // الدالّة exam-khotta تقرأ صفحات الدروس من الكتاب والدليل، وتكتب النموذجين (أ) و(ب) بالشبكة نفسها،
 // وتفحصهما بقواعد الوثيقة على الخادم. هنا: الاختيار، والعرض، والطباعة، وWord، والتحويل إلى «تحليل».
-const ek={kind:'short_test',number:1,grid:'مقترح ١',grade:null,sel:{},note:'',lessons:null,res:null,form:'أ',tab:'paper'};
+const ek={kind:'short_test',number:1,grid:'مقترح ١',grade:null,sel:{},plan:{},note:'',lessons:null,res:null,form:'أ',tab:'paper'};
 const EK_TOOLS={short_test:{name:'الاختبار القصير',lessons:[4,6],total:10},quiz:{name:'السؤال القصير',lessons:[1,2],total:5}};
 const EK_AO={AO1:'المعرفة',AO2:'التطبيق',AO3:'الاستدلال'},EK_LV={L:'منخفض',M:'متوسط',H:'مرتفع'};
 const EK_TYPES={mcq:'اختيار من متعدد',short:'إجابة قصيرة',fill:'إكمال',tf:'صواب وخطأ مع التفسير',match:'مزاوجة',order:'ترتيب',table:'إكمال جدول',explain:'تفسير',creative:'إبداعي',long:'إجابة طويلة'};
+// ٥ ديسمبر (اقتراح الأستاذ عيسى): «توزيع المفردات» — المعلّم يختار درس كل مفردة ونوعها قبل التوليد،
+// في حدود الوثيقة: الشبكة تثبّت لكل مفردة فئتها (اختيار من متعدد/إجابة طويلة/أخرى) وهدفها وصعوبتها ودرجتها،
+// والاختيار الحرّ هو الدرس ونوع «المفردات الأخرى» فقط. نسخةٌ من شبكات spec.ts (الوثيقة ص ١٠–١٢) وتوصية السؤال القصير.
+const EK_GRIDS={'7-10':{'مقترح ١':[['mcq','AO1','L',1],['other','AO1','M',2],['other','AO1','H',1],['long','AO2','L',3],['mcq','AO2','M',1],['other','AO3','M',1],['other','AO3','H',1]],'مقترح ٢':[['other','AO1','L',1],['other','AO1','M',2],['mcq','AO1','M',1],['long','AO2','L',3],['mcq','AO2','M',1],['other','AO3','H',2]]},
+ '5-6':{'مقترح ١':[['mcq','AO1','L',1],['other','AO1','M',2],['other','AO1','H',1],['other','AO2','L',2],['other','AO2','M',2],['other','AO3','L',1],['mcq','AO3','H',1]],'مقترح ٢':[['other','AO1','L',2],['other','AO1','L',2],['mcq','AO2','M',1],['other','AO2','M',2],['mcq','AO2','M',1],['other','AO3','H',2]]}};
+const EK_QUIZ_GRID=[['mcq','AO1','L',1],['other','AO2','M',2],['other','AO3','H',2]];
+const EK_OTHER=['short','fill','tf','match','order','table','explain','creative'];
+function ekGridRows(){return ek.kind==='quiz'?EK_QUIZ_GRID:((EK_GRIDS[ek.grade<=6?'5-6':'7-10']||{})[ek.grid]||[]);}
+function ekPlanSet(i,f,v){const p=ek.plan[i]=ek.plan[i]||{};if(v)p[f]=v;else delete p[f];if(!p.l&&!p.t)delete ek.plan[i];exRender();}
+function ekPlanClean(){const sel=new Set(ekSelList().map(l=>l.unit+'|'+l.lesson)),n=ekGridRows().length;
+  Object.keys(ek.plan).forEach(i=>{const p=ek.plan[i];if(+i>=n){delete ek.plan[i];return;}if(p.l&&!sel.has(p.l))delete p.l;if(!p.l&&!p.t)delete ek.plan[i];});}
+// تنبيهٌ إن جعلت الاختيارات مطابقة الوثيقة مستحيلة — فلا يُدفع ثمن اختبارٍ سيُرفض
+function ekPlanWarn(){
+  const rows=ekGridRows(),sel=ekSelList(),P=ek.plan;
+  if(ek.kind==='short_test'){
+    const need=Math.min(4,sel.length),pinned=new Set(),free=rows.filter((r,i)=>!(P[i]&&P[i].l)).length;
+    rows.forEach((r,i)=>{if(P[i]&&P[i].l)pinned.add(P[i].l);});
+    if(pinned.size+free<need)return 'الوثيقة توجب أن يغطّي الاختبار '+egArNum(need)+' دروس على الأقل؛ اترك بعض المفردات على «درس: تلقائي» أو وزّعها على دروسٍ أكثر.';
+    const oth=rows.map((r,i)=>i).filter(i=>rows[i][0]==='other');
+    if(oth.length>=3&&oth.every(i=>P[i]&&P[i].t)&&new Set(oth.map(i=>P[i].t)).size<2)return 'الوثيقة توجب تنويع أنواع المفردات؛ اختر نوعين مختلفين على الأقل.';
+  }else if(P[1]&&P[2]&&P[1].t&&P[1].t===P[2].t)return 'في السؤال القصير تكون مفردة الاستدلال من نوعٍ غير نوع مفردة التطبيق.';
+  return '';
+}
+function ekPlanHtml(){
+  const rows=ekGridRows(),sel=ekSelList();ekPlanClean();
+  if(!sel.length)return '<p class="ek-note">حدّد الدروس أولاً، ثم اختر هنا درس كل مفردة ونوعها.</p>';
+  const short=s=>{s=String(s);return s.length>34?s.slice(0,33)+'…':s;};
+  const w=ekPlanWarn();
+  return `<p class="ek-note" style="margin:0 0 8px">الوثيقة تحدّد لكل مفردة فئتها وهدفها وصعوبتها ودرجتها (الشبكة: ${escHtml(ek.kind==='quiz'?'توصية السؤال القصير':ek.grid)}). ${khG('اختاري','اختر')} درس كل مفردة ونوعها، أو ${khG('اتركيها','اتركها')} «تلقائي».</p>
+  ${rows.map((r,i)=>{const p=ek.plan[i]||{};
+    const typeSel=r[0]==='other'?`<select class="c1-select" aria-label="نوع المفردة ${egArNum(i+1)}" onchange="ekPlanSet(${i},'t',this.value)"><option value="">نوع: تلقائي</option>${EK_OTHER.map(t=>`<option value="${t}" ${p.t===t?'selected':''}>${EK_TYPES[t]}</option>`).join('')}</select>`
+      :`<span class="ek-pr-fix">${EK_TYPES[r[0]]}${r[0]==='long'?' (مقالي)':' (موضوعي)'}</span>`;
+    return `<div class="ek-pr ${p.l||p.t?'on':''}"><span class="ek-pr-n">${egArNum(i+1)}</span>
+      <div class="ek-pr-m"><b>${r[0]==='other'?'مفردة من الأنواع الأخرى':EK_TYPES[r[0]]}</b><small>${EK_AO[r[1]]} · ${EK_LV[r[2]]} · ${egArNum(r[3])} ${r[3]===1?'درجة':r[3]===2?'درجتان':'درجات'}</small></div>
+      <div class="ek-pr-c"><select class="c1-select" aria-label="درس المفردة ${egArNum(i+1)}" onchange="ekPlanSet(${i},'l',this.value)"><option value="">درس: تلقائي</option>${sel.map(l=>{const k=l.unit+'|'+l.lesson;return `<option value="${escHtml(k)}" ${p.l===k?'selected':''}>${escHtml(short(l.lesson))}</option>`;}).join('')}</select>${typeSel}</div></div>`;}).join('')}
+  ${w?`<p class="ek-warn">${w}</p>`:''}
+  ${Object.keys(ek.plan).length?`<button class="c1-mbtn no" style="margin-top:6px" onclick="ek.plan={};exRender()">إرجاع الكل إلى «تلقائي»</button>`:''}`;
+}
 function ekGrades(){
   const gs=new Set();c1AllClasses().forEach(c=>{if((c.subjects||[]).includes('الرياضيات')&&+c.grade>=5&&+c.grade<=10)gs.add(+c.grade);});
   return [...gs].sort((a,b)=>a-b);
@@ -11752,11 +11797,11 @@ async function ekLoadLessons(){
   ek.lessons=(rows||[]).filter(r=>seen.get(r.unit+'|'+r.lesson)===r).map(r=>({unit:r.unit,lesson:r.lesson,page:r.page}));
   if(exView==='ek')exRender();
 }
-function ekSet(k,v){ek[k]=v;if(k==='grade'){ek.sel={};ek.lessons=null;ekLoadLessons();}if(k==='kind'){ek.sel={};}exRender();}
+function ekSet(k,v){ek[k]=v;if(k==='grade'){ek.sel={};ek.lessons=null;ekLoadLessons();}if(k==='kind'){ek.sel={};}if(k==='grade'||k==='kind'||k==='grid')ek.plan={};exRender();}
 function ekToggle(key){ek.sel[key]=!ek.sel[key];if(!ek.sel[key])delete ek.sel[key];exRender();}
 function ekSelList(){return (ek.lessons||[]).filter(l=>ek.sel[l.unit+'|'+l.lesson]);}
 function ekRender(el){
-  const t=EK_TOOLS[ek.kind],n=ekSelList().length,ok=n>=t.lessons[0]&&n<=t.lessons[1];
+  const t=EK_TOOLS[ek.kind],n=ekSelList().length,ok=n>=t.lessons[0]&&n<=t.lessons[1]&&!ekPlanWarn();
   const gs=ekGrades();
   if(ek.res)return ekRenderResult(el);
   let units={};(ek.lessons||[]).forEach(l=>{(units[l.unit]=units[l.unit]||[]).push(l);});
@@ -11774,18 +11819,22 @@ function ekRender(el){
   <div class="ex-box"><div class="ex-h">٢ · الدروس <span class="ek-cnt ${ok?'ok':''}">${egArNum(n)} مختار · المطلوب ${egArNum(t.lessons[0])}–${egArNum(t.lessons[1])}</span></div>
     ${ek.lessons==null?'<p class="ek-note">يجلب دروس المنهج…</p>':!ek.lessons.length?'<p class="ek-note">لا دروس لهذا الصف في المنهج.</p>':Object.entries(units).map(([u,ls])=>`<div class="ek-unit"><div class="ek-unit-t">${escHtml(u)}</div>${ls.map(l=>{const k=l.unit+'|'+l.lesson;return `<label class="ek-les ${ek.sel[k]?'on':''}"><input type="checkbox" ${ek.sel[k]?'checked':''} onchange="ekToggle('${escJs(k)}')"><span>${escHtml(l.lesson)}</span>${l.page?`<small>ص ${egArNum(l.page)}</small>`:''}</label>`;}).join('')}</div>`).join('')}
   </div>
-  <div class="ex-box"><div class="ex-h">٣ · ملاحظة للمولّد (اختياري)</div>
+  <div class="ex-box"><div class="ex-h">٣ · توزيع المفردات (اختياري)</div>${ekPlanHtml()}</div>
+  <div class="ex-box"><div class="ex-h">٤ · ملاحظة للمولّد (اختياري)</div>
     <textarea class="ex-in" rows="2" placeholder="مثال: ركّز على المسائل الكلامية من البيئة العُمانية" oninput="ek.note=this.value">${escHtml(ek.note||'')}</textarea></div>
   <div class="ex-top"><button class="c1-mbtn go" id="ek-go" ${ok?'':'disabled'} onclick="ekGenerate()"><i class="ki ki-sparkle" aria-hidden="true"></i> أعدّ النموذجين (أ) و(ب) ودليل التصحيح</button>
     <span class="ex-top-hint">يقرأ صفحات الدروس من الكتاب ودليل المعلم، ويفحص الناتج بقواعد الوثيقة قبل التسليم (دقيقة إلى دقيقتين).</span></div>`;
 }
+function ekPlanBody(){ekPlanClean();const keys=ekSelList().map(l=>l.unit+'|'+l.lesson);
+  if(!Object.keys(ek.plan).length)return null;
+  return ekGridRows().map((r,i)=>{const p=ek.plan[i]||{};return {lesson:p.l?keys.indexOf(p.l):-1,type:p.t||''};});}
 async function ekGenerate(){
   const b=document.getElementById('ek-go');if(b){b.disabled=true;b.innerHTML='يُعدّ الاختبار ويفحصه…';}
   cyBusyLight('يقرأ صفحات الدروس ويكتب النموذجين ثم يفحصهما بالوثيقة…');
   try{
     const{data:{session}}=await sb.auth.getSession();
     const r=await fetch(SUPABASE_URL+'/functions/v1/exam-khotta',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+(session&&session.access_token||''),apikey:SUPABASE_ANON_KEY},
-      body:JSON.stringify({kind:ek.kind,number:ek.number,grid:ek.grid,grade:ek.grade,semester:profile.semester||'الفصل الأول',note:ek.note||'',lessons:ekSelList().map(l=>({unit:l.unit,lesson:l.lesson}))})});
+      body:JSON.stringify({kind:ek.kind,number:ek.number,grid:ek.grid,grade:ek.grade,semester:profile.semester||'الفصل الأول',note:ek.note||'',lessons:ekSelList().map(l=>({unit:l.unit,lesson:l.lesson})),plan:ekPlanBody()})});
     const j=await r.json().catch(()=>({}));
     if(!r.ok||j.error)throw new Error(j.message||'تعذّر إعداد الاختبار');
     j.saved_at=new Date().toISOString();ek.res=j;ek.form='أ';ek.tab='paper';

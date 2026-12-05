@@ -13,7 +13,7 @@ export const band = (g: number, map: Record<string, unknown>) => {
 };
 
 // ── الفحص: قواعد الوثيقة كما في exam_lib.py (ما يخصّ الرياضيات) ──
-export function validate(ex: Any, kind: string, grade: number, lessons: string[], gridRows: Any[] | null, ranges: Record<string, [number, number]> = {}): string[] {
+export function validate(ex: Any, kind: string, grade: number, lessons: string[], gridRows: Any[] | null, ranges: Record<string, [number, number]> = {}, plan: { lesson: string; type: string }[] | null = null): string[] {
   const E: string[] = [];
   const tool = SPEC_MATH.tools[kind];
   const forms = ex?.forms || {};
@@ -80,6 +80,12 @@ export function validate(ex: Any, kind: string, grade: number, lessons: string[]
           E.push(`النموذج (${name}) المفردة ${i + 1}: الشبكة تطلب (${r[0]}، ${r[1]}، ${r[2]}، ${r[3]} درجة) ووجدتُ (${cat(it.type)}، ${it.ao}، ${it.level}، ${it.marks}).`);
       });
     }
+    // اختيار المعلّم (درس المفردة ونوعها) ملزِم كالشبكة
+    if (plan && items.length === plan.length) plan.forEach((x, i) => {
+      const it = items[i];
+      if (x.lesson && String(it?.lesson) !== x.lesson) E.push(`النموذج (${name}) المفردة ${i + 1}: المعلّم اختار لها الدرس ${x.lesson} ووجدتُ ${it?.lesson}.`);
+      if (x.type && it?.type !== x.type) E.push(`النموذج (${name}) المفردة ${i + 1}: المعلّم اختار لها النوع ${x.type} ووجدتُ ${it?.type}.`);
+    });
     if (kind === "quiz") {
       const pat = items.map((x) => x?.marks).sort().join("+");
       if (!["1+2+2", "1+1+3", "2+3"].includes(pat)) E.push(`النموذج (${name}): توزيع درجات السؤال القصير ${pat}؛ المسموح فقط: ١+٢+٢ أو ١+١+٣ (ثلاث مفردات) أو ٢+٣ (مفردتان).`);
