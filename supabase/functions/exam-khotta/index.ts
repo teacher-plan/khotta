@@ -295,6 +295,14 @@ Deno.serve(async (req) => {
       }
       const p = parseAiJson(raw);
       ex = p.ok ? p.value : null;
+      // إجابة الاختيار من متعدد تأتي أحياناً نصّ البديل أو رقماً بين علامتي تنصيص: تُحوَّل إلى رقم البديل
+      if (ex?.forms) for (const f of Object.keys(ex.forms)) for (const it of (Array.isArray(ex.forms[f]) ? ex.forms[f] : [])) {
+        if (it?.type !== "mcq" || Number.isInteger(it.answer)) continue;
+        const nz = (x: unknown) => String(x ?? "").replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[\s\u064B-\u0652]/g, "");
+        const a = nz(it.answer), ch = Array.isArray(it.choices) ? it.choices.map(nz) : [];
+        const k = /^[0-3]$/.test(a) ? +a : ch.indexOf(a);
+        if (k >= 0 && k < ch.length) it.answer = k;
+      }
       errs = ex ? validate(ex, kind, grade, codes, gridRows, ranges, planOn ? plan : null) : ["الردّ ليس JSON صالحاً بالشكل المطلوب."];
       if (ex && bankUsed) errs.push(...copyCheck(ex, Object.values(bankBy).flat()));
       if (!errs.length) break;
