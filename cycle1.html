@@ -7539,7 +7539,7 @@ let _demoBusyGuard=null;
 const ADMIN_WA='96876787595';   // رقم إدارة المنصّة بصيغة دولية بلا +
 // ختم النسخة — تكتبه GitHub Actions عند كل نشر. الصفحة تُخزَّن في عامل الخدمة،
 // فقد تعمل المعلّمة على نسخةٍ قديمة وتُبلّغ عن علّةٍ أُصلحت. الختم يحسم ذلك.
-const KH_BUILD='36b3343';
+const KH_BUILD='0db1750';
 let acctRoster={},acctCls=null,acctDelCls=new Set();
 function acctRenderRoster(){
   const grid=document.getElementById('roster-cls-grid');
@@ -10180,15 +10180,15 @@ async function c1BookSummary(lessonId,grade,subject,unitName,lessonName){
   // كتاب النشاط (١ ديسمبر): ملخّصٌ كُتب قبل إضافة صفحات النشاط يُعاد مرةً واحدة ليشملها،
   // وإلا ظلّ التحضير يقرأ الملخّص القديم بلا تمارين كتاب النشاط
   const asset=c1Asset(lessonId);
-  if(cached&&!enStale&&asset.book_summary_ab)return cached;
+  // القراءة الموحّدة (٥ ديسمبر): الكتابان ودليل المعلم معاً في مستخلصٍ واحد — ملخّصٌ أقدم يُعاد مرةً واحدة
+  if(cached&&!enStale&&asset.book_summary_v===2)return cached;
   const images=await c1LessonBookImages(grade,subject,unitName,lessonName);
   const hasAct=!!(images&&images.some(u=>/-ab\/p\d+\.jpg/.test(u)));
-  if(cached&&!enStale&&!hasAct)return cached;
   if(!images||!images.length)return cached||null;
   try{
     const{data,error}=await sb.functions.invoke('summarize-lesson-pages',{body:{grade:String(grade),subject,unit:unitName,lesson:lessonName,images}});
     if(error||!data||!data.summary)return cached||null;
-    await c1AssetSet(lessonId,hasAct?{book_summary:data.summary,book_summary_ab:true}:{book_summary:data.summary});
+    await c1AssetSet(lessonId,{book_summary:data.summary,book_summary_ab:hasAct,book_summary_v:2});
     try{mmPrebuild(grade,subject,unitName,lessonName);}catch(_){}
     return data.summary;
   }catch(e){return null;}
