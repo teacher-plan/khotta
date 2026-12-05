@@ -2361,6 +2361,13 @@ body:has(#page-fahim.active){overflow:hidden}
    الحقيقي بصرياً، وإلا ظنّته المعلّمة إجابةً ذكيةً كاذبة عن سؤالها. */
 .fh-msg.bot.err{background:linear-gradient(170deg,#FBF0E4,#F7E6D4);border-color:rgba(166,106,31,.35)}
 .fh-msg.bot.err::before{background:linear-gradient(180deg,#C98A2E,#A66A1F)}
+#ek-pv{position:fixed;inset:0;z-index:9000;background:var(--bg,#F7EEE2);display:flex;flex-direction:column}
+.ek-pv-bar{display:flex;gap:8px;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;border-bottom:1px solid var(--border,#E3D2BD);background:var(--surface,#FFFDF9)}
+.ek-pv-bar .c1-mbtn{flex:none}
+#ek-pv-f{flex:1;width:100%;border:0;background:#fff}
+.ek-saved{display:grid;gap:8px}
+.ek-saved-it{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:start;font:inherit;padding:10px 12px;border-radius:12px;border:1px solid var(--border,#E3D2BD);background:var(--surface,#FFFDF9);color:var(--ink,#2A1503);cursor:pointer}
+.ek-saved-it small{color:var(--muted,#8A7563);font-size:12px}
 .fh-retry{display:flex;align-items:center;gap:6px;margin-top:10px;font:inherit;font-size:13px;font-weight:600;color:var(--red-d,#A83030);background:var(--surface,#FFFDF9);border:1px solid currentColor;border-radius:10px;padding:6px 12px;cursor:pointer}
 .fh-err-tag{display:flex;align-items:center;gap:5px;background:rgba(166,106,31,.15);color:#8A5A1F;
   border:1px solid rgba(166,106,31,.35);border-radius:999px;padding:2px 9px;font-size:10.5px;font-weight:800;
@@ -11754,6 +11761,7 @@ function ekRender(el){
   if(ek.res)return ekRenderResult(el);
   let units={};(ek.lessons||[]).forEach(l=>{(units[l.unit]=units[l.unit]||[]).push(l);});
   el.innerHTML=`<div class="ex-top"><button class="c1-mbtn no" onclick="exBack()">→ رجوع</button><b class="ex-step-t">إعداد اختبار وفق وثيقة التقويم</b><span class="ek-badge">تجريبي · حسابك فقط</span></div>
+  ${ekSavedHtml()}
   <div class="ex-box"><div class="ex-h">١ · الأداة</div>
     <div class="ek-seg">${Object.entries(EK_TOOLS).map(([k,v])=>`<button class="${ek.kind===k?'on':''}" onclick="ekSet('kind','${k}')"><b>${v.name}</b><small>${egArNum(v.total)} درجات · ${egArNum(v.lessons[0])}–${egArNum(v.lessons[1])} ${v.lessons[1]>2?'دروس':'درس'}</small></button>`).join('')}</div>
     <div class="ex-row" style="margin-top:10px">
@@ -11932,10 +11940,41 @@ function ekDocHtml(word){
   const r=ek.res;
   return ekDocShell(['أ','ب','key'].map(p=>ekPartHtml(r,p,word)).join(''),false);
 }
+// ٥ ديسمبر: الطباعة داخل الصفحة نفسها. كانت تفتح نافذةً جديدة، وفي تطبيق المنصّة على الآيفون
+// تصير صفحةً بلا زرّ رجوع ولا طباعة فيعلق المعلّم. الآن: إطارٌ مخفيّ بعرض الورقة يُملأ ثم يُطبع؛
+// وإن تعذّر ذلك يظهر عرضٌ للطباعة فوق المنصّة بزرّي «طباعة» و«رجوع».
 function ekPrint(){
-  const w=window.open('','_blank');if(!w){toast('اسمح بالنوافذ المنبثقة للطباعة',true);return;}
-  w.document.open();w.document.write(ekDocHtml(false));w.document.close();
-  setTimeout(()=>{try{ekFill(w.document);w.focus();w.print();}catch(e){}},700);
+  if(!ek.res)return;
+  document.getElementById('ek-pf')?.remove();
+  const f=document.createElement('iframe');f.id='ek-pf';
+  f.style.cssText='position:fixed;left:-3000px;top:0;width:1300px;height:800px;border:0;visibility:hidden';
+  document.body.appendChild(f);
+  f.contentDocument.open();f.contentDocument.write(ekDocHtml(false));f.contentDocument.close();
+  cyBusyLight('يجهّز الاختبار للطباعة…');
+  setTimeout(()=>{
+    cyBusyLightDone();
+    try{ekFill(f.contentDocument);}catch(e){}
+    try{f.contentWindow.focus();f.contentWindow.print();}
+    catch(e){ekPrintView();}
+    setTimeout(()=>f.remove(),60000);
+  },700);
+}
+function ekPrintView(){
+  document.getElementById('ek-pv')?.remove();
+  const m=document.createElement('div');m.id='ek-pv';
+  m.innerHTML='<div class="ek-pv-bar"><button class="c1-mbtn no" onclick="document.getElementById(\'ek-pv\').remove()">→ رجوع</button>'
+    +'<button class="c1-mbtn go" onclick="try{document.getElementById(\'ek-pv-f\').contentWindow.print()}catch(e){ekWord()}">🖨️ طباعة</button>'
+    +'<button class="c1-mbtn no" onclick="ekWord()">Word</button></div><iframe id="ek-pv-f" title="الاختبار للطباعة"></iframe>';
+  document.body.appendChild(m);
+  const f=document.getElementById('ek-pv-f'),d=f.contentDocument;d.open();d.write(ekDocHtml(false));d.close();
+  setTimeout(()=>{try{ekFill(d);}catch(e){}},300);
+}
+// الاختبارات المحفوظة (آخر ١٠) — تُفتح بلا كلفة توليدٍ جديدة
+function ekOpenSaved(i){const r=(profile.ek_tests||[])[i];if(!r)return;ek.res=r;ek.form='أ';ek.tab='paper';exRender();window.scrollTo(0,0);}
+function ekSavedHtml(){
+  const L=profile.ek_tests||[];if(!L.length)return'';
+  return `<div class="ex-box"><div class="ex-h">الاختبارات المحفوظة <span class="ek-cnt">${egArNum(L.length)}</span></div>
+    <div class="ek-saved">${L.map((r,i)=>`<button type="button" class="ek-saved-it" onclick="ekOpenSaved(${i})"><b>${escHtml((r.tool&&r.tool.name)||'اختبار')} ${r.number===2?'الثاني':'الأول'} · ${escHtml(NOOR_GRADES[r.grade]||('الصف '+r.grade))}</b><small>${escHtml((r.lessons||[]).map(l=>l.code).join('، '))}${r.saved_at?' · '+new Date(r.saved_at).toLocaleDateString('ar-OM',{day:'numeric',month:'long'}):''}</small></button>`).join('')}</div></div>`;
 }
 function ekWord(){
   const r=ek.res;
