@@ -9,6 +9,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { sendTelegramOps as sendTelegram } from "../_shared/telegram.ts";
 import { isServiceRoleRequest, unauthorized } from "../_shared/adminGuard.ts";
 import { startRun, finishRun } from "../_shared/agentRun.ts";
+import { missingModels } from "../_shared/ai.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -83,6 +84,17 @@ Deno.serve(async (req) => {
 
     const settings: Record<string, string> = {};
     settingsRows?.forEach((r: { key: string; value: string }) => (settings[r.key] = r.value));
+
+    // نماذج اختفت من OpenRouter؟ (٥ ديسمبر) — orFetch يحوّلها للبديل فلا يتعطّل المعلّم،
+    // لكنّ البديل عامّ؛ فيُنبَّه المشرف ليختار بديلاً مناسباً من «إعدادات الذكاء الاصطناعي».
+    try {
+      const gone = await missingModels(settings);
+      if (gone && gone.length) {
+        await sendTelegram("⚠️ <b>نماذج ذكاء لم تعد متاحة</b>\n━━━━━━━━━━━━━━━━━━━━━━\n"
+          + gone.map((g) => `• ${g.key}: <code>${g.model}</code>`).join("\n")
+          + "\n\nالمنصّة تستعمل نموذجاً بديلاً تلقائياً فلا يتوقّف شيء، لكن اختر بديلاً مناسباً من لوحة الإدارة ← إعدادات الذكاء الاصطناعي.");
+      }
+    } catch (e) { console.warn("model check skipped", e); }
 
     const limits: Record<string, number> = {
       text: parseInt(settings[QUOTA_KEYS.text] || "") || QUOTA_DEFAULTS.text,

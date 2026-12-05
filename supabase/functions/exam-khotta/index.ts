@@ -135,7 +135,7 @@ Deno.serve(async (req) => {
     // حدّ الميزة في الباقة (٤ ديسمبر): الرمز يحمل الميزة والحدّ لتسمّيهما رسالة المعلّم
     if (!quota.ok && quota.error === "feature_limit") return json({ error: `feature_limit:${quota.feature}:${quota.limit}` }, 429);
     if (!quota.ok) return json({ error: "quota_exceeded", message: "نفدت حصّة الذكاء الاصطناعي." }, 429);
-    const model = st.model_exam_khotta || "google/gemini-2.5-pro";
+    const model = st.model_exam_khotta || "google/gemini-3.1-pro-preview";
 
     // ── محتوى الدروس نصّاً (اقتراح الأستاذ عيسى): ما قُرئ عند التحضير مخزَّنٌ للمنصّة كلها —
     // مستخلص كتاب الطالب (book-extracts/) ومستخلص دليل المعلم (guide-summaries/). الدرس الذي
