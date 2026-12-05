@@ -8,6 +8,7 @@
 // الأسرار: OPENROUTER_API_KEY
 // ════════════════════════════════════════════════════════════════
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { r2PublicUrl } from "../_shared/r2.ts";
 import { parseAiJson } from "../_shared/aiJson.ts";
 import { orFetch, ensureVision, orErrCode } from "../_shared/ai.ts";
 
@@ -85,7 +86,7 @@ Deno.serve(async (req) => {
     (rows || []).forEach((r: { key: string; value: string }) => { st[r.key] = r.value; });
     const model = ensureVision(st.model_guide_index || st.vision_model || "google/gemini-3.5-flash-lite", "google/gemini-3.5-flash-lite");
 
-    const pub = (sheet: number) => admin.storage.from("library-files").getPublicUrl(`${guide.base_path}/p${sheet}.jpg`).data.publicUrl;
+    const pub = (sheet: number) => r2PublicUrl(`library-files/${guide.base_path}/p${sheet}.jpg`);
 
     const curListText = curRows.map((r: { id: number; unit: string; lesson: string }) => `${r.id}: ${r.unit} — ${r.lesson}`).join("\n");
 
