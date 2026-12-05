@@ -14,9 +14,9 @@ import { logAiCost } from "./quota.ts";
 
 // deno-lint-ignore no-explicit-any
 type Any = any;
-export const EXTRACT_VERSION = 1;
+export const EXTRACT_VERSION = 2; // ٢ (٥ ديسمبر): قراءة موحّدة — كتاب الطالب والنشاط ودليل المعلم في نداءٍ واحد
 // الإنجليزية: نسخة ٢ — ما خُزّن قبلها كان بالعربية فيُعاد استخراجه بالإنجليزية
-export const extractVersionFor = (subject: string) => (isEnglishSubject(subject) ? 2 : EXTRACT_VERSION);
+export const extractVersionFor = (subject: string) => (isEnglishSubject(subject) ? 3 : EXTRACT_VERSION);
 export const guideKey = (guideId: number | string, curId: number | string) => `guide-summaries/${guideId}-${curId}.json`;
 export const bookKey = (curId: number | string) => `book-extracts/${curId}.json`;
 
@@ -51,6 +51,13 @@ const EXAM_SHAPE = {
   notation: "طريقة كتابة الرموز في الكتاب (الكسور، القوى، الجذور، الوحدات…)",
   pitfalls: ["تنبيهات أو أخطاء شائعة ذكرها الكتاب"],
 };
+const GUIDE_SHAPE = {
+  objectives: [{ code: "رمز الهدف كما طُبع وإلا \"\"", text: "نصّ الهدف" }], learning_points: ["نقاط التعلّم"], vocabulary: [{ ar: "المصطلح", en: "term" }],
+  prior_knowledge: "التعلّم القبلي", resources: ["المواد والأدوات"], starter: "نشاط التهيئة بتفاصيله",
+  activities: [{ name: "اسم النشاط", detail: "خطواته كما في الدليل" }], misconceptions: [{ error: "الخطأ الشائع", fix: "المعالجة" }],
+  differentiation: { support: "دعم المتعثرين", extension: "إثراء المتقدمين" }, thinking: ["أسئلة التفكير"],
+  exercises: [{ ex: "رقم التمرين", note: "الإجابة أو التوجيه" }], assessment: "التقويم", homework: "الواجب", cross_links: "الربط", other: "توجيه آخر",
+};
 
 // يقرأ صفحات الكتاب للدرس (مرّة واحدة لكل درس على المنصّة) ويعيد {summary, exam}.
 export async function bookExtract(admin: Any, st: Record<string, string>, apiKey: string, cur: Any,
@@ -64,24 +71,32 @@ export async function bookExtract(admin: Any, st: Record<string, string>, apiKey
   if (!images.length) return null;
   const model = ensureVision(st.model_book_extract || st.model_summary || st.vision_model || "google/gemini-3.5-flash-lite", "google/gemini-3.5-flash-lite");
   const system = [
-    "أنت مساعد بحث تربوي دقيق. أمامك صفحات درس واحد من كتاب طالب معتمد في سلطنة عُمان (منهج كامبردج).",
+    "أنت مساعد بحث تربوي دقيق. أمامك في رسالةٍ واحدة كل مصادر درسٍ واحد من منهج سلطنة عُمان معاً: صفحات كتاب الطالب، ثم كتاب النشاط (إن وُجد)، ثم دليل المعلم (إن وُجد). اقرأها كلها وابنِ منها «مستخلص الدرس الشامل» الذي يُبنى منه التحضير واللعبة والإنفوجرافيك وخريطة المفاهيم والاختبار.",
     `الدرس المقصود: «${cur.lesson}» من «${cur.unit}». قد تظهر في الصفحات أجزاء من دروس مجاورة — تجاهلها.`,
     "اقرأ الصفحات بدقّة تامّة، ولا تُضف أي معلومة من عندك ولا من معرفة عامة. انقل الأعداد والرموز كما وردت حرفياً.",
-    "أعد JSON فقط بحقلين:",
-    "١) summary: ملخّص نصّي متصل بالعربية الفصحى (٢٥٠–٤٥٠ كلمة): المفاهيم بالترتيب، والأمثلة والأرقام والقواعد كما وردت، والأنشطة والتمارين، والمصطلحات — فقرات قصيرة بلا عناوين ولا حشو.",
+    "أعد JSON فقط بثلاثة حقول:",
+    "١) summary: ملخّص نصّي متصل شامل بالعربية الفصحى (٣٠٠–٥٥٠ كلمة) يدمج المصادر الثلاثة: أهداف الدرس، المفاهيم بالترتيب، والأمثلة والأرقام والقواعد كما وردت، والأنشطة والتمارين، والمصطلحات، والأخطاء الشائعة التي ينبّه إليها الدليل — فقرات قصيرة بلا عناوين ولا حشو.",
     "٢) exam: مستخلص مفصّل يكفي معلّماً لكتابة أسئلة اختبار من هذا الدرس دون رؤية الصفحات — انقل كل الأمثلة المحلولة بخطواتها، وكل التمارين بنصّها وأعدادها وأجزائها، وصِف الأشكال والجداول بقيمها. لا تختصر التمارين.",
     "الحقل الذي لا يرد في الصفحات اتركه فارغاً (\"\" أو []).",
     `شكل exam: ${JSON.stringify(EXAM_SHAPE)}`,
+    "٣) guide: ما ورد في صفحات دليل المعلم لهذا الدرس بأمانة ({} إن لم تُرفق صفحاته). انقل رموز الأهداف حرفياً كما طُبعت ولا تخترع رمزاً.",
+    `شكل guide: ${JSON.stringify(GUIDE_SHAPE)}`,
     ...(actN ? [`آخر ${actN} صور صفحات «كتاب النشاط» لهذا الدرس: اختم summary بفقرة تبدأ بـ«كتاب النشاط:» تذكر تمارينه وما يطلبه كل تمرين، وانقل تمارينه كاملةً في exam مع تمارين كتاب الطالب مسبوقةً بـ«كتاب النشاط».`] : []),
   ].join("\n");
   const content: Any[] = [{ type: "text", text: `الصف: ${meta.grade} | المادة: ${meta.subject} | الوحدة: ${cur.unit} | الدرس: ${cur.lesson}` }];
+  content.push({ type: "text", text: "— صفحات كتاب الطالب ثم كتاب النشاط —" });
   for (const u of images.slice(0, 20)) content.push({ type: "image_url", image_url: { url: u } });
+  const gp = await guidePagesFor(admin, cur, meta.grade, meta.subject);
+  if (gp) {
+    content.push({ type: "text", text: "— صفحات دليل المعلم لهذا الدرس —" });
+    for (const u of gp.images) content.push({ type: "image_url", image_url: { url: u } });
+  }
   const r = await orFetch("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",
     headers: { "Authorization": "Bearer " + apiKey, "Content-Type": "application/json", "HTTP-Referer": "https://khotati.com", "X-Title": "Khotta Lesson Page Extractor" },
     body: JSON.stringify({
       model, messages: [{ role: "system", content: withSubject(system, meta.subject, "extract") }, { role: "user", content }],
-      temperature: 0.1, max_tokens: 12000, response_format: { type: "json_object" }, reasoning: { max_tokens: 1024 },
+      temperature: 0.1, max_tokens: 20000, response_format: { type: "json_object" }, reasoning: { max_tokens: 1024 },
     }),
   }, { st, task: "summary" });
   const j = await r.json().catch(() => ({}));
@@ -89,7 +104,14 @@ export async function bookExtract(admin: Any, st: Record<string, string>, apiKey
   if (meta.userId) await logAiCost(admin, meta.userId, "book-extract", "text", model, j?.usage);
   const p = parseAiJson(String(j?.choices?.[0]?.message?.content || ""));
   if (!p.ok || !p.value || typeof p.value.summary !== "string" || !p.value.summary.trim()) return null;
-  const out = { v: extractVersionFor(meta.subject), lesson: cur.lesson, unit: cur.unit, summary: p.value.summary.trim(), exam: p.value.exam || {}, model, at: new Date().toISOString(), pages: images.length, act: actN || 0 };
+  const out = { v: extractVersionFor(meta.subject), lesson: cur.lesson, unit: cur.unit, summary: p.value.summary.trim(), exam: p.value.exam || {}, guide: null as Any, model, at: new Date().toISOString(), pages: images.length, act: actN || 0, guide_pages: gp ? gp.images.length : 0 };
+  const g = p.value.guide;
+  if (gp && g && typeof g === "object" && Object.keys(g).length) {
+    out.guide = g;
+    // يُحفظ حيث يبحث عنه التحضير والاختبار، فلا تُقرأ صفحات الدليل مرةً ثانية
+    const gk = isEnglishSubject(meta.subject) ? guideKey(gp.id, cur.id).replace(/\.json$/, "-en.json") : guideKey(gp.id, cur.id);
+    await admin.storage.from("library-files").upload(gk, new Blob([JSON.stringify(g)], { type: "application/json" }), { upsert: true, contentType: "application/json" }).catch(() => null);
+  }
   await admin.storage.from("library-files").upload(key, new Blob([JSON.stringify(out)], { type: "application/json" }), { upsert: true, contentType: "application/json" });
   return out;
 }
@@ -116,6 +138,29 @@ export async function lessonBookImages(admin: Any, cur: Any, grade: string | num
 }
 
 // ── دليل المعلم: قراءة صفحات الدرس من الدليل مرّة واحدة (مخزَّنة في guide-summaries/) — منقولة من generate-lesson-plan ──
+// صور صفحات دليل المعلم المربوطة بالدرس (من فهرس الدليل) — تُقرأ مع صفحات الكتابين في نداءٍ واحد
+export async function guidePagesFor(admin: Any, cur: Any, grade: string | number, subject: string): Promise<{ id: number; images: string[] } | null> {
+  try {
+    const { data: guide } = await admin.from("teacher_guides").select("id,base_path,page_count,offset_pages,toc")
+      .eq("grade", parseInt(String(grade))).eq("subject", subject).eq("semester", cur.semester).maybeSingle();
+    if (!guide || !guide.base_path || !Array.isArray(guide.toc)) return null;
+    type E = { guide_page?: number; matched_curriculum_id?: number };
+    const toc = (guide.toc as E[]).filter((x) => x.guide_page).sort((a, b) => (a.guide_page || 0) - (b.guide_page || 0));
+    const e = toc.find((x) => x.matched_curriculum_id === cur.id);
+    if (!e) return null;
+    const start = e.guide_page!;
+    let end = guide.page_count || start;
+    for (const x of toc) if ((x.guide_page || 0) > start) { end = x.guide_page! - 1; break; }
+    if (end < start) end = start;
+    const off = guide.offset_pages || 1, images: string[] = [];
+    for (let bp = start; bp <= end && images.length < 10; bp++) {
+      const sheet = bp + off - 1; if (sheet < 1 || sheet > (guide.page_count || 9999)) continue;
+      images.push(admin.storage.from("library-files").getPublicUrl(`${guide.base_path}/p${sheet}.jpg`).data.publicUrl);
+    }
+    return images.length ? { id: guide.id, images } : null;
+  } catch { return null; }
+}
+
 export async function guideContextFor(admin: Any, st: Record<string, string>, apiKey: string,
   grade: string, subject: string, unit: string, lesson: string, semester: string): Promise<string> {
   try {
