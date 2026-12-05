@@ -47,8 +47,9 @@ for s in P["subjects"]:
     base_sort = sorts.get(key, 0)
     for i, l in enumerate(s["lessons"]):
         sb = l["student_book"]; part = sb.get("part") or "p1"; bk = books.get(part)
-        lesson = f"{l['code'].translate(AR)} {l['title']}".strip(); unit = l["unit"]
-        if not bk: missing.append(lesson); continue
+        lesson = (l['title'] if name == "اللغة الإنجليزية" else f"{l['code'].translate(AR)} {l['title']}").strip(); unit = l["unit"]
+        if not bk:   # الكتاب غير متاح بعد: يُسجَّل الدرس بصفحته المطبوعة، وتظهر صفحاته حين يُستورد كتابه
+            missing.append(lesson); bk = {"book_no": 2 if part == "p2" else 1, "printed": True}
         page = (sb["printed"] or sb["pdf"])[0] if bk["printed"] else sb["pdf"][0]
         sql.append(f"insert into public.curriculum (semester,grade,subject,unit,lesson,sort,page,book_no) values ({q(SEM)},{g},{q(name)},{q(unit)},{q(lesson)},{base_sort+i+1},{page},{bk['book_no']});")
         a = l["activity_book"]
