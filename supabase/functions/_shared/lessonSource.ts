@@ -21,7 +21,7 @@ import { readCache, guideContextFor } from "./lessonExtract.ts";
 type Any = any;
 export type SrcKind = "exam" | "games" | "prep" | "summary";
 export const MASTER_VERSION = 1;
-export const VERSIONS: Record<SrcKind, number> = { exam: 1, games: 1, prep: 1, summary: 1 };
+export const VERSIONS: Record<SrcKind, number> = { exam: 2, games: 2, prep: 2, summary: 2 };
 export const srcKey = (curId: number | string, part: "master" | SrcKind) => `lesson-src/${curId}/${part}.json`;
 
 const BUCKET = "library-files";
@@ -109,7 +109,7 @@ const SHAPES: Record<SrcKind, Any> = {
     contexts: [""],
     misconceptions: [{ error: "", fix: "" }],
     exam_style: "كيف يُختبر هذا الدرس في امتحانات الوزارة: الأنواع، الصيغ، توزيع الدرجات، ما يُقبل في التصحيح",
-    seeds: [{ ao: "AO1|AO2|AO3", level: "L|M|H", type: "mcq|short|fill|tf|match|order|table|explain|creative|long", marks: 1, stem: "", parts: [{ label: "أ", stem: "" }], choices: [""], answer: "", steps: [""], guidance: "توزيع الدرجة", figure: "رقم شكلٍ من الكتاب يُعاد استعماله أو وصفُ رسمٍ جديد بقيمه", idea: "فكرة الكتاب التي بُنيت عليها" }],
+    seeds: [{ ao: "AO1|AO2|AO3", level: "L|M|H", type: "mcq|short|fill|tf|match|order|table|explain|creative|long", marks: 1, stem: "", parts: [{ label: "أ", stem: "" }], choices: [""], answer: "", steps: [""], guidance: "توزيع الدرجة", grid: { rows: [[""]], header: true }, figure: "رقم شكلٍ من الكتاب يُعاد استعماله أو وصفُ رسمٍ جديد بقيمه", idea: "فكرة الكتاب التي بُنيت عليها" }],
   },
   games: {
     terms: [{ term: "", def: "تعريف قصير ≤ ١٢ كلمة" }],
@@ -210,7 +210,7 @@ export async function deriveVersion(admin: Any, st: Record<string, string>, apiK
     const bank = await bankExemplars(admin, cur.id);
     if (bank.length) ctx.push({ type: "text", text: "══ مفردات من امتحانات الوزارة النهائية لهذا الدرس (للأسلوب فقط، لا تُنسخ):\n" + JSON.stringify(bank) });
   }
-  const system = [...RULES[kind], "الأرقام بالعربية-الهندية كما في الكتاب. الحقل الذي لا يناسب الدرس اتركه فارغاً.", `أعد JSON فقط بالشكل: ${JSON.stringify(SHAPES[kind])}`].join("\n");
+  const system = [...RULES[kind], "الأرقام بالعربية-الهندية كما في الكتاب. لا تشكيل في النصوص إلا ما يمنع اللبس. الجداول مصفوفة صفوف (grid: {rows, header}) لا جداول Markdown. الحقل الذي لا يناسب الدرس اتركه فارغاً.", `أعد JSON فقط بالشكل: ${JSON.stringify(SHAPES[kind])}`].join("\n");
   const r = await chat(admin, st, apiKey, meta.userId, "lesson-" + kind, {
     model, temperature: kind === "exam" ? 0.4 : 0.3, max_tokens: kind === "exam" ? 20000 : 10000, response_format: { type: "json_object" },
     reasoning: { effort: kind === "exam" ? "medium" : "low" },
