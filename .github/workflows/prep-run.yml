@@ -1,0 +1,70 @@
+# تجربة «تحضير درس» كاملة كما تجري في المنصّة، بحساب المختبر: جلسة حقيقية للحساب ← c1-prep-job (start)
+# ← متابعة المهمة حتى تنتهي ← طباعة الخطة وتكلفة كل نداء. النتائج كلها ملفٌّ مرفق.
+name: prep run (manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      body:
+        description: 'JSON: {"grade":7,"subject":"الرياضيات","semester":"الفصل الأول","unit":"…","lesson":"…"}'
+        required: true
+      fresh:
+        description: 'yes = احذف مستخلص الدرس المخزَّن ليُقرأ من جديد'
+        required: false
+        default: ''
+      as:
+        description: 'بريد حساب المختبر'
+        required: true
+        default: 'xx@y.com'
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Prep
+        env:
+          TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          REF: mkdsnnfkkdwdkywnwnjh
+          BODY: ${{ inputs.body }}
+          FRESH: ${{ inputs.fresh }}
+          AS: ${{ inputs.as }}
+        run: |
+          set -uo pipefail
+          U="https://$REF.supabase.co"
+          KEYS=$(curl -s "https://api.supabase.com/v1/projects/$REF/api-keys?reveal=true" -H "Authorization: Bearer $TOKEN")
+          KEY=$(echo "$KEYS" | jq -r '[.[] | select(.name=="service_role")][0].api_key'); echo "::add-mask::$KEY"
+          ANON=$(echo "$KEYS" | jq -r '[.[] | select(.name=="anon")][0].api_key'); echo "::add-mask::$ANON"
+          sql() { curl -s -X POST "https://api.supabase.com/v1/projects/$REF/database/query" -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" --data-binary "$(jq -n --arg q "$1" '{query:$q}')"; }
+          mkdir -p out
+          # جلسة حقيقية لحساب المختبر (رابط دخول يُنشأ ويُستعمل هنا فقط)
+          HT=$(curl -s -X POST "$U/auth/v1/admin/generate_link" -H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+            --data-binary "$(jq -n --arg e "$AS" '{type:"magiclink",email:$e}')" | jq -r '.hashed_token // .properties.hashed_token')
+          JWT=$(curl -s -X POST "$U/auth/v1/verify" -H "apikey: $ANON" -H "Content-Type: application/json" \
+            --data-binary "$(jq -n --arg t "$HT" '{type:"magiclink",token_hash:$t}')" | jq -r '.access_token')
+          echo "::add-mask::$JWT"
+          [ -n "$JWT" ] && [ "$JWT" != "null" ] || { echo "no session"; exit 1; }
+          G=$(echo "$BODY" | jq -r .grade); S=$(echo "$BODY" | jq -r .subject); SEM=$(echo "$BODY" | jq -r .semester); L=$(echo "$BODY" | jq -r .lesson)
+          CID=$(sql "select id from curriculum where grade=$G and subject='$S' and semester='$SEM' and lesson='$L' order by book_no limit 1" | jq -r '.[0].id')
+          echo "curriculum id: $CID"
+          if [ "$FRESH" = "yes" ]; then
+            curl -s -X DELETE "$U/storage/v1/object/library-files" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+              --data-binary "$(jq -n --arg p "book-extracts/$CID.json" '{prefixes:[$p]}')" > /dev/null; echo "extract removed"
+          fi
+          T0=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          REQ=$(echo "$BODY" | jq -c --arg id "$CID" '{action:"start",lessonId:$id,grade:(.grade|tostring),subject,unit,lesson,semester,images:[],bookContext:""}')
+          R=$(curl -s -m 60 -X POST "$U/functions/v1/c1-prep-job" -H "Authorization: Bearer $JWT" -H "apikey: $ANON" -H "Content-Type: application/json" --data-binary "$REQ")
+          echo "start: $R"; JOB=$(echo "$R" | jq -r .job_id)
+          for i in $(seq 1 60); do
+            sleep 10
+            ST=$(sql "select status,error from c1_prep_jobs where id='$JOB'" | jq -r '.[0] | "\(.status) \(.error)"')
+            echo "[$((i*10))s] $ST"
+            case "$ST" in done*|error*) break;; esac
+          done
+          sql "select status,error,plan,summary,started_at,finished_at,created_at from c1_prep_jobs where id='$JOB'" > out/job.json
+          curl -s "$U/storage/v1/object/library-files/book-extracts/$CID.json" -H "Authorization: Bearer $KEY" > out/extract.json
+          sql "select function_name,model,round(cost_usd::numeric,4) usd,created_at from ai_cost_log where created_at >= '$T0' order by created_at" > out/costs.json
+          echo "== costs"; jq -r '.[] | "\(.function_name)  \(.model)  $\(.usd)"' out/costs.json
+          echo "== extract"; jq -r '"model=\(.model) v=\(.v) pages=\(.pages) act=\(.act) guide_pages=\(.guide_pages) examples=\(.exam.worked_examples|length) exercises=\(.exam.exercises|length) figures=\(.exam.figures|length) guide=\(.guide!=null)"' out/extract.json
+          echo "== plan keys"; jq -r '.[0].plan | if type=="object" then keys|join(",") else tostring[0:300] end' out/job.json
+      - uses: actions/upload-artifact@v4
+        with: { name: prep-run-out, path: out }

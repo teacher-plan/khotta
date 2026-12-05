@@ -11,7 +11,9 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { takeQuota, refundQuota, logAiCost } from "../_shared/quota.ts";
 import { parseAiJson, requireArray } from "../_shared/aiJson.ts";
 import { orFetch, ensureVision, orErrCode } from "../_shared/ai.ts";
-import { guideContextFor } from "../_shared/lessonExtract.ts";
+// deno-lint-ignore no-explicit-any
+type Any = any;
+import { guideContextFor, curFor, ensureExtract, extractText } from "../_shared/lessonExtract.ts";
 
 /* ══ دليل المعلم ══
    صفحات الدرس نفسه من دليل المعلم الرسمي (المرفوع والمفهرس من لوحة المشرف)
@@ -72,10 +74,11 @@ Deno.serve(async (req) => {
     const subject = String(b.subject || "");
     const unit = String(b.unit || "");
     const lesson = String(b.lesson || "");
-    const images: string[] = Array.isArray(b.images) ? b.images.slice(0, 12) : [];
+    // لا صور أبداً (قرار ٦ ديسمبر): المرجع «مستخلص الدرس» وحده، والصور تُقرأ مرّة واحدة عند بنائه
+    const images: string[] = [];
     // ملخص نصي جاهز من صفحات الكتاب (مُعَدّ مسبقاً بدالة summarize-lesson-pages) —
     // بديل أرخص عن إرفاق الصور نفسها في كل استدعاء توليد
-    const bookContext = String(b.bookContext || "").slice(0, 4000);
+    let bookContext = String(b.bookContext || "").slice(0, 4000);
     const semester = String(b.semester || "");
     if (!lesson) return json({ error: "no_lesson" }, 400);
     // ⏱️ ميزانية وقت: دوال الحافة تُقطع عند ~١٥٠ث، وكانت قراءة الدليل (رؤية) ثم خطةٌ
@@ -87,7 +90,14 @@ Deno.serve(async (req) => {
     const left = () => LIMIT - (Date.now() - T0);
     // قراءة الدليل أوّل مرة لكل درس تستغرق وقتاً (وتُخزَّن بعدها): نحدّها بـ٤٥ث،
     // وإن لم تكتمل نمضي بلا سياق الدليل بدل أن نخسر الطلب كلّه.
-    const guideContext = (await Promise.race([
+    // مستخلص الدرس الشامل (كتاب الطالب والنشاط والدليل) — يُبنى هنا إن لم يكن محفوظاً، بحدّ زمني
+    const cur = await curFor(admin, grade, subject, unit, lesson, semester || undefined).catch(() => null);
+    const ex: Any = cur ? await Promise.race([
+      ensureExtract(admin, st, apiKey, cur, { grade, subject, userId: user.id }).catch(() => null),
+      new Promise<null>((res) => setTimeout(() => res(null), 30_000)),
+    ]) : null;
+    if (ex && ex.summary) bookContext = extractText({ summary: ex.summary, exam: ex.exam }, 16000);
+    const guideContext = ex && ex.guide && Object.keys(ex.guide).length ? JSON.stringify(ex.guide).slice(0, 9000) : (await Promise.race([
       guideContextFor(admin, st, apiKey, grade, subject, unit, lesson, semester).catch(() => ""),
       new Promise<string>((res) => setTimeout(() => res(""), 45_000)),
     ])).slice(0, 9000);

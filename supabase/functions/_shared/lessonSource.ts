@@ -15,13 +15,23 @@ import { withSubject } from "./subjectProfile.ts";
 import { orFetch, ensureVision } from "./ai.ts";
 import { parseAiJson } from "./aiJson.ts";
 import { logAiCost } from "./quota.ts";
-import { readCache, guideContextFor } from "./lessonExtract.ts";
+import { readCache, guideContextFor, ensureExtract } from "./lessonExtract.ts";
 
 // deno-lint-ignore no-explicit-any
 type Any = any;
 export type SrcKind = "exam" | "games" | "prep" | "summary";
 export const MASTER_VERSION = 2; // ٢: القراءة بنموذج قوي (Pro) باتفاق الأستاذ عيسى
-export const VERSIONS: Record<SrcKind, number> = { exam: 3, games: 3, prep: 3, summary: 3 };
+// ٤ (٦ ديسمبر): النسخ تُشتقّ من «مستخلص الدرس» (book-extracts) لا من قراءةٍ ثانية للصفحات، وبنماذج أرخص
+export const VERSIONS: Record<SrcKind, number> = { exam: 4, games: 4, prep: 4, summary: 4 };
+// نموذجٌ لكل مهمة (لوحة الإدارة): model_src_{kind}، وإلا نموذج النسخ العام، وإلا نموذجٌ اقتصادي
+const CHEAP = "google/gemini-3.8-flash";
+const versionModel = (st: Record<string, string>, kind: SrcKind) => st["model_src_" + kind] || st.model_lesson_versions || CHEAP;
+
+// «مستخلص الدرس» بصيغة الأمّ التي تُشتقّ منها النسخ
+export function masterFromExtract(ex: Any): Any | null {
+  if (!ex || !ex.summary) return null;
+  return { v: MASTER_VERSION, at: ex.at, model: ex.model, data: { summary: ex.summary, ...(ex.exam || {}) }, guide: ex.guide || null };
+}
 export const srcKey = (curId: number | string, part: "master" | SrcKind) => `lesson-src/${curId}/${part}.json`;
 
 const BUCKET = "library-files";
@@ -181,7 +191,7 @@ async function bankExemplars(admin: Any, curId: number | string): Promise<Any[]>
 // تدقيقٌ مستقل للبذور: نموذجٌ ثانٍ يحلّ كل بذرة بنفسه ثم يحكم؛ تُحذف التي يخالفها أو التي لها أكثر من إجابة
 async function verifySeeds(admin: Any, st: Record<string, string>, apiKey: string, userId: string | undefined, seeds: Any[], subject: string): Promise<{ kept: Any[]; dropped: Any[] }> {
   if (!seeds.length) return { kept: [], dropped: [] };
-  const model = st.model_lesson_verify || "google/gemini-3.1-pro-preview";
+  const model = st.model_lesson_verify || CHEAP;
   const list = seeds.map((s, i) => ({ i, stem: s.stem, parts: s.parts, choices: s.choices, figure: s.figure, proposed: s.answer, steps: s.steps }));
   const r = await chat(admin, st, apiKey, userId, "lesson-verify", {
     model, temperature: 0, max_tokens: 8000, response_format: { type: "json_object" }, reasoning: { effort: "medium" },
@@ -202,7 +212,7 @@ async function verifySeeds(admin: Any, st: Record<string, string>, apiKey: strin
 
 export async function deriveVersion(admin: Any, st: Record<string, string>, apiKey: string, cur: Any, master: Any, kind: SrcKind,
   meta: { grade: string | number; subject: string; userId?: string }): Promise<Any | null> {
-  const model = st.model_lesson_versions || "google/gemini-3.1-pro-preview";
+  const model = versionModel(st, kind);
   const ctx: Any[] = [{ type: "text", text: `الصف: ${meta.grade} | المادة: ${meta.subject} | الوحدة: ${cur.unit} | الدرس: ${cur.lesson}` },
     { type: "text", text: "══ النسخة الأمّ (صفحات الكتاب منقولة حرفياً):\n" + JSON.stringify(master.data) }];
   if (master.guide) ctx.push({ type: "text", text: "══ مستخلص دليل المعلم:\n" + JSON.stringify(master.guide).slice(0, 12000) });
@@ -228,18 +238,14 @@ export async function deriveVersion(admin: Any, st: Record<string, string>, apiK
   return out;
 }
 
-// النسخة المطلوبة: من المخزن، وإلا تُبنى الأمّ (إن لزم) ثم تُشتقّ — مرّة واحدة للمنصّة كلها
+// النسخة المطلوبة: من المخزن، وإلا تُشتقّ من «مستخلص الدرس» (يُبنى إن لزم) — مرّة واحدة للمنصّة كلها
 export async function lessonVersion(admin: Any, st: Record<string, string>, apiKey: string, cur: Any, kind: SrcKind,
-  meta: { grade: string | number; subject: string; semester?: string; userId?: string; images?: () => Promise<string[]>; force?: boolean }): Promise<Any | null> {
+  meta: { grade: string | number; subject: string; semester?: string; userId?: string; force?: boolean }): Promise<Any | null> {
   if (!meta.force) {
     const c = await readCache(admin, srcKey(cur.id, kind));
     if (c && c.v === VERSIONS[kind] && c.data) return c;
   }
-  let master = meta.force ? null : await readCache(admin, srcKey(cur.id, "master"));
-  if (!(master && master.v === MASTER_VERSION && master.data)) {
-    const imgs = meta.images ? await meta.images() : [];
-    master = await buildMaster(admin, st, apiKey, cur, imgs, { ...meta, force: true });
-  }
+  const master = masterFromExtract(await ensureExtract(admin, st, apiKey, cur, meta).catch(() => null));
   if (!master) return null;
   return await deriveVersion(admin, st, apiKey, cur, master, kind, meta);
 }

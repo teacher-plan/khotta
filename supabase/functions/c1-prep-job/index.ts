@@ -157,8 +157,9 @@ Deno.serve(async (req) => {
     const cj = claimed[0], p: Any = { ...(cj.payload || {}) };
     bg((async () => {
       try {
-        if (!p.bookContext && Array.isArray(p.images) && p.images.length && !cj.summary) {
-          const s = await callFn("summarize-lesson-pages", jwt, { grade: p.grade, subject: p.subject, unit: p.unit, lesson: p.lesson, images: p.images });
+        // مستخلص الدرس الشامل أولاً دائماً (يُبنى مرّة للمنصّة، ويعود فوراً إن كان محفوظاً) — ٦ ديسمبر
+        if (!cj.summary) {
+          const s = await callFn("summarize-lesson-pages", jwt, { grade: p.grade, subject: p.subject, unit: p.unit, lesson: p.lesson, images: [] });
           if (s.ok && s.j && s.j.summary) {
             p.bookContext = String(s.j.summary).slice(0, 4000);
             await admin.from("c1_prep_jobs").update({ summary: s.j.summary }).eq("id", cj.id);
@@ -256,8 +257,8 @@ Deno.serve(async (req) => {
 
   bg((async () => {
     try {
-      // ملخّص صفحات الكتاب أولاً إن لم يكن محفوظاً عند المتصفح (يُحفظ مع المهمة ليُخزَّن هناك)
-      if (!payload.bookContext && images.length) {
+      // مستخلص الدرس الشامل أولاً دائماً: الخادم يقرأ الكتابين والدليل بالنموذج القوي مرّة للمنصّة (٦ ديسمبر)
+      {
         const s = await callFn("summarize-lesson-pages", jwt, { grade: meta.grade, subject: meta.subject, unit: meta.unit, lesson: lessonName, images });
         if (s.ok && s.j && s.j.summary) {
           payload.bookContext = String(s.j.summary).slice(0, 4000);

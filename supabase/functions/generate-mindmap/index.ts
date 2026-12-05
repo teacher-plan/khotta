@@ -11,7 +11,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { takeQuota, refundQuota, logAiCost } from "../_shared/quota.ts";
 import { orFetch } from "../_shared/ai.ts";
 import { parseAiJson } from "../_shared/aiJson.ts";
-import { curFor, readCache, bookKey } from "../_shared/lessonExtract.ts";
+import { curFor, readCache, ensureExtract, extractVersionFor } from "../_shared/lessonExtract.ts";
 
 // deno-lint-ignore no-explicit-any
 type Any = any;
@@ -72,17 +72,21 @@ Deno.serve(async (req) => {
 
     if (!b.force) {
       const c = await readCache(admin, mmKey(cur.id));
-      if (c && c.v === mmVersion(subject) && Array.isArray(c.maps) && c.maps.length) return json({ ...c, cached: true });
+      // خريطةٌ بُنيت من مستخلصٍ أقدم من «مستخلص الدرس» القوي (٦ ديسمبر) تُعاد مرّة واحدة
+      if (c && c.v === mmVersion(subject) && c.ex_v === extractVersionFor(subject) && Array.isArray(c.maps) && c.maps.length) return json({ ...c, cached: true });
     }
-    // المصدر: ما قرأه التحضير من صفحات الدرس — لا نقرأ الصور مرّةً أخرى
-    const ex = await readCache(admin, bookKey(cur.id));
-    if (!ex || !ex.summary) return json({ error: "no_extract", message: "حضّر الدرس أولاً: الخرائط تُبنى من قراءة صفحات الدرس أثناء التحضير." }, 409);
 
     const apiKey = Deno.env.get("OPENROUTER_API_KEY");
     if (!apiKey) return json({ error: "server_not_configured" }, 500);
     const { data: rows } = await admin.from("ai_settings").select("key,value");
     const st: Record<string, string> = {};
     (rows || []).forEach((r: { key: string; value: string }) => { st[r.key] = r.value; });
+    // المصدر: «مستخلص الدرس» وحده (يُبنى الآن مرّة للمنصّة إن لم يحضّر الدرس أحدٌ بعد) — لا صور هنا
+    const ex: Any = await Promise.race([
+      ensureExtract(admin, st, apiKey, cur, { grade, subject, userId: user.id }).catch(() => null),
+      new Promise<null>((res) => setTimeout(() => res(null), 90_000)),
+    ]);
+    if (!ex || !ex.summary) return json({ error: "no_extract", message: "حضّر الدرس أولاً: الخرائط تُبنى من قراءة صفحات الدرس أثناء التحضير." }, 409);
 
     const quota = await takeQuota(admin, user.id, user.email || "", "text", st, { feature: "mindmap" });
     // حدّ الميزة في الباقة (٤ ديسمبر): الرمز يحمل الميزة والحدّ لتسمّيهما رسالة المعلّم
@@ -97,8 +101,9 @@ Deno.serve(async (req) => {
       e.rules?.length ? "القواعد والتعريفات:\n- " + e.rules.join("\n- ") : "",
       e.vocabulary?.length ? "المفردات:\n- " + e.vocabulary.map((v: Any) => `${v.ar}${v.def ? ": " + v.def : ""}`).join("\n- ") : "",
       e.worked_examples?.length ? "أمثلة محلولة:\n- " + e.worked_examples.slice(0, 4).map((w: Any) => `${w.problem} ← ${w.answer}`).join("\n- ") : "",
-      e.figures?.length ? "الأشكال:\n- " + e.figures.slice(0, 6).join("\n- ") : "",
-    ].filter(Boolean).join("\n\n").slice(0, 9000);
+      e.figures?.length ? "الأشكال:\n- " + e.figures.slice(0, 6).map((f: Any) => typeof f === "string" ? f : `${f.desc || ""} ${f.values || ""}`.trim()).join("\n- ") : "",
+      e.guide?.misconceptions?.length || ex.guide?.misconceptions?.length ? "أخطاء شائعة (دليل المعلم):\n- " + (ex.guide?.misconceptions || []).map((m: Any) => m.error || m).join("\n- ") : "",
+    ].filter(Boolean).join("\n\n").slice(0, 14000);
     const young = Number(grade) <= 4;
     const system = [
       "أنت مصمّم تعليمي خبير في المنظِّمات البصرية (الخرائط الذهنية لبوزان وخرائط التفكير لهيرل). أمامك مستخلص صفحات درسٍ واحد من كتابٍ عُماني معتمد.",
@@ -121,7 +126,7 @@ Deno.serve(async (req) => {
     const raw: Any = p.ok ? p.value : null;
     const maps = (Array.isArray(raw?.maps) ? raw.maps : []).map(clean).filter(Boolean);
     if (!maps.some((m: Any) => m.type === "radial")) return await refund({ error: "bad_output" }, 502);
-    const out = { v: mmVersion(subject), cur_id: cur.id, lesson: cur.lesson, unit: cur.unit, grade, subject, icon: String(raw?.icon || "").slice(0, 8), maps, model, at: new Date().toISOString() };
+    const out = { v: mmVersion(subject), ex_v: extractVersionFor(subject), cur_id: cur.id, lesson: cur.lesson, unit: cur.unit, grade, subject, icon: String(raw?.icon || "").slice(0, 8), maps, model, at: new Date().toISOString() };
     await admin.storage.from("library-files").upload(mmKey(cur.id), new Blob([JSON.stringify(out)], { type: "application/json" }), { upsert: true, contentType: "application/json" });
     return json(out);
   } catch (e) {

@@ -15,8 +15,14 @@ import { orFetch, orErrCode } from "../_shared/ai.ts";
 import { SPEC_MATH, WRITING, MATH_RULES } from "./spec.ts";
 import { validate, SUBJECT, OTHER, ar, band } from "./validate.ts";
 import { isServiceRoleRequest } from "../_shared/adminGuard.ts";
-import { readCache, bookKey, guideKey, bookExtract, guideContextFor, EXTRACT_VERSION } from "../_shared/lessonExtract.ts";
-import { srcKey, VERSIONS } from "../_shared/lessonSource.ts";
+import { readCache, guideKey, ensureExtract } from "../_shared/lessonExtract.ts";
+import { srcKey, VERSIONS, lessonVersion } from "../_shared/lessonSource.ts";
+
+function bgTask(p: Promise<unknown>) {
+  // deno-lint-ignore no-explicit-any
+  const rt = (globalThis as any).EdgeRuntime;
+  if (rt && typeof rt.waitUntil === "function") rt.waitUntil(p); else p.catch(() => {});
+}
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -206,23 +212,15 @@ Deno.serve(async (req) => {
       // «نسخة الاختبار» من مصدر الدرس (٥ ديسمبر) تكفي وحدها: الكتاب والدليل وبذور أسئلةٍ مدقّقة
       const ev: Any = await readCache(admin, srcKey(r.id, "exam"));
       if (ev && ev.v === VERSIONS.exam && ev.data) return { ev: ev.data, bx: null, gx: null };
-      let bx: Any = await readCache(admin, bookKey(r.id));
-      if (!(bx && bx.v === EXTRACT_VERSION && bx.exam)) {
-        bx = await within(bookExtract(admin, st, apiKey, cur, (bookImgs[r.id] || []).map((x) => x.url), { grade, subject: SUBJECT, userId: user.id }), 70_000, null);
-      }
-      let gx: Any = tg?.id ? await readCache(admin, guideKey(tg.id, r.id)) : null;
-      if (!gx && tg?.id && (guideImgs[r.id] || []).length) {
-        const t = await within(guideContextFor(admin, st, apiKey, String(grade), SUBJECT, r.unit, r.lesson, semester), 60_000, "");
-        try { gx = t ? JSON.parse(t) : null; } catch { gx = null; }
-      }
+      // «مستخلص الدرس» (قرار ٦ ديسمبر): المرجع الوحيد — يُبنى الآن إن لم يُحضَّر الدرس بعد، ولا صور في الاختبار
+      const bx: Any = await within(ensureExtract(admin, st, apiKey, cur, { grade, subject: SUBJECT, userId: user.id }), 95_000, null);
+      let gx: Any = bx && bx.guide && Object.keys(bx.guide).length ? bx.guide : (tg?.id ? await readCache(admin, guideKey(tg.id, r.id)) : null);
+      // نسخة الاختبار (بذور مدقّقة) تُشتقّ في الخلفية للمرّة القادمة، بنموذجٍ اقتصادي ومرّة للمنصّة
+      if (bx && bx.exam) bgTask(lessonVersion(admin, st, apiKey, cur, "exam", { grade, subject: SUBJECT, userId: user.id }).catch(() => null));
       return { ev: null, bx: bx && bx.exam ? bx : null, gx };
     }));
-    const images: { url: string; tag: string }[] = [];
-    sel.forEach((r, i) => {
-      if (texts[i].ev) return;
-      if (!texts[i].bx) images.push(...(bookImgs[r.id] || []).slice(0, perBook));
-      if (!texts[i].gx) images.push(...(guideImgs[r.id] || []));
-    });
+    const images: { url: string; tag: string }[] = [];   // لا صور أبداً: المستخلص وحده
+    if (!texts.some((t) => t.bx || t.ev)) { await refundQuota(admin, user.id, user.email || "", "text"); return json({ error: "no_extract", message: "تعذّر بناء مستخلص الدروس المختارة. أعد المحاولة بعد قليل." }, 503); }
     const textLessons = texts.filter((t) => t.bx || t.ev).length, srcLessons = texts.filter((t) => t.ev).length;
 
     const bg = kind === "short_test" ? tool.by_grade[band(grade, tool.by_grade)] : null;

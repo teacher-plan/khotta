@@ -13,6 +13,9 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { takeQuota, refundQuota, logAiCost } from "../_shared/quota.ts";
 import { parseAiJson, requireArray } from "../_shared/aiJson.ts";
 import { orFetch, ensureVision, orErrCode } from "../_shared/ai.ts";
+// deno-lint-ignore no-explicit-any
+type Any = any;
+import { curFor, ensureExtract, extractText } from "../_shared/lessonExtract.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -78,9 +81,23 @@ Deno.serve(async (req) => {
       "متقدم": "مستوى الأسئلة: متقدّم — تحدٍّ للمتفوّقين: تحليل وربط واستنتاج وخطوات مركّبة.",
     };
     const levelNote = LEVELS[String(b.level || "").trim()] || LEVELS["متوسط"];
-    const images: string[] = Array.isArray(b.images) ? b.images.slice(0, 12) : [];
-    const bookContext = String(b.bookContext || "").slice(0, 4000);
+    // لا صور أبداً (قرار ٦ ديسمبر): المرجع «مستخلص الدرس» وحده، والصور تُقرأ مرّة واحدة عند بنائه
+    const images: string[] = [];
+    let bookContext = String(b.bookContext || "").slice(0, 4000);
     if (!lessonNames.length) return json({ error: "no_lessons" }, 400);
+    {
+      const exs = await Promise.all(lessonNames.slice(0, 3).map(async (ln: string) => {
+        const cur = await curFor(admin, grade, subject, String(b.unit || ""), ln, b.semester ? String(b.semester) : undefined).catch(() => null);
+        if (!cur) return "";
+        const ex = await Promise.race([
+          ensureExtract(admin, st, apiKey, cur, { grade, subject, userId: user.id }).catch(() => null),
+          new Promise<null>((res) => setTimeout(() => res(null), 75_000)),
+        ]);
+        return ex ? `══ ${ln}\n` + extractText(ex, Math.floor(18000 / Math.min(3, lessonNames.length))) : "";
+      }));
+      const t = exs.filter(Boolean).join("\n\n");
+      if (t) bookContext = t;
+    }
 
     // مع صفحات الكتاب: نموذج رؤية مضمون دائماً (ai_model قد يكون نصياً فيُسقط الصور بصمت)
     const model = images.length
@@ -120,7 +137,7 @@ Deno.serve(async (req) => {
       "أنت معلم خبير في سلطنة عُمان (منهج كامبردج) تعدّ محتوى لعبة صفية تعليمية ممتعة.",
       age ? `أعمار الطلاب: ${age} سنوات تقريباً (الصف ${grade}) — لغة وأمثلة تناسب هذا العمر تماماً.` : "",
       bookContext
-        ? `ملخص فعلي لمحتوى هذا الدرس من كتاب الطالب المعتمد — ابنِ المحتوى منه حصراً (لا من معرفة عامة):\n${bookContext}`
+        ? `مستخلص هذا الدرس من كتاب الطالب وكتاب النشاط ودليل المعلم المعتمدة — ابنِ المحتوى منه حصراً (لا من معرفة عامة):\n${bookContext}`
         : images.length
         ? "الصور المرفقة صفحات هذا الدرس من كتاب الطالب المعتمد — ابنِ المحتوى من مفاهيمها وأمثلتها الفعلية حصراً."
         : "لا صور مرفقة من الكتاب — بناءً على خبرتك بمنهج كامبردج المعتمد في سلطنة عُمان لهذا الصف والمادة، توقّع المحتوى الفعلي المرجّح لهذا الدرس تحديداً (لا محتوى عام) واستخدمه مباشرة بثقة.",
