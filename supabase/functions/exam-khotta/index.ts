@@ -41,6 +41,22 @@ const MARKS_RULES = (kind: string) => [
 ].join("\n");
 
 const LAB_EMAILS = ["xx@y.com", "teacherplane2026project@gmail.com"];
+// تشابه نصّ المفردة المولّدة مع مفردات الوزارة (ثلاثيّات حروف بعد التطبيع): ≥٠٫٧ = نسخٌ يُعاد توليده
+function copyCheck(ex: Any, bank: Any[]): string[] {
+  const norm = (s: unknown) => String(s ?? "").replace(/[\u064B-\u0652ـ]/g, "").replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const grams = (s: string) => { const g = new Set<string>(); for (let i = 0; i + 3 <= s.length; i++) g.add(s.slice(i, i + 3)); return g; };
+  const sim = (a: Set<string>, b: Set<string>) => { if (!a.size || !b.size) return 0; let n = 0; a.forEach((x) => { if (b.has(x)) n++; }); return n / Math.min(a.size, b.size); };
+  const B = bank.map((x) => grams(norm(x.stem + " " + (Array.isArray(x.parts) ? x.parts.map((p: Any) => p.stem).join(" ") : ""))));
+  const out: string[] = [];
+  for (const f of ["أ", "ب"]) (ex?.forms?.[f] || []).forEach((it: Any, i: number) => {
+    const t = norm(String(it?.stem || "") + " " + (Array.isArray(it?.parts) ? it.parts.map((p: Any) => p?.stem).join(" ") : ""));
+    if (t.length < 25) return;
+    const g = grams(t);
+    if (B.some((b) => sim(g, b) >= 0.7)) out.push(`النموذج (${f}) المفردة ${i + 1} تكاد تطابق مفردةً من امتحانات الوزارة المرفقة: غيّر السياق والأعداد.`);
+  });
+  return out;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
@@ -141,6 +157,31 @@ Deno.serve(async (req) => {
       })
       : null;
     const planOn = !!plan && plan.some((x) => x.lesson || x.type);
+
+    // ── «مستودع أسئلة الدروس» (فكرة الأستاذ عيسى، ٥ ديسمبر): مفردات امتحانات الوزارة النهائية بنماذج إجابتها،
+    // منسوبةً إلى الدرس. تُرفق نماذجَ للصياغة والصعوبة وتوزيع الدرجات — لا للنسخ (يُفحص التشابه بعد التوليد).
+    // ما رُفض في المراجعة لا يُستعمل؛ وai_settings.exam_bank_exemplars = off يوقفها.
+    const bankBy: Record<string, Any[]> = {};
+    {
+      const { data: on } = await admin.from("ai_settings").select("value").eq("key", "exam_bank_exemplars").maybeSingle();
+      if (String(on?.value ?? "on") !== "off") {
+        const { data: bank } = await admin.from("exam_bank_items")
+          .select("curriculum_id,type,ao,level,marks,stem,parts,choices,answer,guidance,figure")
+          .in("curriculum_id", sel.map((r) => r.id)).neq("status", "rejected").limit(400);
+        for (const r of sel) {
+          // تنويعٌ بالنوع ثم الهدف: لا تتكرّر صيغةٌ واحدة، وأقصى ستّ مفردات للدرس
+          const pool = (bank || []).filter((x: Any) => x.curriculum_id === r.id);
+          const seen = new Set<string>(), pick: Any[] = [];
+          for (const pass of [0, 1]) for (const x of pool) {
+            const k = pass ? x.type + x.ao : x.type;
+            if (pick.length >= 6 || pick.includes(x) || seen.has(k)) continue;
+            seen.add(k); pick.push(x);
+          }
+          if (pick.length) bankBy[r.id] = pick;
+        }
+      }
+    }
+    const bankUsed = Object.values(bankBy).reduce((a, v) => a + v.length, 0);
     const TYPE_AR: Record<string, string> = SPEC_MATH.types;
 
     // ── الطلب ──
@@ -195,6 +236,7 @@ Deno.serve(async (req) => {
       "قواعد كتابة المفردات (إلزامية):\n" + WRITING,
       "كتابة الرموز في الرياضيات:\n" + MATH_RULES,
       "المرفق لكل درس: مستخلص نصّي أمين لصفحاته من كتاب الطالب (الأهداف، القواعد، الأمثلة المحلولة، التمارين بنصّها، الأشكال)، ومستخلص دليل المعلم (الأهداف برموزها، الأخطاء الشائعة، التمارين)؛ وقد تُرفق صور الصفحات لدرسٍ لم يُستخلص بعد. ابنِ المفردات منها وفي حدود أهدافها، ولا تنسخ تمريناً أو مثالاً حرفياً — غيّر الأعداد والسياق.",
+      bankUsed ? "نماذج امتحانات الوزارة النهائية المرفقة لكل درس (بنماذج إجابتها المعتمدة): حاكِ أسلوب صياغتها ومستوى صعوبتها وطريقة توزيع درجاتها وإرشادات تصحيحها، وابنِ مفرداتك على مهارات الدرس نفسها. لا تنقل مفردةً منها ولا تعيد صياغتها بالأعداد نفسها: سياقٌ جديد وأعدادٌ جديدة دائماً." : "",
       "رمز الهدف في objective: انقله من objectives في المستخلص (الدليل ثم الكتاب) كما هو؛ وإن لم يوجد رمز فاكتب نصّ الهدف بلا رمز. لا تخترع رمزاً أبداً.",
       "حلّ كل مفردة بنفسك قبل كتابتها وتأكّد: إجابة واحدة صحيحة، وكل بديل خاطئ خاطئٌ فعلاً، والإرشادات أعداد صحيحة.",
       "الإجابة الطويلة: الأجزاء في parts، وإجابة كل جزء سطراً في steps («(أ) …»، «(ب) …»). النموذج (ب): المفردة رقم ن فيه من الدرس نفسه والنوع نفسه والهدف والصعوبة والدرجة نفسها للمفردة ن في (أ)، بأعداد وسياق مختلفين.",
@@ -211,6 +253,13 @@ Deno.serve(async (req) => {
       const l = lessonsOut[i], t = texts[i];
       if (t.bx) content.push({ type: "text", text: `══ الدرس ${l.code} ${l.title} — مستخلص كتاب الطالب (ص ${l.pages}):\n${JSON.stringify(t.bx.exam).slice(0, 14000)}` });
       if (t.gx) content.push({ type: "text", text: `══ الدرس ${l.code} — مستخلص دليل المعلم:\n${JSON.stringify(t.gx).slice(0, 8000)}` });
+      const bk = bankBy[r.id];
+      if (bk) content.push({ type: "text", text: `══ الدرس ${l.code} — مفردات من امتحانات الوزارة النهائية (نماذج للأسلوب فقط، لا تُنسخ):\n` + bk.map((x: Any, k: number) =>
+        `${k + 1}) [${x.type || "؟"}، ${x.ao || "؟"}، ${x.level || "؟"}، ${x.marks ?? "؟"} درجة] ${String(x.stem).slice(0, 500)}` +
+        (Array.isArray(x.parts) && x.parts.length ? " | الأجزاء: " + x.parts.map((p: Any) => `(${p.label}) ${String(p.stem).slice(0, 160)}`).join(" ") : "") +
+        (Array.isArray(x.choices) && x.choices.length ? " | البدائل: " + x.choices.join(" ، ") : "") +
+        (x.figure ? " | الشكل: " + String(x.figure).slice(0, 200) : "") +
+        `\n   الإجابة: ${String(x.answer || "").slice(0, 300)}` + (x.guidance ? ` | الإرشادات: ${String(x.guidance).slice(0, 200)}` : "")).join("\n") });
     });
     for (const im of images) { content.push({ type: "text", text: im.tag }); content.push({ type: "image_url", image_url: { url: im.url } }); }
 
@@ -237,6 +286,7 @@ Deno.serve(async (req) => {
       const p = parseAiJson(raw);
       ex = p.ok ? p.value : null;
       errs = ex ? validate(ex, kind, grade, codes, gridRows, ranges, planOn ? plan : null) : ["الردّ ليس JSON صالحاً بالشكل المطلوب."];
+      if (ex && bankUsed) errs.push(...copyCheck(ex, Object.values(bankBy).flat()));
       if (!errs.length) break;
       messages.push({ role: "assistant", content: raw.slice(0, 12000) });
       messages.push({ role: "user", content: "الفحص الآلي بمواصفات الوثيقة وجد هذه المخالفات؛ صحّحها كلها وأعد JSON كاملاً بالشكل نفسه:\n- " + errs.join("\n- ") });
@@ -249,7 +299,7 @@ Deno.serve(async (req) => {
       grid: gridName || null, plan: planOn ? plan : null, lessons: lessonsOut, forms: { "أ": ex.forms["أ"], "ب": ex.forms["ب"] },
       tool: { name: tool.name, total: tool.total, duration: tool.duration_short || tool.duration_text, rules: tool.rules, answer_key_columns: tool.answer_key_columns || null, ao: tool.ao, level: tool.level },
       calculator: kind === "short_test" ? !!tool.calculator[band(grade, tool.calculator)] : false,
-      document: SPEC_MATH.document, model, pages_used: images.length, text_lessons: textLessons,
+      document: SPEC_MATH.document, model, pages_used: images.length, text_lessons: textLessons, bank_used: bankUsed,
       check: { ok: !errs.length, errors: errs },
     };
     return json(out);
