@@ -1,0 +1,30 @@
+name: Exam bank ingest
+# مستودع أسئلة الدروس: يجلب امتحانات الوزارة ونماذج إجابتها من مكتبة زاويتي ويفكّكها إلى مفردات بدالّة exam-bank-ingest.
+# يدويّ فقط (tools/exam-bank/ingest.py).
+on:
+  workflow_dispatch:
+    inputs:
+      cats: { description: "أرقام أقسام زاويتي مفصولة بفواصل (279 = رياضيات السابع، الفصل الأول ٢٠٢٣-٢٠٢٤)", required: true, default: "279" }
+      limit: { description: "أقصى عدد امتحانات (فارغ = الكل)", required: false, default: "" }
+      only: { description: "رقم ملف أسئلة واحد (اختياري)", required: false, default: "" }
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ingest
+        env:
+          TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          REF: mkdsnnfkkdwdkywnwnjh
+          CATS: ${{ inputs.cats }}
+          LIMIT: ${{ inputs.limit }}
+          ONLY: ${{ inputs.only }}
+        run: |
+          set -uo pipefail
+          sudo apt-get install -y -q poppler-utils >/dev/null
+          pip install -q requests
+          SVC=$(curl -s "https://api.supabase.com/v1/projects/$REF/api-keys?reveal=true" -H "Authorization: Bearer $TOKEN" \
+            | jq -r '[.[] | select(.name=="service_role")][0].api_key')
+          echo "::add-mask::$SVC"
+          SVC="$SVC" python3 tools/exam-bank/ingest.py
