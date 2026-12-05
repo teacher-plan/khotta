@@ -159,3 +159,25 @@ def BARS(shapes):
     for n in shapes:
         out.append('<div class="bar">' + ''.join(f'<i class="{"on" if k < n else ""}"></i>' for k in range(6)) + '</div>')
     return f'<div class="bars">{"".join(out)}</div>'
+
+
+# ── نبرة التعليق (قرار ٥ ديسمبر): صوت «أحمد» من مكتبة ElevenLabs بأداء عاطفي يتفاعل مع صيغة الكلام.
+# وسوم eleven_v4 تُضاف عند التوليد فقط (لا تُكتب في NARRATION، و build.py يتجاهلها في المراسي).
+_TONE = [
+    (r'^السلام عليكم', '[warmly] [happy] '),
+    (r'السؤال (الأول|الثاني):', '[curious] '),
+    (r'القاعدة:', '[warmly] '),
+    (r'^خطأ شائع:', '[cautiously] '),
+    (r'(?<=[.،] )لكن ', '[warmly] '),
+    (r'(?<=[.،] )(إذن|فالجواب)', '[happy] '),
+    (r'^والحين دورك:', '[excited] '),
+    (r'واكتب جوابك', '[warmly] '),
+    (r'ونلتقي غداً', '[happy] '),
+]
+
+
+def tone(text, k):
+    """التعليق مع وسوم الأداء. مشهد الخطوات (بلا وسم في أوله) يبدأ بنبرة دافئة."""
+    for pat, tag in _TONE:
+        text = re.sub(pat, lambda m: tag + m.group(0), text, count=1)
+    return text if text.startswith('[') else '[warmly] ' + text
