@@ -32,6 +32,7 @@ const PROMPT = `أنت تفرّغ امتحاناً رسمياً من وزارة 
 - choices: بدائل الاختيار من متعدد بنصّها إن وُجدت.
 - figure: إن اعتمد السؤال على شكل أو جدول أو رسم فصِفه وصفاً دقيقاً كافياً لإعادة رسمه (الأبعاد والقيم والتسميات)، وإلا "".
 - q_page: رقم صورة صفحة الأسئلة التي فيها السؤال (١ لأول صورة أسئلة).
+- q_box: [ymin, xmin, ymax, xmax] مستطيلٌ على صورة q_page بمقياس ٠–١٠٠٠ يحيط بالمفردة كاملةً (رقمها ونصّها وأجزاؤها وبدائلها وشكلها)، بلا المفردة التالية.
 - answer: الإجابة من النموذج (ولكل جزء سطر «(أ) …»).
 - guidance: الإرشادات/توزيع الدرجات من النموذج حرفياً، أو "".
 - marks: الدرجة رقماً.
@@ -151,7 +152,7 @@ Deno.serve(async (req) => {
     const { data: src, error: se } = await admin.from("exam_bank_sources").upsert({
       source: m.source || "zawity", ext_id: String(m.ext_id), key_ext_id: m.key_ext_id ? String(m.key_ext_id) : null,
       subject: m.subject, grade: +m.grade, semester: m.semester, year: m.year, governorate: m.governorate || null, session: m.session || null,
-      title: m.title || null, pdf_url: m.pdf_url || null, key_url: m.key_url || null, status: "new", error: null, updated_at: new Date().toISOString(),
+      title: m.title || null, pages: m.pages || null, pdf_url: m.pdf_url || null, key_url: m.key_url || null, status: "new", error: null, updated_at: new Date().toISOString(),
     }, { onConflict: "source,ext_id" }).select("id").single();
     if (se || !src) return json({ error: "db", message: se?.message }, 500);
 
@@ -203,16 +204,18 @@ Deno.serve(async (req) => {
         outcome: String(it.outcome || "").trim() || null,
         ao: AO[String(it.level_cog || "").trim()] || null, level: LV[String(it.level_diff || "").trim()] || null,
         type: TYPES.includes(it.type) ? it.type : null,
+        q_box: Array.isArray(it.q_box) && it.q_box.length === 4 && it.q_box.every((v: unknown) => Number.isFinite(+toEn(String(v)))) ? it.q_box.map((v: unknown) => Math.max(0, Math.min(1000, +toEn(String(v))))) : null,
         ...P.finalize(it, cls?.get(i)),
       };
     });
-    const { error: ie } = await admin.from("exam_bank_items").insert(recs);
+    const { data: ins, error: ie } = await admin.from("exam_bank_items").insert(recs).select("id,q_page,q_box").order("id");
     if (ie) { await admin.from("exam_bank_sources").update({ status: "error", error: ie.message }).eq("id", src.id); return json({ error: "db", message: ie.message }, 500); }
     await admin.from("exam_bank_sources").update({ status: "done", items: recs.length, model, total_marks: parseInt(toEn(out.total_marks)) || null, updated_at: new Date().toISOString() }).eq("id", src.id);
     const sum = recs.reduce((a: number, x: Any) => a + (x.marks || 0), 0);
     const matches: Record<string, number> = {};
     recs.forEach((x: Any) => { matches[x.match] = (matches[x.match] || 0) + 1; });
-    return json({ ok: true, source_id: src.id, items: recs.length, marks_sum: sum, total_marks: out.total_marks ?? null, matches, usage: j?.usage || null });
+    // للسكربت: يقصّ صورة كل مفردة من صفحتها ويرفعها إلى exam-bank/{source}/{id}.jpg
+    return json({ ok: true, source_id: src.id, boxes: ins || [], items: recs.length, marks_sum: sum, total_marks: out.total_marks ?? null, matches, usage: j?.usage || null });
   } catch (e) {
     console.error("exam-bank-ingest", e);
     return json({ error: "server", message: String((e as Error).message) }, 500);

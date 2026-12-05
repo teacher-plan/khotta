@@ -63,3 +63,10 @@ alter table public.exam_bank_sources enable row level security;
 alter table public.exam_bank_items enable row level security;
 revoke all on public.exam_bank_sources, public.exam_bank_items from anon, authenticated;
 alter table public.exam_bank_items add column if not exists conf text;   -- high / low من مرحلة التصنيف
+
+-- صورة كل مفردة مقصوصةً من ورقة الوزارة (مستطيل q_box بمقياس ٠–١٠٠٠ على صفحتها)، في دلوٍ خاص exam-bank/{source}/{id}.jpg
+alter table public.exam_bank_items add column if not exists q_box jsonb, add column if not exists image_path text;
+-- الملفات المجمّعة في زاويتي تحوي عدة امتحانات: pages = «صفحات الأسئلة|صفحات النموذج» تميّز كل امتحانٍ فيها، ومعها يُمنع التكرار
+alter table public.exam_bank_sources add column if not exists pages text;
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('exam-bank','exam-bank', false, 1048576, array['image/jpeg']) on conflict (id) do nothing;

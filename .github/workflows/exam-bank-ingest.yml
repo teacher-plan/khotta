@@ -8,6 +8,7 @@ on:
       limit: { description: "أقصى عدد امتحانات (فارغ = الكل)", required: false, default: "" }
       only: { description: "رقم ملف أسئلة واحد (اختياري)", required: false, default: "" }
       reclassify: { description: "إعادة نسبة المفردات إلى الدروس فقط لمصادر مفرّغة (أرقام exam_bank_sources مفصولة بفواصل)", required: false, default: "" }
+      skip: { description: "أرقام ملفات زاويتي تُستثنى (مثل 420)", required: false, default: "" }
       model: { description: "نموذج القراءة (اختياري، الافتراضي model_exam_khotta)", required: false, default: "" }
 jobs:
   ingest:
@@ -24,10 +25,11 @@ jobs:
           ONLY: ${{ inputs.only }}
           MODEL: ${{ inputs.model }}
           RECLASSIFY: ${{ inputs.reclassify }}
+          SKIP: ${{ inputs.skip }}
         run: |
           set -uo pipefail
           sudo apt-get install -y -q poppler-utils >/dev/null
-          pip install -q requests
+          pip install -q requests pillow
           SVC=$(curl -s "https://api.supabase.com/v1/projects/$REF/api-keys?reveal=true" -H "Authorization: Bearer $TOKEN" \
             | jq -r '[.[] | select(.name=="service_role")][0].api_key')
           echo "::add-mask::$SVC"
