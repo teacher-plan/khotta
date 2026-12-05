@@ -11992,26 +11992,29 @@ function ekDocHtml(word){
 // تصير صفحةً بلا زرّ رجوع ولا طباعة فيعلق المعلّم. الآن: إطارٌ مخفيّ بعرض الورقة يُملأ ثم يُطبع؛
 // وإن تعذّر ذلك يظهر عرضٌ للطباعة فوق المنصّة بزرّي «طباعة» و«رجوع».
 function ekPrint(){
+  // ٥ ديسمبر (٢): سفاري الآيفون لا يطبع إلا بطلبٍ متزامن مع لمسة الزرّ، ويطبع الإطارات المخفية فارغة —
+  // فكان الانتظار ٧٠٠ م.ث ثم print() داخل إطار يمرّ بصمت. الآن: الأوراق تُوضع في الصفحة نفسها (خارج الشاشة)،
+  // وتُضبط مسافاتها، ثم window.print() فوراً في اللمسة نفسها، وقواعد الطباعة تُخفي المنصّة وتُظهر الأوراق وحدها.
   if(!ek.res)return;
-  document.getElementById('ek-pf')?.remove();
-  const f=document.createElement('iframe');f.id='ek-pf';
-  f.style.cssText='position:fixed;left:-3000px;top:0;width:1300px;height:800px;border:0;visibility:hidden';
-  document.body.appendChild(f);
-  f.contentDocument.open();f.contentDocument.write(ekDocHtml(false));f.contentDocument.close();
-  cyBusyLight('يجهّز الاختبار للطباعة…');
-  setTimeout(()=>{
-    cyBusyLightDone();
-    try{ekFill(f.contentDocument);}catch(e){}
-    try{f.contentWindow.focus();f.contentWindow.print();}
-    catch(e){ekPrintView();}
-    setTimeout(()=>f.remove(),60000);
-  },700);
+  document.getElementById('ek-pr')?.remove();document.getElementById('ek-pr-sty')?.remove();
+  const css=EK_CSS.replace(/(^|\})\s*body\{/g,'$1#ek-pr{').replace(/@media screen\{body\{/,'@media screen{#ek-pr{').replace(/(^|\})h3\{/g,'$1#ek-pr h3{');
+  const st=document.createElement('style');st.id='ek-pr-sty';
+  st.textContent=css+'#ek-pr{position:absolute;left:-10000px;top:0;direction:rtl}'
+    +'@media print{html,body{background:#fff!important;margin:0!important;padding:0!important;height:auto!important;overflow:visible!important}body>*:not(#ek-pr){display:none!important}#ek-pr{position:static!important;left:auto;padding:0!important;width:auto!important}#ek-pr .ekp{width:auto!important;margin:0!important}}';
+  document.head.appendChild(st);
+  const d=document.createElement('div');d.id='ek-pr';
+  d.innerHTML=['أ','ب','key'].map(p=>ekPartHtml(ek.res,p,false)).join('');
+  document.body.appendChild(d);
+  try{ekFill({querySelectorAll:q=>d.querySelectorAll(q)});}catch(e){}
+  const clean=()=>{d.remove();st.remove();window.removeEventListener('afterprint',clean);};
+  window.addEventListener('afterprint',clean);
+  try{window.print();}catch(e){clean();ekPrintView();}
 }
 function ekPrintView(){
   document.getElementById('ek-pv')?.remove();
   const m=document.createElement('div');m.id='ek-pv';
   m.innerHTML='<div class="ek-pv-bar"><button class="c1-mbtn no" onclick="document.getElementById(\'ek-pv\').remove()">→ رجوع</button>'
-    +'<button class="c1-mbtn go" onclick="try{document.getElementById(\'ek-pv-f\').contentWindow.print()}catch(e){ekWord()}">🖨️ طباعة</button>'
+    +'<button class="c1-mbtn go" onclick="ekPrint()">🖨️ طباعة</button>'
     +'<button class="c1-mbtn no" onclick="ekWord()">Word</button></div><iframe id="ek-pv-f" title="الاختبار للطباعة"></iframe>';
   document.body.appendChild(m);
   const f=document.getElementById('ek-pv-f'),d=f.contentDocument;d.open();d.write(ekDocHtml(false));d.close();
