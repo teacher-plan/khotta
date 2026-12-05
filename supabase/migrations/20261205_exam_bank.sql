@@ -62,3 +62,4 @@ create index if not exists exam_bank_items_source_idx on public.exam_bank_items 
 alter table public.exam_bank_sources enable row level security;
 alter table public.exam_bank_items enable row level security;
 revoke all on public.exam_bank_sources, public.exam_bank_items from anon, authenticated;
+alter table public.exam_bank_items add column if not exists conf text;   -- high / low من مرحلة التصنيف
