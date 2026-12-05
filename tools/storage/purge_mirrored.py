@@ -51,7 +51,8 @@ def flush():
 for path, size in walk(BUCKET, PREFIX):
     st["total"] += 1
     if path.lower().endswith(".json"): st["json_kept"] += 1; continue
-    h = requests.head(f"{R2}/{BUCKET}/{quote(path)}", timeout=60, allow_redirects=True)
+    # بلا ضغط: Cloudflare يضغط النصوص إن طُلب ذلك فيتغيّر الحجم المُعلَن (أو يغيب)
+    h = requests.head(f"{R2}/{BUCKET}/{quote(path)}", timeout=60, allow_redirects=True, headers={"Accept-Encoding": "identity"})
     if h.status_code != 200: st["missing_r2"] += 1; continue
     if int(h.headers.get("Content-Length") or -1) != size: st["size_mismatch"] += 1; continue
     st["verified"] += 1
