@@ -2361,6 +2361,7 @@ body:has(#page-fahim.active){overflow:hidden}
    الحقيقي بصرياً، وإلا ظنّته المعلّمة إجابةً ذكيةً كاذبة عن سؤالها. */
 .fh-msg.bot.err{background:linear-gradient(170deg,#FBF0E4,#F7E6D4);border-color:rgba(166,106,31,.35)}
 .fh-msg.bot.err::before{background:linear-gradient(180deg,#C98A2E,#A66A1F)}
+.fh-retry{display:flex;align-items:center;gap:6px;margin-top:10px;font:inherit;font-size:13px;font-weight:600;color:var(--red-d,#A83030);background:var(--surface,#FFFDF9);border:1px solid currentColor;border-radius:10px;padding:6px 12px;cursor:pointer}
 .fh-err-tag{display:flex;align-items:center;gap:5px;background:rgba(166,106,31,.15);color:#8A5A1F;
   border:1px solid rgba(166,106,31,.35);border-radius:999px;padding:2px 9px;font-size:10.5px;font-weight:800;
   margin-bottom:7px;width:fit-content}
@@ -22263,10 +22264,10 @@ function fhMore(i){
     </div>
     <div class="grp" style="margin-top:12px">حوّله إلى</div>
     <div class="fh-more-grp">
-      ${it('📝','ورقة عمل',`fhConvert('worksheet')`)}
-      ${it('❓','أسئلة اختبار',`fhConvert('quiz')`)}
-      ${it('🎲','لعبة صفية',`fhConvert('game')`)}
-      ${it('🖼️','إنفوجرافيك (صورة)',`fhConvert('info')`)}
+      ${it('📝','ورقة عمل',`fhConvert('worksheet',${i})`)}
+      ${it('❓','أسئلة اختبار',`fhConvert('quiz',${i})`)}
+      ${it('🎲','لعبة صفية',`fhConvert('game',${i})`)}
+      ${it('🖼️','إنفوجرافيك (صورة)',`fhConvert('info',${i})`)}
     </div>
     <div class="c1-mrow"><button class="c1-mbtn no" onclick="document.getElementById('fh-more').remove()">إغلاق</button></div></div>`;
   document.body.appendChild(m);
@@ -22330,17 +22331,24 @@ function fhLessonPick(i){
     <div class="c1-mrow"><button class="c1-mbtn no" onclick="document.getElementById('fh-more').remove()">إلغاء</button><button class="c1-mbtn go" onclick="const v=document.getElementById('fh-lp').value;document.getElementById('fh-more').remove();fhToLesson(${i},v)">حفظ</button></div></div>`;
   document.body.appendChild(m);
 }
-function fhConvert(k){
-  const q={worksheet:'حوّل ردّك السابق إلى ورقة عمل جاهزة للطباعة: عنوان، وتعليمات قصيرة، و٦ أسئلة متنوّعة متدرّجة، ومساحة للإجابة.',
-    quiz:'حوّل ردّك السابق إلى اختبار قصير من ٦ أسئلة اختيار من متعدد، ثم مفتاح الإجابات في النهاية.',
-    game:'حوّل ردّك السابق إلى لعبة صفية ممتعة: اسمها، والأدوات، وخطوات اللعب، ومدّتها، وكيف يُحسب الفائز.'}[k];
+// ٥ ديسمبر: التحويل يخصّ الردّ الذي فُتحت قائمته (i) لا آخر ردٍّ دائماً. كان «حوّل ردّك
+// السابق» يحوّل آخر ردٍّ وإن اختارت المعلّمة ردّاً أقدم؛ فإن لم يكن هو الأخير نُرفق نصّه.
+function fhConvert(k,i){
+  const lastI=fhMsgs.map((m,j)=>m.role==='assistant'&&!m.err&&m.content?j:-1).filter(j=>j>=0).pop();
+  if(i==null||!fhMsgs[i]||fhMsgs[i].role!=='assistant')i=lastI;
+  const src=String((fhMsgs[i]||{}).content||'');
+  if(!src){toast('لا يوجد ردّ لتحويله',true);return;}
+  const quote=i===lastI?'':'\n\nالنصّ المطلوب تحويله:\n«'+src.slice(0,3500)+'»';
+  const what=i===lastI?'ردّك السابق':'النصّ التالي';
+  const q={worksheet:'حوّل '+what+' إلى ورقة عمل جاهزة للطباعة: عنوان، وتعليمات قصيرة، و٦ أسئلة متنوّعة متدرّجة، ومساحة للإجابة.',
+    quiz:'حوّل '+what+' إلى اختبار قصير من ٦ أسئلة اختيار من متعدد، ثم مفتاح الإجابات في النهاية.',
+    game:'حوّل '+what+' إلى لعبة صفية ممتعة: اسمها، والأدوات، وخطوات اللعب، ومدّتها، وكيف يُحسب الفائز.'}[k];
   if(k==='info'){
-    const last=[...fhMsgs].reverse().find(m=>m.role==='assistant'&&!m.err&&m.content);
     if(!fhDraw){fhDraw=true;fhDrawApply();}
-    const el=document.getElementById('fh-input');el.value='ارسم إنفوجرافيك تعليمياً عربياً واضحاً يلخّص: '+String(last&&last.content||'').replace(/[#*`|]/g,'').slice(0,600);
+    const el=document.getElementById('fh-input');el.value='ارسم إنفوجرافيك تعليمياً عربياً واضحاً يلخّص: '+src.replace(/[#*`|]/g,'').slice(0,600);
     fhSend();return;
   }
-  fhAsk(q);
+  fhAsk(q+quote);
 }
 // الكتابة بالصوت — من الجهاز نفسه (Web Speech) بلا كلفة
 let _fhRec=null;
@@ -22398,7 +22406,7 @@ function fhRender(){
   body.innerHTML=fhMsgs.map((m,i)=>m.role==='user'
     ?`<div class="fh-msg user">${(m.imgs||[]).map(u=>/^(data:image\/|https:\/\/)/.test(String(u))?`<img src="${escHtml(u)}" alt="مرفق" class="fh-uimg"/>`:'').join('')}${escHtml(m.content)}</div>`
     :m.err
-    ?`<div class="fh-msg bot err"><span class="fh-err-tag"><i class="ki ki-alert" aria-hidden="true"></i> إشعار نظام — لا ردّ ذكاء اصطناعي</span>${escHtml(m.content)}</div>`
+    ?`<div class="fh-msg bot err"><span class="fh-err-tag"><i class="ki ki-alert" aria-hidden="true"></i> إشعار نظام — لا ردّ ذكاء اصطناعي</span>${escHtml(m.content)}${i===fhMsgs.length-1&&fhMsgs[i-1]&&fhMsgs[i-1].role==='user'?`<button type="button" class="fh-retry" onclick="fhRetry(${i})"><i class="ki ki-refresh" aria-hidden="true"></i> إعادة المحاولة</button>`:''}</div>`
     :`<div class="fh-msg bot${m.streaming?' streaming':''}">${m.web?'<span class="fh-webtag fh-tagblk"><i class="ki ki-globe" aria-hidden="true"></i> نتائج من الويب</span>':''}${
         m.img?`<img class="fh-genimg" src="${m.img}" alt="صورة مولَّدة"/>`
              +`<div class="fh-imgacts">`
@@ -22415,6 +22423,17 @@ function fhRender(){
   if(lm&&lm.role==='assistant'&&!lm.err&&!lm.img&&!lm.streaming&&lm.content&&!fhBusy)
     body.insertAdjacentHTML('beforeend',`<div class="fh-quick">${FH_QUICK.map(([t,q])=>`<button type="button" onclick="fhAsk('${q}')">${t}</button>`).join('')}</div>`);
   body.scrollTop=body.scrollHeight;
+}
+// ٥ ديسمبر: «إعادة المحاولة» تحت رسالة العطل — تعيد إرسال طلب المعلّم نفسه (بصوره ووضع الرسم)
+// بدل أن يعيد كتابته. تُحذف رسالة العطل والطلب السابق كي لا يتكرّر في المحادثة.
+function fhRetry(i){
+  if(fhBusy)return;
+  const u=fhMsgs[i-1];if(!u||u.role!=='user')return;
+  fhMsgs.splice(i-1,2);
+  fhImgs=(u.imgs||[]).slice();try{fhThumbs();}catch(_){}
+  if(u.draw&&!fhDraw){fhDraw=true;fhDrawApply();}
+  document.getElementById('fh-input').value=u.content||'';
+  fhSend();
 }
 function fhAsk(q){document.getElementById('fh-input').value=q;fhSend();}
 
