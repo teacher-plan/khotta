@@ -125,6 +125,18 @@ Deno.serve(async (req) => {
         return json({ ok: true, sent });
       }
 
+      // تشخيص: إشعارٌ تجريبي لكل أجهزة «تنبيهات التسجيل» مع حالة كل جهاز (من القاعدة فقط)
+      if (mode === "regtest") {
+        const { data: subs } = await admin.from("c1_push_subs").select("endpoint,sub").eq("prefs->>reg", "true");
+        const out: Any[] = [];
+        for (const s of subs || []) {
+          const r = await sendPush(s.sub as PushSub, { title: "🔔 لوحة الإدارة", body: "تنبيهات التسجيل تعمل على هذا الجهاز ✅", url: ADMIN_URL + "?page=referrals",
+            icon: "/khottah_admin_icon_192.png", tag: "adm-test" }, v, { topic: "reg", urgency: "high" }).catch((e) => ({ ok: false, status: 0, text: String(e) }));
+          out.push({ host: new URL(s.endpoint).host, ok: r.ok, status: r.status, text: (r as Any).text });
+        }
+        return json({ ok: true, results: out });
+      }
+
       if (mode === "reg") {
         const { data: r } = await admin.from("pre_registrations").select("id,name,phone,stage,plan,school,gender,referred_by")
           .eq("id", b.id).maybeSingle();
@@ -229,9 +241,12 @@ Deno.serve(async (req) => {
       }
       if (b.test === true) {
         if (!v) return json({ error: "vapid_missing" }, 500);
-        const r = await sendPush(s as PushSub, { title: "🔔 لوحة الإدارة", body: "تنبيهات التسجيل تعمل على هذا الجهاز ✅", url: ADMIN_URL + "?page=referrals",
-          icon: "/khottah_admin_icon_192.png", tag: "adm-test" }, v, { urgency: "high" });
-        return json({ ok: r.ok });
+        // من الجدول لا من المتصفح: ما يُرسَل هو الاشتراك المحفوظ نفسه الذي تستعمله تنبيهات التسجيل
+        const { data: row } = await admin.from("c1_push_subs").select("sub").eq("endpoint", s.endpoint).maybeSingle();
+        const r = await sendPush((row?.sub || s) as PushSub, { title: "🔔 لوحة الإدارة", body: "تنبيهات التسجيل تعمل على هذا الجهاز ✅", url: ADMIN_URL + "?page=referrals",
+          icon: "/khottah_admin_icon_192.png", tag: "adm-test" }, v, { topic: "reg", urgency: "high" });
+        if (!r.ok) console.warn("push admin test", r.status, r.text);
+        return json({ ok: r.ok, status: r.status, reason: r.ok ? "" : r.text });
       }
       return json({ on: !!(cur && cur.prefs && cur.prefs.reg === true) });
     }
