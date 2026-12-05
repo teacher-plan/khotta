@@ -19,7 +19,7 @@ export function validate(ex: Any, kind: string, grade: number, lessons: string[]
   const forms = ex?.forms || {};
   const A: Any[] = Array.isArray(forms["أ"]) ? forms["أ"] : [];
   const B: Any[] = Array.isArray(forms["ب"]) ? forms["ب"] : [];
-  if (!A.length || !B.length) return ["يجب أن يحتوي الناتج على forms.أ و forms.ب."];
+  if (!A.length) return ["يجب أن يحتوي الناتج على forms.أ."];
   const checkForm = (name: string, items: Any[]) => {
     const n = items.length;
     if (n < tool.items[0] || n > tool.items[1]) E.push(`النموذج (${name}): عدد المفردات ${n}، والمطلوب ${tool.items[0]}–${tool.items[1]}.`);
@@ -114,8 +114,8 @@ export function validate(ex: Any, kind: string, grade: number, lessons: string[]
       if (used.size < Math.min(minL, lessons.length)) E.push(`النموذج (${name}): يغطّي ${used.size} دروس فقط؛ وزّع المفردات على الدروس المحدّدة.`);
     }
   };
-  checkForm("أ", A); checkForm("ب", B);
-  if (A.length === B.length) A.forEach((a, i) => {
+  checkForm("أ", A); if (B.length) checkForm("ب", B);
+  if (B.length && A.length === B.length) A.forEach((a, i) => {
     const b = B[i];
     if (cat(a.type) !== cat(b?.type) || a.marks !== b?.marks || a.lesson !== b?.lesson || (a.ao !== b?.ao || a.level !== b?.level))
       E.push(`المفردة ${i + 1}: النموذج (ب) يجب أن يطابق (أ) في النوع والدرجة والدرس والهدف والصعوبة.`);
@@ -124,7 +124,7 @@ export function validate(ex: Any, kind: string, grade: number, lessons: string[]
     if (a.type === "mcq" && b?.type === "mcq" && JSON.stringify(a.choices?.[a.answer]) === JSON.stringify(b.choices?.[b.answer]))
       E.push(`المفردة ${i + 1}: الإجابة الصحيحة نفسها في النموذجين؛ غيّر الأعداد في (ب).`);
   });
-  else E.push("عدد مفردات النموذجين يجب أن يتساوى.");
+  else if (B.length) E.push("عدد مفردات النموذجين يجب أن يتساوى.");
   return E;
 }
 

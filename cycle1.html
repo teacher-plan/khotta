@@ -11738,7 +11738,7 @@ function exRender(){
   el.innerHTML=h;
 }
 // ══ إعداد الاختبارات وفق وثيقة التقويم (مهارة exam-khotta) — تجريبي لحساب المختبر ══
-// الدالّة exam-khotta تقرأ صفحات الدروس من الكتاب والدليل، وتكتب النموذجين (أ) و(ب) بالشبكة نفسها،
+// الدالّة exam-khotta تقرأ صفحات الدروس من الكتاب والدليل، وتكتب نموذجاً واحداً (أ) بالشبكة (قرار ٦ ديسمبر)،
 // وتفحصهما بقواعد الوثيقة على الخادم. هنا: الاختيار، والعرض، والطباعة، وWord، والتحويل إلى «تحليل».
 const ek={kind:'short_test',number:1,grid:'مقترح ١',grade:null,sel:{},plan:{},note:'',lessons:null,res:null,form:'أ',tab:'paper'};
 const EK_TOOLS={short_test:{name:'الاختبار القصير',lessons:[4,6],total:10},quiz:{name:'السؤال القصير',lessons:[1,2],total:5}};
@@ -11821,7 +11821,7 @@ function ekRender(el){
   <div class="ex-box"><div class="ex-h">٣ · توزيع المفردات (اختياري)</div>${ekPlanHtml()}</div>
   <div class="ex-box"><div class="ex-h">٤ · ملاحظة للمولّد (اختياري)</div>
     <textarea class="ex-in" rows="2" placeholder="مثال: ركّز على المسائل الكلامية من البيئة العُمانية" oninput="ek.note=this.value">${escHtml(ek.note||'')}</textarea></div>
-  <div class="ex-top"><button class="c1-mbtn go" id="ek-go" ${ok?'':'disabled'} onclick="ekGenerate()"><i class="ki ki-sparkle" aria-hidden="true"></i> أعدّ النموذجين (أ) و(ب) ودليل التصحيح</button>
+  <div class="ex-top"><button class="c1-mbtn go" id="ek-go" ${ok?'':'disabled'} onclick="ekGenerate()"><i class="ki ki-sparkle" aria-hidden="true"></i> أعدّ الاختبار ودليل التصحيح</button>
     <span class="ex-top-hint">يقرأ صفحات الدروس من الكتاب ودليل المعلم، ويفحص الناتج بقواعد الوثيقة قبل التسليم (دقيقة إلى دقيقتين).</span></div>`;
 }
 function ekPlanBody(){ekPlanClean();const keys=ekSelList().map(l=>l.unit+'|'+l.lesson);
@@ -11829,7 +11829,7 @@ function ekPlanBody(){ekPlanClean();const keys=ekSelList().map(l=>l.unit+'|'+l.l
   return ekGridRows().map((r,i)=>{const p=ek.plan[i]||{};return {lesson:p.l?keys.indexOf(p.l):-1,type:p.t||''};});}
 async function ekGenerate(){
   const b=document.getElementById('ek-go');if(b){b.disabled=true;b.innerHTML='يُعدّ الاختبار ويفحصه…';}
-  cyBusyLight('يقرأ صفحات الدروس ويكتب النموذجين ثم يفحصهما بالوثيقة…');
+  cyBusyLight('يكتب الاختبار من مستخلص الدروس ثم يفحصه بالوثيقة…');
   try{
     const{data:{session}}=await sb.auth.getSession();
     const r=await fetch(SUPABASE_URL+'/functions/v1/exam-khotta',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+(session&&session.access_token||''),apikey:SUPABASE_ANON_KEY},
@@ -11890,6 +11890,8 @@ const EK_CSS=`@page{size:A4;margin:12mm}body{font-family:Arial,'Noto Sans Arabic
 .ekb{display:inline-block;min-width:70px;border-bottom:1.5px solid #000}.ekclose{border:1.5px solid #000;text-align:center;font-weight:700;padding:6px;margin-top:16px}
 @page land{size:A4 landscape;margin:10mm}.ekkey{page:land;min-height:0}.ekk{width:100%;border-collapse:collapse;font-size:11pt;margin-bottom:12px}.ekk th,.ekk td{border:1px solid #000;padding:4px 6px;vertical-align:top}.ekk th{background:#eee}
 .ekok{color:#0a7a3d;font-weight:700}.ekbad{color:#c0262d;font-weight:700}h3{margin:10px 0 6px;font-size:13pt}.ekimg{display:block;margin:6px auto;max-width:100%;height:auto}`;
+// ٦ ديسمبر (قرار الأستاذ عيسى): الاختبار الجديد نموذجٌ واحد (أ)؛ الاختبارات المحفوظة بنموذجين تبقى كما هي
+function ekForms(r){const f=Object.keys((r&&r.forms)||{}).filter(k=>Array.isArray(r.forms[k])&&r.forms[k].length);return f.length?f:['أ'];}
 function ekPaperHtml(r,form,word){
   const items=r.forms[form]||[];const sch=(typeof achProfile==='function'&&achProfile().school)||'';
   const dir=(profile.directorate||'المديرية العامة للتعليم بمحافظة ……');
@@ -11919,7 +11921,7 @@ function ekRenderResult(el){
   el.innerHTML=`<div class="ex-top"><button class="c1-mbtn no" onclick="ek.res=null;exRender()">→ اختبار جديد</button><b class="ex-step-t">${escHtml(r.tool.name)} ${r.number===2?'الثاني':'الأول'} · الصف ${NOOR_GRADES[r.grade]}</b>
     <span class="ek-chk ${ok?'ok':'bad'}">${ok?'✓ مطابق لمواصفات الوثيقة':'⚠ ملاحظات من الفحص'}</span></div>
   ${!ok?`<div class="ex-box ek-warn"><b>الفحص الآلي وجد:</b><ul>${(r.check.errors||[]).map(e=>`<li>${escHtml(e)}</li>`).join('')}</ul>راجعها قبل الطباعة، أو أعد الإعداد.</div>`:''}
-  <div class="ek-tabs">${['أ','ب'].map(f=>`<button class="${ek.tab==='paper'&&ek.form===f?'on':''}" onclick="ek.tab='paper';ek.form='${f}';exRender()">النموذج (${f})</button>`).join('')}<button class="${ek.tab==='key'?'on':''}" onclick="ek.tab='key';exRender()">دليل التصحيح والشبكة</button></div>
+  <div class="ek-tabs">${ekForms(r).map(f=>`<button class="${ek.tab==='paper'&&ek.form===f?'on':''}" onclick="ek.tab='paper';ek.form='${f}';exRender()">النموذج (${f})</button>`).join('')}<button class="${ek.tab==='key'?'on':''}" onclick="ek.tab='key';exRender()">دليل التصحيح والشبكة</button></div>
   <div class="ek-actions"><button class="c1-mbtn go" onclick="ekPrint()"><i class="ki ki-download" aria-hidden="true"></i> طباعة / PDF</button><button class="c1-mbtn no" onclick="ekWord()">تنزيل Word</button><button class="c1-mbtn no" onclick="ekToAnalysis()"><i class="ki ki-chart" aria-hidden="true"></i> تحليل نتائج هذا الاختبار</button><button class="c1-mbtn no" onclick="ek.zoom=!ek.zoom;exRender()">${ek.zoom?'⊖ ملء الشاشة':'⊕ تكبير للتعديل'}</button>${edited?`<button class="c1-mbtn no" onclick="ekReset()">↺ استعادة الأصل لهذه الصفحة</button>`:''}</div>
   <div class="ek-edit-hint">✎ الورقة كما تُطبع: اضغط في أي مكانٍ منها واكتب أو احذف. تُحفظ تعديلاتك تلقائياً وتدخل في الطباعة وWord، وللتعديلات الكبيرة نزّلها Word.</div>
   <div class="ek-frame" id="ek-frame-wrap"><iframe id="ek-frame" title="معاينة الاختبار"></iframe></div>
@@ -12003,7 +12005,7 @@ function ekReset(){
 }
 function ekDocHtml(word){
   const r=ek.res;
-  return ekDocShell(['أ','ب','key'].map(p=>ekPartHtml(r,p,word)).join(''),false);
+  return ekDocShell([...ekForms(r),'key'].map(p=>ekPartHtml(r,p,word)).join(''),false);
 }
 // ٥ ديسمبر: الطباعة داخل الصفحة نفسها. كانت تفتح نافذةً جديدة، وفي تطبيق المنصّة على الآيفون
 // تصير صفحةً بلا زرّ رجوع ولا طباعة فيعلق المعلّم. الآن: إطارٌ مخفيّ بعرض الورقة يُملأ ثم يُطبع؛
@@ -12020,7 +12022,7 @@ function ekPrint(){
     +'@media print{html,body{background:#fff!important;margin:0!important;padding:0!important;height:auto!important;overflow:visible!important}body>*:not(#ek-pr){display:none!important}#ek-pr{position:static!important;left:auto;padding:0!important;width:auto!important}#ek-pr .ekp{width:auto!important;margin:0!important}}';
   document.head.appendChild(st);
   const d=document.createElement('div');d.id='ek-pr';
-  d.innerHTML=['أ','ب','key'].map(p=>ekPartHtml(ek.res,p,false)).join('');
+  d.innerHTML=[...ekForms(ek.res),'key'].map(p=>ekPartHtml(ek.res,p,false)).join('');
   document.body.appendChild(d);
   try{ekFill({querySelectorAll:q=>d.querySelectorAll(q)});}catch(e){}
   const clean=()=>{d.remove();st.remove();window.removeEventListener('afterprint',clean);};
