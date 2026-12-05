@@ -7545,7 +7545,7 @@ let _demoBusyGuard=null;
 const ADMIN_WA='96876787595';   // رقم إدارة المنصّة بصيغة دولية بلا +
 // ختم النسخة — تكتبه GitHub Actions عند كل نشر. الصفحة تُخزَّن في عامل الخدمة،
 // فقد تعمل المعلّمة على نسخةٍ قديمة وتُبلّغ عن علّةٍ أُصلحت. الختم يحسم ذلك.
-const KH_BUILD='57aa837';
+const KH_BUILD='36b3343';
 let acctRoster={},acctCls=null,acctDelCls=new Set();
 function acctRenderRoster(){
   const grid=document.getElementById('roster-cls-grid');
@@ -11867,7 +11867,7 @@ function ekMath(src,word){
 }
 function ekYear(){const d=new Date(),y=d.getFullYear(),m=d.getMonth()+1;const a=m>=8?y:y-1;return egArNum(a)+'/'+egArNum(a+1);}
 function ekItemHtml(it,i,word){
-  const M=x=>ekMath(x,word),L=n=>Array.from({length:Math.max(1,n||1)},()=>'<div class="ekl"></div>').join('');
+  const M=x=>ekMath(x,word),L=n=>Array.from({length:Math.min(2,Math.max(1,n||1))},()=>'<div class="ekl"></div>').join('');
   let q=`<div class="ekq-s">${M(it.stem)}</div>`;
   if(it.type==='mcq')q+=`<div class="ekq-c">${(it.choices||[]).map(c=>`<span>${M(c)}</span>`).join('')}</div>`;
   if(it.type==='tf')q+=`<div class="ekq-s">(صواب / خطأ) &nbsp; التفسير:</div>${L(it.lines||2)}`;
@@ -11876,7 +11876,7 @@ function ekItemHtml(it,i,word){
   if(it.type==='table'&&it.grid&&Array.isArray(it.grid.rows))q+=`<table class="ekt">${it.grid.rows.map((r,ri)=>`<tr>${r.map(c=>ri===0&&it.grid.header?`<th>${M(c)}</th>`:`<td>${c===''?'&nbsp;':M(c)}</td>`).join('')}</tr>`).join('')}</table>`;
   if(Array.isArray(it.parts)&&it.parts.length)q+=it.parts.map(p=>`<div class="ekq-p"><b>(${escHtml(p.label||'')})</b> ${M(p.stem)}</div>${L(p.lines||1)}`).join('');
   else if(['short','fill','explain','creative','long'].includes(it.type))q+=L(it.lines||(it.type==='explain'||it.type==='creative'?2:1));
-  // مساحة إضافية للحل تُوزَّع لتملأ الصفحة (ekFill) بحسب الدرجة؛ أسطرٌ للأسئلة المقالية
+  // مساحة إضافية للحل يوزّعها ekFill بحسب الدرجة، بسقفٍ لكل مفردة (٥ ديسمبر: لا مبالغة في أسطر الحل)؛ أسطرٌ للأسئلة المقالية
   const w=it.type==='mcq'?0.35:['tf','match','order','table','fill'].includes(it.type)?0.6*(it.marks||1):(it.marks||1);
   const lined=['short','explain','creative','long','tf'].includes(it.type)?1:0;
   q+=`<div class="ekgap" data-w="${w}" data-l="${lined}" contenteditable="false"></div>`;
@@ -11939,34 +11939,44 @@ function ekPartHtml(r,part,word){
   if(r.edited&&r.edited[part])return r.edited[part];
   return part==='key'?ekKeyHtml(r,word):ekPaperHtml(r,part,word);
 }
-// ملء الصفحات: يحاكي تقسيم الطباعة على ورق A4 (الصفوف لا تنقسم، ورأس الجدول يتكرّر)،
-// ثم يوزّع الفراغ المتبقي أسفل كل صفحة على مساحات الحل في صفوفها بحسب درجة كل مفردة.
+// ملء الصفحات: يحاكي تقسيم الطباعة على ورق A4 (الصفوف لا تنقسم، ورأس الجدول يتكرّر).
+// ٥ ديسمبر (قاعدة الأستاذ عيسى): الورقة لا تتجاوز صفحتين أبداً — إن زادت يُصغَّر الخط درجةً درجة
+// (٥٪ كل مرة، بلا حدٍّ أدنى عملي) حتى تدخل فيهما؛ وفراغ الحل يُوزَّع بالدرجة لكن بسقفٍ لكل مفردة (سطرٌ لكل درجة، وسطران على الأكثر)،
+// فيبقى أسفل الصفحة فارغاً بدل أن تتمدّد أسطر الحل لتملأه.
 function ekFill(doc){
-  const PX=96/25.4,PAGE=273*PX,SAFE=18;
+  const PX=96/25.4,PAGE=273*PX,SAFE=18,MAXP=2,LINE=30;
   doc.querySelectorAll('.ekp:not(.ekkey)').forEach(p=>{
     const gaps=[...p.querySelectorAll('.ekgap')];
     gaps.forEach(g=>{g.innerHTML='';g.style.height='0px';});
     const rows=[...p.querySelectorAll('.ekmain>tbody>tr')];if(!rows.length)return;
-    const th=(p.querySelector('.ekmain>thead')||{getBoundingClientRect:()=>({height:0})}).getBoundingClientRect().height;
-    const top0=p.getBoundingClientRect().top;
-    let start=0,shift=0;const pages=[{start:0,rows:[],bottom:0}];
-    rows.forEach(r=>{
-      const R=r.getBoundingClientRect();let t=R.top-top0+shift,bt=R.bottom-top0+shift;
-      const pg=pages[pages.length-1];
-      if(bt>pg.start+PAGE-SAFE&&pg.rows.length){start=pg.start+PAGE;shift+=start+th-t;bt=R.bottom-top0+shift;pages.push({start,rows:[],bottom:0});}
-      const cur=pages[pages.length-1];cur.rows.push(r);cur.bottom=bt;
-    });
-    const last=pages[pages.length-1];last.bottom=p.getBoundingClientRect().bottom-top0+shift;
-    if(last.bottom>last.start+PAGE-SAFE)return; // خاتمة الورقة على صفحة جديدة: نترك التخطيط كما هو
-    pages.forEach(pg=>{
+    const layout=()=>{
+      const th=(p.querySelector('.ekmain>thead')||{getBoundingClientRect:()=>({height:0})}).getBoundingClientRect().height;
+      const top0=p.getBoundingClientRect().top;
+      let shift=0;const pages=[{start:0,rows:[],bottom:0}];
+      rows.forEach(r=>{
+        const R=r.getBoundingClientRect();const t=R.top-top0+shift;let bt=R.bottom-top0+shift;
+        const pg=pages[pages.length-1];
+        if(bt>pg.start+PAGE-SAFE&&pg.rows.length){const start=pg.start+PAGE;shift+=start+th-t;bt=R.bottom-top0+shift;pages.push({start,rows:[],bottom:0});}
+        const cur=pages[pages.length-1];cur.rows.push(r);cur.bottom=bt;
+      });
+      const last=pages[pages.length-1];last.bottom=p.getBoundingClientRect().bottom-top0+shift;
+      const spill=last.bottom>last.start+PAGE-SAFE;
+      return {pages,n:pages.length+(spill?1:0),spill};
+    };
+    p.style.zoom='';
+    let L=layout();
+    for(let z=0.95;L.n>MAXP&&z>0.3;z=Math.round((z-0.05)*100)/100){p.style.zoom=z;L=layout();}
+    if(L.spill)return;
+    L.pages.forEach(pg=>{
       const extra=pg.start+PAGE-SAFE-pg.bottom;if(extra<24)return;
       const gs=pg.rows.map(r=>r.querySelector('.ekgap')).filter(Boolean);if(!gs.length)return;
       const wt=g=>g.dataset.w==null||g.dataset.w===''?1:Math.max(0,+g.dataset.w||0);
       const sum=gs.reduce((a,g)=>a+wt(g),0);if(!sum)return;
       gs.forEach(g=>{
-        const hh=Math.floor(extra*wt(g)/sum);
+        const cap=g.dataset.l==='1'?LINE*Math.min(2,Math.ceil(wt(g))):Math.round(LINE*Math.min(1.5,wt(g)));
+        const hh=Math.min(cap,Math.floor(extra*wt(g)/sum));
         g.style.height=hh+'px';
-        if(g.dataset.l==='1')g.innerHTML='<div class="ekl"></div>'.repeat(Math.floor(hh/30));
+        if(g.dataset.l==='1')g.innerHTML='<div class="ekl"></div>'.repeat(Math.floor(hh/LINE));
       });
     });
   });
