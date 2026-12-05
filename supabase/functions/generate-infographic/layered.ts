@@ -137,7 +137,7 @@ export async function layeredInfographic(admin: Any, user: Any, st: Record<strin
       e.figures?.length ? "الأشكال والأنشطة:\n- " + e.figures.slice(0, 8).join("\n- ") : "",
       e.worked_examples?.length ? "أمثلة الدرس:\n- " + e.worked_examples.slice(0, 6).map((w: Any) => `${w.problem} ← ${w.answer}`).join("\n- ") : "",
     ].filter(Boolean).join("\n\n");
-    const model = st.model_info_text || st.model_summary || "google/gemini-2.5-flash";
+    const model = st.model_info_text || st.model_summary || "google/gemini-3.5-flash-lite";
     const r = await orFetch("https://openrouter.ai/api/v1/chat/completions", {
       method: "POST",
       headers: { "Authorization": "Bearer " + apiKey, "Content-Type": "application/json", "HTTP-Referer": "https://khotati.com", "X-Title": "Khotta Layered Infographic" },

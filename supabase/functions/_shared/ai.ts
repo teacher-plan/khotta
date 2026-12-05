@@ -121,6 +121,32 @@ async function libPagesPreferR2(body: string): Promise<string> {
   return body.replace(LIB_PAGE_RE, (_m, p) => (onR2.has(p) ? R2_LIB : SB_LIB) + p);
 }
 
+
+// ══ النماذج المتقاعدة (٥ ديسمبر) ══
+// أوقف OpenRouter نموذج gemini-2.5-flash فصار كلُّ طلبٍ «ثقيل» في المساعد (ورقة عمل،
+// اختبار، خطة) أو بصورة يفشل بـ 404، وتنجح الأسئلة القصيرة لأنها على نموذجٍ آخر —
+// فبدا العطل عشوائياً. وكان النموذج نفسه افتراضيَّ عشرين دالّة. العلاج هنا لا في كل دالّة:
+//   ١) كل نموذجٍ معروفٍ تقاعدُه يُستبدل قبل الإرسال ببديله (بالسعر نفسه، ويقرأ الصور).
+//   ٢) وأيّ نموذجٍ يتقاعد مستقبلاً يردّ 404 «غير متاح» فيُعاد الطلب مرةً بالبديل الآمن،
+//      مع تحذيرٍ في السجلّ — فلا يتوقّف المعلّم أبداً بسبب نموذجٍ أوقفه المزوّد.
+export const SAFE_MODEL = "google/gemini-3.5-flash-lite";
+const RETIRED: Record<string, string> = {
+  "google/gemini-2.5-flash": SAFE_MODEL,
+};
+const MODEL_GONE = /no longer available|no endpoints found|not a valid model|model .*(not found|does not exist)|is not available/i;
+
+function swapModel(body: string, to?: string): { body: string; from?: string } {
+  try {
+    const o = JSON.parse(body);
+    if (!o || typeof o.model !== "string") return { body };
+    const from = o.model;
+    const next = to || RETIRED[from];
+    if (!next || next === from) return { body };
+    o.model = next;
+    return { body: JSON.stringify(o), from };
+  } catch { return { body }; }
+}
+
 export interface OrOpts { st?: Record<string, string>; task?: string }
 
 // بديلٌ مباشر عن fetch لنداءات OpenRouter — نفس التوقيع ونفس المخرَج،
@@ -129,6 +155,11 @@ export async function orFetch(url: string, init: RequestInit, opts?: OrOpts): Pr
   if (typeof init.body === "string" && init.body.includes("/library-files/")) {
     try { init = { ...init, body: await libPagesPreferR2(init.body) }; } catch { /* يبقى الطلب كما هو */ }
   }
+  if (typeof init.body === "string" && init.body.includes('"model"')) {
+    const sw = swapModel(init.body);
+    if (sw.from) { console.warn(`model retired: ${sw.from} → ${SAFE_MODEL}`); init = { ...init, body: sw.body }; }
+  }
+  let swapped = false;
   const keys = keyOrder(opts?.st || {}, opts?.task);
   // بلا مفاتيح في البيئة نمضي بما في الترويسة كما هي (توافقاً مع القديم)
   const pool: (string | null)[] = keys.length ? keys : [null];
@@ -138,7 +169,7 @@ export async function orFetch(url: string, init: RequestInit, opts?: OrOpts): Pr
 
   for (let ki = 0; ki < pool.length; ki++) {
     const key = pool[ki];
-    const req = key ? withKey(init, key) : init;
+    const req: RequestInit = { ...(key ? withKey(init, key) : init) };
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
       let r: Response;
       // ٢٧ نوفمبر: سقفٌ زمنيّ للنداء كله. المنصّة تقتل الدالة عند ١٥٠ ثانية
@@ -161,6 +192,21 @@ export async function orFetch(url: string, init: RequestInit, opts?: OrOpts): Pr
         continue;
       }
       if (r.ok) return r;
+      if (!swapped && (r.status === 404 || r.status === 400) && typeof init.body === "string") {
+        const txt = await r.clone().text().catch(() => "");
+        if (MODEL_GONE.test(txt)) {
+          const sw = swapModel(init.body, SAFE_MODEL);
+          if (sw.from) {
+            console.warn(`model unavailable: ${sw.from} → ${SAFE_MODEL} (${txt.slice(0, 120)})`);
+            swapped = true;
+            init = { ...init, body: sw.body };
+            const again = key ? withKey(init, key) : init;
+            Object.assign(req, again);
+            attempt--;
+            continue;
+          }
+        }
+      }
       if (keyFault(r.status) && ki < pool.length - 1) {
         console.warn(`openrouter ${r.status} على المفتاح ${ki + 1} — الانتقال إلى ${ki + 2}`);
         try { await r.text(); } catch { /* تجاهُل */ }

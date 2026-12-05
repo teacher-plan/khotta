@@ -160,9 +160,9 @@ Deno.serve(async (req) => {
     const model = wantsImgQuota
       ? imageModel
       : images.length
-      ? ensureVision(st.model_chat_vision || st.vision_model || "google/gemini-2.5-flash", "google/gemini-2.5-flash")
+      ? ensureVision(st.model_chat_vision || st.vision_model || "google/gemini-3.5-flash-lite", "google/gemini-3.5-flash-lite")
       : heavy
-      ? (st.model_chat_pro || "google/gemini-2.5-flash")
+      ? (st.model_chat_pro || "google/gemini-3.5-flash-lite")
       : (st.model_chat || st.chat_model || st.ai_model || "google/gemini-2.5-flash-lite");
 
     // المساعد عامٌّ لا متخصّصٌ تربويّ. كان تعريفه يحصره في التعليم ويأمره

@@ -57,7 +57,7 @@ Deno.serve(async (req) => {
     if (!basePath) return json({ error: "no_book" }, 400);
     if (sheetEnd - sheetStart > 39) return json({ error: "batch_too_large" }, 400);
 
-    const model = ensureVision(st.model_segment || st.seg_model || st.vision_model || "google/gemini-2.5-flash", "google/gemini-2.5-flash");
+    const model = ensureVision(st.model_segment || st.seg_model || st.vision_model || "google/gemini-3.5-flash-lite", "google/gemini-3.5-flash-lite");
 
     // روابط صور الأوراق العامة من التخزين
     const supaUrl = Deno.env.get("SUPABASE_URL")!;

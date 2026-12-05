@@ -86,7 +86,7 @@ Deno.serve(async (req) => {
       if (ex?.summary) return json({ summary: ex.summary, model: ex.model, extracted: true });
     }
 
-    const model = ensureVision(st.model_summary || st.vision_model || "google/gemini-2.5-flash", "google/gemini-2.5-flash");
+    const model = ensureVision(st.model_summary || st.vision_model || "google/gemini-3.5-flash-lite", "google/gemini-3.5-flash-lite");
 
     const hasAct = images.some((u: string) => /-ab\/p\d+\.jpg/.test(String(u)));
     const system = [
