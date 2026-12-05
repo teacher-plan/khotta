@@ -9,6 +9,7 @@
 // المرحلة الأولى: لحسابات المختبر فقط (LAB_EMAILS).
 // ════════════════════════════════════════════════════════════════
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { r2PublicUrl } from "../_shared/r2.ts";
 import { takeQuota, refundQuota, logAiCost } from "../_shared/quota.ts";
 import { parseAiJson } from "../_shared/aiJson.ts";
 import { orFetch, orErrCode } from "../_shared/ai.ts";
@@ -119,7 +120,7 @@ Deno.serve(async (req) => {
     if (sel.length !== wanted.length) return json({ error: "lesson_not_found", message: "تعذّر العثور على بعض الدروس في المنهج." }, 400);
     const { data: bs } = await admin.from("book_sources").select("*").eq("grade", String(grade)).eq("subject", SUBJECT).eq("semester", semester).eq("book_no", 1).maybeSingle();
     const { data: tg } = await admin.from("teacher_guides").select("id,base_path,page_count,offset_pages,toc").eq("grade", grade).eq("subject", SUBJECT).eq("semester", semester).maybeSingle();
-    const pub = (base: string, sheet: number) => admin.storage.from("library-files").getPublicUrl(`${base}/p${sheet}.jpg`).data.publicUrl;
+    const pub = (base: string, sheet: number) => r2PublicUrl(`library-files/${base}/p${sheet}.jpg`);
     const codeOf = (r: Any) => (String(r.lesson).match(/^\s*([0-9٠-٩]+\s*[-–]\s*[0-9٠-٩]+)/) || [])[1]?.replace(/\s/g, "").replace(/[–]/g, "-") || ar(r.sort);
     const lessonsOut: Any[] = [];
     const ranges: Record<string, [number, number]> = {};
