@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>مخطط عمل خُطّة</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600;700&display=swap">
+<style>
+/* الخطة: لوحة عُقَد على شبكة داكنة مثل الصورة التي أرسلها الأستاذ عيسى (طلبه صريح: هذا الشكل).
+   العُقد مربّعات زجاجية بأيقونات، والخطوط خضراء متوهّجة تجري فيها نبضات، والتدفّق من اليمين لليسار.
+   ثلاث لوحات: رحلة المعلّم، ما يعمل في الخلفية، لوحة الإدارة. السحب للتنقّل، القرص/العجلة للتكبير.
+   الضغط على عقدة يفتح بطاقة تفاصيلها. «شغّل» يضيء العقد بالترتيب كتشغيل سير عمل.
+   لون أيقونة العقدة يقول من يقوم بها: ذهبي أنت، أزرق النظام، أخضر المعلّم، أبيض الزائر. البرتقالي = يحتاج قرارك.
+   الشكل داكن في الوضعين عمداً لأنه المطلوب؛ الرموز معرّفة مع ذلك للوضعين. */
+:root{--bg:#070B14;--grid:rgba(120,160,220,.07);--grid2:rgba(120,160,220,.14);--ink:#E8EEF8;--ink2:#9FB0C8;--muted:#6B7C95;
+  --line:#3EE08F;--glass:rgba(255,255,255,.07);--glass-b:rgba(255,255,255,.22);--panel:#0E1524;--panel-b:#22304A;
+  --you:#F2C14E;--sys:#7FA8FF;--t:#5BE39A;--v:#E6EAF2;--gap:#FF9A4D;--cyan:#6FE3FF}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#070B14}}
+:root[data-theme="dark"]{--bg:#070B14}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--ink);font-family:'Readex Pro',system-ui,sans-serif;-webkit-font-smoothing:antialiased;touch-action:none;user-select:none;-webkit-user-select:none}
+#stage{position:fixed;inset:0;overflow:hidden;cursor:grab;
+  background:radial-gradient(ellipse at 50% 45%,#13213B 0%,#0A1120 55%,var(--bg) 100%)}
+#stage.drag{cursor:grabbing}
+#plane{position:absolute;inset:-30%;transform-origin:50% 45%;transition:transform .7s cubic-bezier(.2,.8,.2,1)}
+#stage.tilt #plane{transform:perspective(1300px) rotateX(26deg)}
+#plane::before{content:"";position:absolute;inset:0;pointer-events:none;
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px),
+  linear-gradient(var(--grid2) 1px,transparent 1px),linear-gradient(90deg,var(--grid2) 1px,transparent 1px);
+  background-size:40px 40px,40px 40px,200px 200px,200px 200px}
+#world{position:absolute;left:0;top:0;transform-origin:0 0}
+svg#wires{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+.w{fill:none;stroke:var(--line);stroke-width:2.4;opacity:.55;filter:drop-shadow(0 0 4px rgba(62,224,143,.7))}
+.w.loop{stroke-dasharray:7 7;opacity:.4}
+.pulse{fill:none;stroke:#C9FFE2;stroke-width:3;stroke-linecap:round;stroke-dasharray:2 46;animation:flow 2.2s linear infinite;opacity:.85}
+.w.lit{opacity:1;stroke-width:3}
+@keyframes flow{to{stroke-dashoffset:-48}}
+
+.node{position:absolute;width:150px;margin-left:-75px;display:flex;flex-direction:column;align-items:center;gap:9px;cursor:pointer}
+.box{position:relative;width:72px;height:72px;border-radius:16px;display:grid;place-items:center;
+  background:linear-gradient(160deg,rgba(255,255,255,.16),rgba(255,255,255,.03) 60%),rgba(20,30,52,.82);
+  border:1px solid var(--glass-b);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 10px 24px rgba(0,0,0,.55),0 0 0 1px rgba(0,0,0,.4);
+  transition:box-shadow .25s,transform .15s}
+.node:hover .box{transform:translateY(-2px)}
+.box svg{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.k-you .box{color:var(--you)}.k-sys .box{color:var(--sys)}.k-t .box{color:var(--t)}.k-v .box{color:var(--v)}
+.k-if .box{color:var(--line)}
+.trig .box{border-start-start-radius:36px;border-end-start-radius:36px;border-color:rgba(111,227,255,.9);
+  box-shadow:0 0 0 2px rgba(111,227,255,.25),0 0 22px rgba(111,227,255,.55),inset 0 0 14px rgba(111,227,255,.25)}
+.port{position:absolute;top:50%;width:9px;height:9px;margin-top:-4.5px;border-radius:50%;background:#1B2A44;border:1.5px solid var(--line)}
+.port.in{inset-inline-start:-5px}.port.out{inset-inline-end:-5px}
+.trig .port.in{display:none}
+.lbl{font-size:14px;line-height:1.5;text-align:center;color:var(--ink);text-shadow:0 1px 6px #000;max-width:150px}
+.gapb{position:absolute;top:-8px;inset-inline-end:-8px;width:22px;height:22px;border-radius:50%;background:var(--gap);color:#2A1300;
+  font-weight:700;font-size:14px;display:grid;place-items:center;box-shadow:0 0 12px rgba(255,154,77,.8)}
+.node.gap .box{border-color:rgba(255,154,77,.75)}
+.node.on .box{box-shadow:0 0 0 2px var(--line),0 0 26px rgba(62,224,143,.75),inset 0 0 16px rgba(62,224,143,.25)}
+.node.on .box::after{content:"✓";position:absolute;bottom:-8px;inset-inline-start:-8px;width:20px;height:20px;border-radius:50%;background:var(--line);color:#04210F;font-size:12px;font-weight:700;display:grid;place-items:center}
+.node.sel .box{box-shadow:0 0 0 2px #fff,0 0 30px rgba(255,255,255,.5)}
+.elbl{position:absolute;transform:translate(50%,-50%);font-size:11.5px;padding:1px 8px;border-radius:999px;background:#0B1A14;border:1px solid rgba(62,224,143,.6);color:#BFFFDC;white-space:nowrap;pointer-events:none}
+[dir=rtl] .elbl{transform:translate(50%,-50%)}
+
+/* واجهة فوق اللوحة */
+header{position:fixed;top:0;inset-inline:0;padding:max(12px,env(safe-area-inset-top)) 16px 10px;pointer-events:none;
+  background:linear-gradient(#070B14 30%,rgba(7,11,20,0))}
+header>*{pointer-events:auto}
+h1{margin:0;font-size:1.15rem;font-weight:600}
+.tabs{display:flex;gap:6px;margin-top:10px;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:none;font:inherit;font-size:.86rem;color:var(--ink2);background:rgba(255,255,255,.05);border:1px solid var(--panel-b);border-radius:999px;padding:5px 13px;cursor:pointer}
+.tabs button[aria-selected=true]{color:#04210F;background:var(--line);border-color:var(--line);font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:8px;font-size:.76rem;color:var(--ink2)}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-inline-end:5px;vertical-align:middle}
+.ctrl{position:fixed;bottom:max(16px,env(safe-area-inset-bottom));inset-inline-start:16px;display:flex;gap:8px;z-index:3}
+.ctrl button{font:inherit;font-size:.86rem;height:40px;min-width:40px;padding:0 12px;border-radius:12px;color:var(--ink);background:rgba(14,21,36,.9);border:1px solid var(--panel-b);cursor:pointer;backdrop-filter:blur(8px)}
+.ctrl button.run{background:var(--line);color:#04210F;font-weight:600;border-color:var(--line)}
+.ctrl button[aria-pressed=true]{border-color:var(--cyan);color:var(--cyan)}
+button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.hint{position:fixed;bottom:max(18px,env(safe-area-inset-bottom));inset-inline-end:16px;font-size:.75rem;color:var(--muted)}
+
+#sheet{position:fixed;inset-inline:0;bottom:0;margin:0 auto;max-width:540px;z-index:5;background:var(--panel);border:1px solid var(--panel-b);border-bottom:0;
+  border-radius:18px 18px 0 0;padding:18px 18px max(20px,env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .32s cubic-bezier(.2,.8,.2,1);
+  box-shadow:0 -12px 40px rgba(0,0,0,.6);user-select:text;-webkit-user-select:text;touch-action:auto;max-height:62vh;overflow:auto}
+#sheet.open{transform:none}
+#sheet .hd{display:flex;align-items:center;gap:12px}
+#sheet .ic{width:46px;height:46px;border-radius:12px;display:grid;place-items:center;background:rgba(255,255,255,.06);border:1px solid var(--panel-b);flex:none}
+#sheet .ic svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#sheet h2{margin:0;font-size:1.1rem;line-height:1.5}
+#sheet .who{font-size:.78rem;color:var(--ink2)}
+#sheet p{margin:12px 0 0;line-height:1.9;color:var(--ink);font-size:.95rem}
+#sheet .tech{margin-top:10px;font-size:.78rem;color:var(--muted);direction:ltr;text-align:right;word-break:break-word}
+#sheet .gapn{margin-top:12px;padding:10px 12px;border-radius:10px;background:rgba(255,154,77,.12);border:1px solid rgba(255,154,77,.45);color:#FFD2AE;font-size:.9rem;line-height:1.8}
+#sheet .x{margin-inline-start:auto;font:inherit;background:none;border:1px solid var(--panel-b);color:var(--ink2);border-radius:10px;width:36px;height:36px;cursor:pointer;font-size:18px}
+@media (prefers-reduced-motion:reduce){.pulse{animation:none;display:none}#plane{transition:none}}
+@media (max-width:520px){.legend{font-size:.72rem}.hint{display:none}.ctrl{inset-inline:16px;justify-content:space-between}}
+</style>
+</head>
+<body>
+<div id="stage" class="tilt"><div id="plane"><div id="world"><svg id="wires"></svg></div></div></div>
+
+<header>
+  <h1>مخطط عمل منصّة خُطّة</h1>
+  <div class="tabs" role="tablist">
+    <button role="tab" data-g="journey" aria-selected="true">رحلة المعلّم</button>
+    <button role="tab" data-g="auto" aria-selected="false">ما يعمل في الخلفية</button>
+    <button role="tab" data-g="admin" aria-selected="false">لوحة الإدارة</button>
+  </div>
+  <div class="legend">
+    <span><i style="background:var(--v)"></i>الزائر</span><span><i style="background:var(--sys)"></i>النظام</span>
+    <span><i style="background:var(--you)"></i>أنت</span><span><i style="background:var(--t)"></i>المعلّم</span>
+    <span><i style="background:var(--gap)"></i>يحتاج قرارك</span>
+  </div>
+</header>
+
+<div class="ctrl">
+  <button class="run" id="run">▶ شغّل</button>
+  <button id="fit" aria-label="ملاءمة الشاشة">ملاءمة</button>
+  <button id="zin" aria-label="تكبير">+</button>
+  <button id="zout" aria-label="تصغير">−</button>
+  <button id="tilt" aria-pressed="true">ثلاثي الأبعاد</button>
+</div>
+<div class="hint">اسحب للتنقّل، والعجلة للتكبير، واضغط أي عقدة لتفاصيلها</div>
+
+<aside id="sheet" aria-live="polite">
+  <div class="hd"><div class="ic" id="s-ic"></div><div><h2 id="s-t"></h2><div class="who" id="s-w"></div></div><button class="x" id="s-x" aria-label="إغلاق">×</button></div>
+  <p id="s-d"></p><div class="gapn" id="s-g" hidden></div><div class="tech" id="s-tech"></div>
+</aside>
+
+<script>
+const IC={
+pointer:'<path d="M5 3l6.5 17 2.4-7.1L21 10.5z"/>',
+globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/>',
+iff:'<path d="M12 3v18M5 6h11l3 3-3 3H5zM9 21h6"/>',
+form:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4"/>',
+db:'<ellipse cx="12" cy="5.5" rx="7.5" ry="2.8"/><path d="M4.5 5.5v13c0 1.6 3.4 2.8 7.5 2.8s7.5-1.2 7.5-2.8v-13M4.5 12c0 1.6 3.4 2.8 7.5 2.8s7.5-1.2 7.5-2.8"/>',
+send:'<path d="M21.5 3 10.5 13.5M21.5 3l-6.8 18-4.2-7.5L3 9.4z"/>',
+bell:'<path d="M6 9a6 6 0 0 1 12 0c0 6.5 2.5 8.5 2.5 8.5h-17S6 15.5 6 9M10 21h4"/>',
+chat:'<path d="M20.5 11.8A8.5 8.5 0 0 1 8 19.3L3.5 20.5l1.3-4.3a8.5 8.5 0 1 1 15.7-4.4z"/><path d="M9 10.5c.5 2 2 3.5 4.5 4.5"/>',
+wallet:'<rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18M16 14.5h2"/>',
+userplus:'<circle cx="9" cy="8" r="3.8"/><path d="M2.5 20.5c0-3.8 2.9-6 6.5-6s6.5 2.2 6.5 6M19 8v6M16 11h6"/>',
+key:'<circle cx="8" cy="15.5" r="4"/><path d="m11 12.5 9-9M16.5 7l3 3"/>',
+percent:'<path d="M19 5 5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/>',
+login:'<path d="M14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5M9.5 16.5 14 12 9.5 7.5M14 12H3"/>',
+clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
+pulse:'<path d="M2.5 12h4l2.2-5.5 4.6 11 2.2-5.5h6"/>',
+cloud:'<path d="M7 18.5a4.5 4.5 0 1 1 .9-8.9A6 6 0 0 1 19.3 11 3.8 3.8 0 0 1 18.5 18.5z"/>',
+mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 7 8.5 6 8.5-6"/>',
+refresh:'<path d="M20 12a8 8 0 1 1-2.4-5.7M20 4.5v5h-5"/>',
+layout:'<rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M3 9h18M9 21V9"/>',
+phone:'<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18h2"/>',
+chart:'<path d="M4 20V11M10 20V4M16 20v-6M2.5 20.5h19"/>',
+school:'<path d="M3 21h18M5 21V10l7-5 7 5v11M10 21v-5h4v5"/>',
+box:'<path d="m21 7.5-9-4.5-9 4.5 9 4.5zM3 7.5v9l9 4.5 9-4.5v-9M12 12v9"/>',
+msg:'<path d="M4 4h16v12H9l-5 4z"/>',
+flag:'<path d="M5 21V4h12l-2.5 4.5L17 13H5"/>',
+spark:'<path d="M12 3l2.1 6 5.9 2-5.9 2-2.1 6-2.1-6L4 11l5.9-2z"/>',
+upload:'<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>',
+sliders:'<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="15" cy="6" r="2.2"/><circle cx="8" cy="12" r="2.2"/><circle cx="16" cy="18" r="2.2"/>',
+users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-5.5 6.5-5.5s6.5 2 6.5 5.5M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.6c2 .6 3.5 2.3 3.5 5.4"/>',
+stop:'<circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/>',
+book:'<path d="M4 19.5V5a2 2 0 0 1 2-2h14v15H6a2 2 0 0 0 0 4h14"/>',
+trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/>',
+home:'<path d="M3 11 12 4l9 7M5 10v10h14V10"/>'
+};
+const WHO={you:'أنت (خطوة يدوية)',sys:'النظام (تلقائي)',t:'المعلّم',v:'الزائر',if:'نقطة تفرّع'};
+
+const G={
+journey:{nodes:[
+ ['t1',0,0,'pointer','v','زائر يفتح الرابط','يصل من إعلان أو مشاركة أو رابط مُحيل. من يفتح khotati.com وهو غير مسجّل يُحوَّل إلى صفحة الترويج، والمسجّل إلى المنصّة مباشرة.','index.html',null,1],
+ ['ref',1,0,'iff','if','في الرابط إحالة؟','إن كان في الرابط ?ref= يُحفظ رمز المُحيل ليُرفق بطلب الاشتراك وتُحسب عمولته لاحقاً.'],
+ ['refs',2,-1.05,'db','sys','حفظ رمز المُحيل','يُحفظ في المتصفّح ويُرسل مع الطلب.','khRefGet()'],
+ ['land',3,0,'globe','v','صفحة الترويج','الباقات والأسعار وآراء المعلّمين التي تنشرها من لوحتك. الأسعار تُقرأ من إعداداتك مباشرة، فما تغيّره هناك يظهر هنا فوراً.','landing.html → sub_offer()'],
+ ['plan',4,0,'iff','if','أي باقة؟','بطاقتان في صفحة الترويج، كل منهما تفتح صفحة الاشتراك بالباقة المختارة.','subscribe.html?plan=full|trainee'],
+ ['full',5,-1,'spark','v','الباقة الكاملة','كل الميزات، ومنها الاختبارات.'],
+ ['trn',5,1,'book','v','المعلّم المتدرّب','ميزانية ذكاء أقلّ تُفرض تلقائياً، والاختبارات غير متاحة.'],
+ ['form',6,0,'form','v','نموذج الاشتراك','الاسم والهاتف والمدرسة والجنس، والصفوف والشعب والمواد. إن كان للرقم حساب مفعّل يُرفض الطلب برسالة واضحة.','subscribe.html'],
+ ['save',7,0,'db','sys','حفظ الطلب معلّقاً','يُحفظ الطلب بحالة «جديد» في قائمة الطلبات، وحفظه يطلق التنبيهات الثلاثة.','submit_subscription() → pre_registrations'],
+ ['tg',8,-1.2,'send','sys','تيليجرام','رسالة فيها بيانات المعلّم ورابط ترحيب جاهز بواتساب.','registration-notifier'],
+ ['push',8,0,'bell','sys','إشعار هاتفك','من جرس لوحة الإدارة، على كل جهاز شغّلت فيه التنبيهات.','c1-push mode:reg'],
+ ['wain',8,1.2,'chat','v','واتساب من المعلّم','تُفتح محادثة واتساب خُطّة برسالة جاهزة فيها الباقة والسعر والصفوف.'],
+ ['ask',9,0,'wallet','you','طلب الدفع','الاشتراكات والإحالات ← الطلب ← «طلب الدفع». يفتح واتساب برسالة الدفع، وتصبح حالة الطلب «طُلب الدفع».','admin_mark_payment_requested()'],
+ ['paid',10,0,'iff','if','وصل المبلغ؟','تتحقّق أنت من وصول التحويل؛ لا توجد بوابة دفع.'],
+ ['fol',11,1.3,'clock','you','متابعة الطلب','يبقى الطلب في تصنيف «طُلب الدفع» حتى تحسمه.',null,'لا تذكير تلقائي بالطلبات العالقة. راجع تصنيف «طُلب الدفع» يومياً، وما مضى عليه أكثر من ٣ أيام تابعه بالواتساب.'],
+ ['act',11,0,'userplus','you','تم الدفع: إنشاء الحساب','ضغطة واحدة تنشئ: حساب دخول برقم الهاتف وكلمة مرور، والباقة وتاريخ الانتهاء، وملف المعلّم بصفوفه وشعبه.','admin_activate_subscription() → auth + allowed_emails + cycle1_profiles'],
+ ['wact',12,-1,'chat','you','رسالة التفعيل','يُفتح واتساب برسالة فيها اسم الدخول وكلمة المرور ورابط المنصّة وفيديو الشرح، وترسلها أنت بضغطة.'],
+ ['com',12,1,'percent','sys','عمولة المُحيل','تُحسب حسب الباقة وتظهر في صفحة الإحالات مع المصروف والمتبقّي.'],
+ ['pd',13,-1.45,'bell','sys','تنبيهات يومية','صباحاً ٦:٣٠ ومساءً ٧:٣٠، وقبل كل حصة بخمس دقائق، وعند جاهزية تحضير أو وصول رسالة منك.','c1-push'],
+ ['login',13,0,'login','t','أول دخول والإعداد','يدخل من cycle1.html، المنصّة لكل الصفوف ١–١٢، ويكمل المعالج الجدول والتوقيت.','cycle1.html'],
+ ['use',14,0,'layout','t','الاستعمال اليومي','الخطة، يومي، الاستوديو، الطلاب، فهيم، الإنجاز، الاختبارات (للباقة الكاملة)، المكتبة، المخزن المشترك، الحجوزات، الرسائل، نور.'],
+ ['reset',14,1.45,'key','t','نسي كلمة المرور','رابط «نسيت كلمة المرور» يرسل بريداً إلى بريد الحساب.','request-password-reset / reset-teacher-password','بريد مشتركي الواتساب هو رقم الهاتف@khotati.com، وهو غير حقيقي فلا يصلهم شيء. الحلّ الآن أن تعيدها أنت من صفحة «المعلّمون». يمكن إضافة استعادة عبر الواتساب.'],
+ ['exp',15,0,'iff','if','انتهى الاشتراك؟','يُقارن تاريخ الانتهاء في كل دخول.','allowed_emails.expires_at → check_my_account_status'],
+ ['stop',16,0,'stop','sys','إيقاف الدخول','تظهر للمعلّم رسالة «انتهت صلاحية حسابك» بدل المنصّة.'],
+ ['ren',17,0,'refresh','you','تذكير التجديد','ترسله من «المعلّمون» ← رحلة المعلّمين، بقالب «تجديد الاشتراك»، ثم يعود الطلب إلى طلب الدفع.',null,'لا تذكير تلقائي بالتجديد للمشتركين المدفوعين. البريد التلقائي قبل الانتهاء خاصّ بالتجارب ولا يصل لبريد رقم الهاتف. يمكن إضافة إشعار داخل المنصّة قبل ١٤ يوماً وقائمة أسبوعية لك.']
+],edges:[
+ ['t1','ref'],['ref','refs','نعم'],['ref','land','لا'],['refs','land'],['land','plan'],['plan','full','الكاملة'],['plan','trn','المتدرّب'],
+ ['full','form'],['trn','form'],['form','save'],['save','tg'],['save','push'],['save','wain'],['tg','ask'],['push','ask'],['wain','ask'],
+ ['ask','paid'],['paid','act','نعم'],['paid','fol','لا'],['fol','ask','',1],['act','wact'],['act','com'],['wact','login'],
+ ['login','use'],['login','reset'],['pd','use'],['use','exp'],['exp','stop','نعم'],['exp','use','لا',1],['stop','ren'],['ren','ask','تجديد',1]
+]},
+auto:{nodes:[
+ ['k5',0,-3.3,'clock','sys','كل ٥ دقائق','جدول زمني في قاعدة البيانات.','cron: agent-health-check',null,1],
+ ['hc',1,-3.3,'pulse','sys','فحص صحة النظام','يتأكّد أن الدوالّ والقاعدة والتخزين تعمل.','system-health-check'],
+ ['bad',2,-3.3,'iff','if','خلل؟','إن وجد مشكلة يرسل تنبيهاً، وإلا لا شيء.'],
+ ['k30',0,-2.2,'clock','sys','كل ٣٠ دقيقة','','cron: agent-file-processor',null,1],
+ ['fp',1,-2.2,'db','sys','معالجة الملفات العالقة','يكمل الكتب والتحضيرات التي توقّفت في منتصفها.','file-processor-monitor'],
+ ['k6',0,-1.1,'clock','sys','كل ٦ ساعات','','cron: agent-credit-monitor',null,1],
+ ['cr',1,-1.1,'wallet','sys','مراقبة رصيد الذكاء','يقرأ رصيد OpenRouter.','credit-monitor'],
+ ['low',2,-1.1,'iff','if','الرصيد منخفض؟','يرسل تنبيهاً قبل أن ينفد الرصيد فتتوقّف ميزات الذكاء.'],
+ ['kd',0,0,'clock','sys','يومياً ٥ مساءً','','cron: agent-daily-summary',null,1],
+ ['sum',1,0,'chart','sys','الملخّص اليومي','أرقام اليوم: التسجيلات والاستعمال والأخطاء.','daily-summary'],
+ ['alert',3.4,-1.6,'send','you','تيليجرام','كل تنبيهات الخلفية تصلك هنا.'],
+ ['kp',0,1.1,'clock','sys','٦:٣٠ ص و٧:٣٠ م','أيام الدوام صباحاً، وليالي ما قبل الدوام مساءً.','cron: c1-push-morning / c1-push-evening',null,1],
+ ['c1p',1,1.1,'bell','sys','إشعار الصباح والمساء','حصص اليوم، وتذكير بتحضير الغد.','c1-push'],
+ ['km',0,2.2,'clock','sys','كل دقيقة أيام الدوام','','cron: c1-push-period',null,1],
+ ['per',1,2.2,'bell','sys','تذكير الحصة','قبل بداية كل حصة بخمس دقائق حسب توقيت مدرسة المعلّم.','c1_period_tick()'],
+ ['ph',3.4,1.65,'phone','t','هواتف المعلّمين','لمن شغّل التنبيهات من المنصّة.'],
+ ['kr',0,3.3,'db','v','طلب اشتراك جديد','لحظة حفظ أي طلب.','trigger: trg_notify_new_registration',null,1],
+ ['n1',1,3.3,'send','sys','تيليجرام + هاتفك','رسالة تيليجرام وإشعار هاتف الإدارة معاً.','registration-notifier + c1-push mode:reg'],
+ ['kw',0,4.4,'clock','sys','أسبوعياً، فجر الإثنين','','GitHub: mirror-storage-r2',null,1],
+ ['mir',1,4.4,'cloud','sys','مرآة التخزين','أي ملف في Supabase ناقص في R2 يُنسخ إليه.'],
+ ['r2',2,4.4,'cloud','sys','files.khotati.com','ملفات المعلّمين كلها هنا (Cloudflare R2). المكتبة باقية في Supabase ونقلها مؤجّل بقرارك.'],
+ ['kg',0,5.5,'upload','you','دمج في main','بعد موافقتك على المعاينة.','GitHub push → main',null,1],
+ ['dep',1,5.5,'upload','sys','نشر الموقع والدوالّ','ينشر الصفحات، والدوالّ المعدّلة، ويبني نسخة التجربة.','deploy / deploy-functions / build-demo'],
+ ['site',2,5.5,'globe','v','khotati.com','الموقع المنشور.'],
+ ['kn',0,6.6,'clock','sys','يومياً ٧:٣٠ صباحاً','','cron: ops-prune-monitoring',null,1],
+ ['pr',1,6.6,'trash','sys','تنظيف السجلات','يحذف سجلات المراقبة القديمة حفاظاً على حجم القاعدة في الخطة المجانية.']
+],edges:[
+ ['k5','hc'],['hc','bad'],['bad','alert','نعم'],['k30','fp'],['k6','cr'],['cr','low'],['low','alert','نعم'],['kd','sum'],['sum','alert'],
+ ['kp','c1p'],['c1p','ph'],['km','per'],['per','ph'],['kr','n1'],['kw','mir'],['mir','r2'],['kg','dep'],['dep','site'],['kn','pr']
+]},
+admin:{nodes:[
+ ['adm',0,0,'layout','you','لوحة الإدارة','manager.html، تفتح ببريد الإدارة فقط. القائمة الجانبية فيها إحدى عشرة صفحة.','manager.html',null,1],
+ ['a1',1,-4.6,'home','you','الرئيسية','ملخّص اليوم وجرس التنبيهات. افتحها كل يوم.'],
+ ['a2',1,-3.68,'chart','you','تحليلات المنصّة','الاستعمال والنشاط والميزات الأكثر طلباً. أسبوعياً.'],
+ ['a3',1,-2.76,'users','you','المعلّمون','إضافة معلّم يدوياً بسعر خاص، الحسابات، إعادة كلمة المرور، رحلة المعلّمين ومراسلة كل فئة.'],
+ ['a4',1,-1.84,'wallet','you','الاشتراكات والإحالات','الطلبات (جديد، طُلب الدفع، مُفعّل)، الأسعار والعروض والعمولات في مكان واحد، المُحيلون ومستحقّاتهم. عند كل طلب جديد.'],
+ ['a5',1,-0.92,'school','you','المدارس وحسابات الإدارة','إنشاء حساب مدرسة وربط معلّميها.'],
+ ['a6',1,0,'box','you','المخزن المشترك','ملفات الدروس المشتركة لكل المعلّمين.'],
+ ['a7',1,0.92,'msg','you','المراسلات والاستبيانات','رسائل تظهر للمعلّم عند دخوله، والاستبيانات، والتقييمات والآراء.'],
+ ['a8',1,1.84,'flag','you','أنواع المخالفات','قائمة المخالفات السلوكية التي يختار منها المعلّمون. نادراً.'],
+ ['a9',1,2.76,'cloud','you','التخزين ورصيد الذكاء','مساحة Supabase وR2، ورصيد OpenRouter. أسبوعياً.'],
+ ['a10',1,3.68,'pulse','you','صحة النظام والتشغيل','حالة الدوالّ والأخطاء ومساعد التشغيل. عند تنبيه خلل.'],
+ ['a11',1,4.6,'sliders','you','إعدادات الذكاء الاصطناعي','النماذج، وحدود كل باقة لكل ميزة، والكتب، والألعاب.'],
+ ['o1',2.2,-4.6,'bell','sys','تنبيه كل طلب جديد','شغّله من الجرس على كل جهاز تريد أن يصله.'],
+ ['o2',2.2,-3.2,'key','you','إعادة كلمة المرور','الطريق الوحيد اليوم لمشتركي الواتساب.',null,'بريدهم غير حقيقي، فلا تصلهم رسالة الاستعادة. انظر عقدة «نسي كلمة المرور» في رحلة المعلّم.'],
+ ['o3',2.2,-2.3,'refresh','you','رحلة المعلّمين','من لم يدخل بعد التفعيل، ومن يقترب انتهاؤه، وقالب «تجديد الاشتراك».',null,'التذكير بالتجديد يدوي من هنا فقط.'],
+ ['o4',2.2,-1.4,'userplus','you','طلب الدفع والتفعيل','«طلب الدفع» ثم «تم الدفع» وإرسال رسالة التفعيل.'],
+ ['o5',2.2,-0.5,'school','sys','school.html','صفحة إدارة المدرسة: متابعة معلّميها، الشعار، المساعد المدرسي.'],
+ ['o6',2.2,0.92,'globe','v','آراء على صفحة الترويج','ما تنشره من التقييمات يظهر للزوار.'],
+ ['o7',2.2,4.6,'book','t','حدود كل باقة','ما يُفرض على المعلّم عند استعمال كل ميزة ذكاء.']
+],edges:[
+ ['adm','a1'],['adm','a2'],['adm','a3'],['adm','a4'],['adm','a5'],['adm','a6'],['adm','a7'],['adm','a8'],['adm','a9'],['adm','a10'],['adm','a11'],
+ ['a1','o1'],['a3','o2'],['a3','o3'],['a4','o4'],['a5','o5'],['a7','o6'],['a11','o7']
+]}
+};
+
+const CX=190,CY=132,stage=document.getElementById('stage'),world=document.getElementById('world'),wires=document.getElementById('wires');
+let cur='journey',nodes={},view={x:0,y:0,s:1},running=0;
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function svgIc(k){return '<svg viewBox="0 0 24 24" aria-hidden="true">'+IC[k]+'</svg>'}
+function build(name){
+  cur=name;const g=G[name];world.querySelectorAll('.node,.elbl').forEach(e=>e.remove());wires.innerHTML='';nodes={};
+  const maxC=Math.max(...g.nodes.map(n=>n[1]));
+  g.nodes.forEach(n=>{
+    const [id,c,r,ic,who,t,d,tech,gap,trig]=n;const x=(maxC-c)*CX+120,y=r*CY+400;
+    const el=document.createElement('div');el.className='node k-'+who+(trig?' trig':'')+(gap?' gap':'');
+    el.style.left=x+'px';el.style.top=(y-36)+'px';el.tabIndex=0;el.setAttribute('role','button');el.setAttribute('aria-label',t);
+    el.innerHTML='<div class="box"><span class="port in"></span>'+svgIc(ic)+'<span class="port out"></span>'+(gap?'<span class="gapb">!</span>':'')+'</div><div class="lbl">'+t+'</div>';
+    el.addEventListener('click',()=>{if(!moved)open(id)});
+    el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open(id)}});
+    world.appendChild(el);nodes[id]={el,x,y,n};
+  });
+  const ns='http://www.w3.org/2000/svg';
+  g.edges.forEach(([a,b,l,loop])=>{
+    const A=nodes[a],B=nodes[b];const o={x:A.x-41,y:A.y},i={x:B.x+41,y:B.y};let d,mid;
+    if(loop){const h=Math.max(A.y,B.y)+150+Math.abs(o.x-i.x)*.05;
+      d=`M${o.x} ${o.y} C${o.x-110} ${o.y} ${o.x-60} ${h} ${(o.x+i.x)/2} ${h} S${i.x+110} ${i.y} ${i.x} ${i.y}`;mid={x:(o.x+i.x)/2,y:h};}
+    else{const dx=Math.max(50,(o.x-i.x)*.5);d=`M${o.x} ${o.y} C${o.x-dx} ${o.y} ${i.x+dx} ${i.y} ${i.x} ${i.y}`;
+      mid={x:(o.x+i.x)/2,y:(o.y+i.y)/2};}
+    const p=document.createElementNS(ns,'path');p.setAttribute('d',d);p.setAttribute('class','w'+(loop?' loop':''));p.dataset.a=a;p.dataset.b=b;wires.appendChild(p);
+    if(!loop&&!reduce){const q=document.createElementNS(ns,'path');q.setAttribute('d',d);q.setAttribute('class','pulse');q.style.animationDelay=(-Math.random()*2)+'s';wires.appendChild(q);}
+    if(l){const e=document.createElement('div');e.className='elbl';e.textContent=l;e.style.left=mid.x+'px';e.style.top=mid.y+'px';e.style.transform='translate(-50%,-50%)';world.appendChild(e);}
+  });
+  document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.g===name));
+  closeSheet();fit();
+}
+function bounds(){const v=Object.values(nodes);const xs=v.map(n=>n.x),ys=v.map(n=>n.y);
+  return{x0:Math.min(...xs)-95,x1:Math.max(...xs)+95,y0:Math.min(...ys)-60,y1:Math.max(...ys)+90}}
+function apply(){world.style.transform=`translate(${view.x}px,${view.y}px) scale(${view.s})`}
+function planeRect(){return document.getElementById('plane').getBoundingClientRect()}
+function fit(all){
+  const b=bounds(),W=innerWidth,H=innerHeight,offX=W*.3,offY=H*.3;
+  const top=150,bot=80,availH=H-top-bot,availW=W-24;
+  const sAll=Math.min(availW/(b.x1-b.x0),availH/(b.y1-b.y0),1.1);
+  const tall=(b.y1-b.y0)>(b.x1-b.x0)*.8&&W>=700;
+  let s=(all===true||tall)?sAll:Math.max(sAll,W<700?.8:.85);
+  view.s=s;
+  if((b.x1-b.x0)*s>availW)view.x=offX+W-16-b.x1*s; else view.x=offX+W/2-((b.x0+b.x1)/2)*s;
+  view.y=offY+top+availH/2-((b.y0+b.y1)/2)*s;apply();
+}
+function zoom(f,cx,cy){const r=planeRect();cx=cx??innerWidth/2;cy=cy??innerHeight/2;
+  const px=(cx-r.left)*(document.getElementById('plane').offsetWidth/r.width),py=(cy-r.top)*(document.getElementById('plane').offsetHeight/r.height);
+  const ns=Math.min(2.2,Math.max(.2,view.s*f));const k=ns/view.s;view.x=px-(px-view.x)*k;view.y=py-(py-view.y)*k;view.s=ns;apply();}
+
+/* السحب والقرص */
+const pts=new Map();let moved=false,start=null,pinch=null;
+stage.addEventListener('pointerdown',e=>{if(e.target.closest('#sheet'))return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=false;
+  if(pts.size===1)start={x:e.clientX,y:e.clientY,vx:view.x,vy:view.y};
+  if(pts.size===2){const[a,b]=[...pts.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y),s:view.s};}
+});
+addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pts.size===2&&pinch){const[a,b]=[...pts.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);zoom(pinch.s*(d/pinch.d)/view.s,(a.x+b.x)/2,(a.y+b.y)/2);moved=true;return;}
+  if(start){const dx=e.clientX-start.x,dy=e.clientY-start.y;if(Math.abs(dx)+Math.abs(dy)>6){moved=true;stage.classList.add('drag');}
+    if(moved){const f=stage.classList.contains('tilt')?1.25:1;view.x=start.vx+dx*f;view.y=start.vy+dy*f;apply();}}
+});
+function up(e){pts.delete(e.pointerId);if(pts.size<2)pinch=null;if(!pts.size){start=null;stage.classList.remove('drag');setTimeout(()=>moved=false,0);}}
+addEventListener('pointerup',up);addEventListener('pointercancel',up);
+stage.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY<0?1.12:1/1.12,e.clientX,e.clientY)},{passive:false});
+
+/* بطاقة التفاصيل */
+const sheet=document.getElementById('sheet');
+function open(id){const n=nodes[id].n;Object.values(nodes).forEach(o=>o.el.classList.toggle('sel',o===nodes[id]));
+  const col={you:'var(--you)',sys:'var(--sys)',t:'var(--t)',v:'var(--v)',if:'var(--line)'}[n[4]];
+  document.getElementById('s-ic').innerHTML=svgIc(n[3]);document.getElementById('s-ic').style.color=col;
+  document.getElementById('s-t').textContent=n[5];document.getElementById('s-w').textContent=WHO[n[4]];
+  const dd=document.getElementById('s-d');dd.textContent=n[6]||'';dd.hidden=!n[6];
+  document.getElementById('s-tech').textContent=n[7]||'';
+  const g=document.getElementById('s-g');g.hidden=!n[8];g.textContent=n[8]?'يحتاج قرارك: '+n[8]:'';
+  sheet.classList.add('open');}
+function closeSheet(){sheet.classList.remove('open');Object.values(nodes).forEach(o=>o.el.classList.remove('sel'))}
+document.getElementById('s-x').onclick=closeSheet;
+addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
+
+/* تشغيل: تضيء العقد بترتيب التدفّق */
+document.getElementById('run').onclick=async()=>{
+  const my=++running,g=G[cur];Object.values(nodes).forEach(o=>o.el.classList.remove('on'));wires.querySelectorAll('.w').forEach(w=>w.classList.remove('lit'));
+  const out={};g.edges.forEach(([a,b,,loop])=>{if(!loop)(out[a]=out[a]||[]).push(b)});
+  const indeg={};g.edges.forEach(([a,b,,loop])=>{if(!loop)indeg[b]=(indeg[b]||0)+1});
+  let layer=g.nodes.filter(n=>!indeg[n[0]]).map(n=>n[0]);const seen=new Set();
+  while(layer.length&&my===running){
+    layer.forEach(id=>{seen.add(id);nodes[id].el.classList.add('on');
+      wires.querySelectorAll('.w').forEach(w=>{if(w.dataset.b===id&&seen.has(w.dataset.a))w.classList.add('lit')});});
+    await new Promise(r=>setTimeout(r,reduce?60:420));
+    const nx=new Set();layer.forEach(id=>(out[id]||[]).forEach(b=>{if(!seen.has(b))nx.add(b)}));layer=[...nx];
+  }
+};
+document.getElementById('fit').onclick=()=>fit(true);
+document.getElementById('zin').onclick=()=>zoom(1.2);
+document.getElementById('zout').onclick=()=>zoom(1/1.2);
+const tb=document.getElementById('tilt');
+tb.onclick=()=>{const on=stage.classList.toggle('tilt');tb.setAttribute('aria-pressed',on)};
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>build(b.dataset.g));
+addEventListener('resize',()=>fit());
+build('journey');
+</script>
+</body>
+</html>
