@@ -16,6 +16,7 @@ import { SPEC_MATH, WRITING, MATH_RULES } from "./spec.ts";
 import { validate, SUBJECT, OTHER, ar, band } from "./validate.ts";
 import { isServiceRoleRequest } from "../_shared/adminGuard.ts";
 import { readCache, bookKey, guideKey, bookExtract, guideContextFor, EXTRACT_VERSION } from "../_shared/lessonExtract.ts";
+import { srcKey, VERSIONS } from "../_shared/lessonSource.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -201,6 +202,9 @@ Deno.serve(async (req) => {
     const within = <T,>(pr: Promise<T>, ms: number, dflt: T) => Promise.race([pr.catch(() => dflt), new Promise<T>((res) => setTimeout(() => res(dflt), ms))]);
     const texts = await Promise.all(sel.map(async (r) => {
       const cur = { ...r, semester };
+      // «نسخة الاختبار» من مصدر الدرس (٥ ديسمبر) تكفي وحدها: الكتاب والدليل وبذور أسئلةٍ مدقّقة
+      const ev: Any = await readCache(admin, srcKey(r.id, "exam"));
+      if (ev && ev.v === VERSIONS.exam && ev.data) return { ev: ev.data, bx: null, gx: null };
       let bx: Any = await readCache(admin, bookKey(r.id));
       if (!(bx && bx.v === EXTRACT_VERSION && bx.exam)) {
         bx = await within(bookExtract(admin, st, apiKey, cur, (bookImgs[r.id] || []).map((x) => x.url), { grade, subject: SUBJECT, userId: user.id }), 70_000, null);
@@ -210,14 +214,15 @@ Deno.serve(async (req) => {
         const t = await within(guideContextFor(admin, st, apiKey, String(grade), SUBJECT, r.unit, r.lesson, semester), 60_000, "");
         try { gx = t ? JSON.parse(t) : null; } catch { gx = null; }
       }
-      return { bx: bx && bx.exam ? bx : null, gx };
+      return { ev: null, bx: bx && bx.exam ? bx : null, gx };
     }));
     const images: { url: string; tag: string }[] = [];
     sel.forEach((r, i) => {
+      if (texts[i].ev) return;
       if (!texts[i].bx) images.push(...(bookImgs[r.id] || []).slice(0, perBook));
       if (!texts[i].gx) images.push(...(guideImgs[r.id] || []));
     });
-    const textLessons = texts.filter((t) => t.bx).length;
+    const textLessons = texts.filter((t) => t.bx || t.ev).length, srcLessons = texts.filter((t) => t.ev).length;
 
     const bg = kind === "short_test" ? tool.by_grade[band(grade, tool.by_grade)] : null;
     const calc = kind === "short_test" ? (tool.calculator[band(grade, tool.calculator)] ? "يُسمح بالآلة الحاسبة." : "لا آلة حاسبة: أعداد تُحسب ذهنياً أو كتابياً بسرعة.") : "";
@@ -237,6 +242,7 @@ Deno.serve(async (req) => {
       "كتابة الرموز في الرياضيات:\n" + MATH_RULES,
       "المرفق لكل درس: مستخلص نصّي أمين لصفحاته من كتاب الطالب (الأهداف، القواعد، الأمثلة المحلولة، التمارين بنصّها، الأشكال)، ومستخلص دليل المعلم (الأهداف برموزها، الأخطاء الشائعة، التمارين)؛ وقد تُرفق صور الصفحات لدرسٍ لم يُستخلص بعد. ابنِ المفردات منها وفي حدود أهدافها، ولا تنسخ تمريناً أو مثالاً حرفياً — غيّر الأعداد والسياق.",
       bankUsed ? "نماذج امتحانات الوزارة النهائية المرفقة لكل درس (بنماذج إجابتها المعتمدة): حاكِ أسلوب صياغتها ومستوى صعوبتها وطريقة توزيع درجاتها وإرشادات تصحيحها، وابنِ مفرداتك على مهارات الدرس نفسها. لا تنقل مفردةً منها ولا تعيد صياغتها بالأعداد نفسها: سياقٌ جديد وأعدادٌ جديدة دائماً." : "",
+      srcLessons ? "«نسخة الاختبار» لكل درس فيها بذور أسئلة (seeds) محلولة ومدقّقة على أسلوب الوزارة، كلٌّ بهدفه وصعوبته: اختر لكل مفردة في الشبكة البذرة الأنسب لنوعها وهدفها وصعوبتها، ثم اكتبها بأعداد وسياق جديدين وحلّها من جديد؛ ولك أن تبني مفردةً من فكرة الكتاب إن لم تناسبها بذرة. لا تكرّر بذرةً في النموذجين بالأعداد نفسها." : "",
       "رمز الهدف في objective: انقله من objectives في المستخلص (الدليل ثم الكتاب) كما هو؛ وإن لم يوجد رمز فاكتب نصّ الهدف بلا رمز. لا تخترع رمزاً أبداً.",
       "الورقة تُطبع في صفحتين على الأكثر دائماً (قاعدة الأستاذ عيسى): نصوص المفردات موجزة بلا حشو، وحقل lines للمفردة ولكل جزء ١ (سطرٌ واحد للإجابة) أو ٢ لحلٍّ بخطوات، ولا يتجاوز ٢ أبداً.",
       "حلّ كل مفردة بنفسك قبل كتابتها وتأكّد: إجابة واحدة صحيحة، وكل بديل خاطئ خاطئٌ فعلاً، والإرشادات أعداد صحيحة.",
@@ -252,6 +258,7 @@ Deno.serve(async (req) => {
     const content: Any[] = [{ type: "text", text: userText }];
     sel.forEach((r, i) => {
       const l = lessonsOut[i], t = texts[i];
+      if (t.ev) content.push({ type: "text", text: `══ الدرس ${l.code} ${l.title} — نسخة الاختبار (من الكتاب ودليل المعلم، مع بذور أسئلة مدقّقة):\n${JSON.stringify(t.ev).slice(0, 22000)}` });
       if (t.bx) content.push({ type: "text", text: `══ الدرس ${l.code} ${l.title} — مستخلص كتاب الطالب (ص ${l.pages}):\n${JSON.stringify(t.bx.exam).slice(0, 14000)}` });
       if (t.gx) content.push({ type: "text", text: `══ الدرس ${l.code} — مستخلص دليل المعلم:\n${JSON.stringify(t.gx).slice(0, 8000)}` });
       const bk = bankBy[r.id];
@@ -300,7 +307,7 @@ Deno.serve(async (req) => {
       grid: gridName || null, plan: planOn ? plan : null, lessons: lessonsOut, forms: { "أ": ex.forms["أ"], "ب": ex.forms["ب"] },
       tool: { name: tool.name, total: tool.total, duration: tool.duration_short || tool.duration_text, rules: tool.rules, answer_key_columns: tool.answer_key_columns || null, ao: tool.ao, level: tool.level },
       calculator: kind === "short_test" ? !!tool.calculator[band(grade, tool.calculator)] : false,
-      document: SPEC_MATH.document, model, pages_used: images.length, text_lessons: textLessons, bank_used: bankUsed,
+      document: SPEC_MATH.document, model, pages_used: images.length, text_lessons: textLessons, src_lessons: srcLessons, bank_used: bankUsed,
       check: { ok: !errs.length, errors: errs },
     };
     return json(out);
