@@ -64,7 +64,8 @@ Deno.serve(async (req) => {
     const { data: stRows } = await admin.from("ai_settings").select("key,value");
     const st: Record<string, string> = {};
     (stRows || []).forEach((x: { key: string; value: string }) => { st[x.key] = x.value; });
-    const model = String(b.model || st.model_exam_khotta || "google/gemini-3.1-pro-preview");
+    // التفريغ قراءةٌ أمينة لا تأليف: نموذجٌ سريع بتفكيرٍ قليل يكفي ويبقى دون مهلة الدالة (~١٢٥ث)
+    const model = String(b.model || st.model_exam_bank || "google/gemini-3.8-flash");
 
     const content: Any[] = [{ type: "text", text: `${m.subject} — الصف ${m.grade} — ${m.semester} — ${m.year}${m.governorate ? " — " + m.governorate : ""}${m.session ? " — " + m.session : ""}` }];
     qi.forEach((u, i) => { content.push({ type: "text", text: `أسئلة ص${i + 1}` }); content.push({ type: "image_url", image_url: { url: u } }); });
@@ -72,7 +73,7 @@ Deno.serve(async (req) => {
     const r = await orFetch("https://openrouter.ai/api/v1/chat/completions", {
       method: "POST",
       headers: { "Authorization": "Bearer " + apiKey, "Content-Type": "application/json", "HTTP-Referer": "https://khotati.com", "X-Title": "Khotta exam-bank" },
-      body: JSON.stringify({ model, messages: [{ role: "system", content: PROMPT }, { role: "user", content }], temperature: 0.1, max_tokens: 20000, response_format: { type: "json_object" } }),
+      body: JSON.stringify({ model, messages: [{ role: "system", content: PROMPT }, { role: "user", content }], temperature: 0.1, max_tokens: 20000, reasoning: { effort: "low" }, response_format: { type: "json_object" } }),
     }, { st, task: "exam-bank" });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) {
