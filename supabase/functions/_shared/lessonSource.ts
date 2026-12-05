@@ -20,8 +20,8 @@ import { readCache, guideContextFor } from "./lessonExtract.ts";
 // deno-lint-ignore no-explicit-any
 type Any = any;
 export type SrcKind = "exam" | "games" | "prep" | "summary";
-export const MASTER_VERSION = 1;
-export const VERSIONS: Record<SrcKind, number> = { exam: 2, games: 2, prep: 2, summary: 2 };
+export const MASTER_VERSION = 2; // ٢: القراءة بنموذج قوي (Pro) باتفاق الأستاذ عيسى
+export const VERSIONS: Record<SrcKind, number> = { exam: 3, games: 3, prep: 3, summary: 3 };
 export const srcKey = (curId: number | string, part: "master" | SrcKind) => `lesson-src/${curId}/${part}.json`;
 
 const BUCKET = "library-files";
@@ -65,7 +65,7 @@ export async function buildMaster(admin: Any, st: Record<string, string>, apiKey
   }
   if (!images.length) return null;
   const actN = images.filter((u) => /-ab\/p\d+\.jpg/.test(String(u))).length;
-  const model = ensureVision(st.model_lesson_master || "google/gemini-3.8-flash", "google/gemini-3.8-flash");
+  const model = ensureVision(st.model_lesson_master || "google/gemini-3.1-pro-preview", "google/gemini-3.1-pro-preview");
   const system = [
     "أنت تنسخ صفحات درسٍ واحد من كتابٍ مدرسي معتمد في سلطنة عُمان نسخاً أميناً كاملاً. هذه النسخة هي المصدر الوحيد الذي ستُكتب منه الاختبارات والألعاب والتحضير والملخّصات للمنصّة كلها، فأي نقصٍ أو خطأ فيها ينتقل إلى كل شيء.",
     `الدرس المقصود: «${cur.lesson}» من «${cur.unit}». الصفحات قد تحوي أجزاءً من دروسٍ مجاورة: تجاهلها تماماً.`,
@@ -181,7 +181,7 @@ async function bankExemplars(admin: Any, curId: number | string): Promise<Any[]>
 // تدقيقٌ مستقل للبذور: نموذجٌ ثانٍ يحلّ كل بذرة بنفسه ثم يحكم؛ تُحذف التي يخالفها أو التي لها أكثر من إجابة
 async function verifySeeds(admin: Any, st: Record<string, string>, apiKey: string, userId: string | undefined, seeds: Any[], subject: string): Promise<{ kept: Any[]; dropped: Any[] }> {
   if (!seeds.length) return { kept: [], dropped: [] };
-  const model = st.model_lesson_verify || "google/gemini-3.8-flash";
+  const model = st.model_lesson_verify || "google/gemini-3.1-pro-preview";
   const list = seeds.map((s, i) => ({ i, stem: s.stem, parts: s.parts, choices: s.choices, figure: s.figure, proposed: s.answer, steps: s.steps }));
   const r = await chat(admin, st, apiKey, userId, "lesson-verify", {
     model, temperature: 0, max_tokens: 8000, response_format: { type: "json_object" }, reasoning: { effort: "medium" },
@@ -202,7 +202,7 @@ async function verifySeeds(admin: Any, st: Record<string, string>, apiKey: strin
 
 export async function deriveVersion(admin: Any, st: Record<string, string>, apiKey: string, cur: Any, master: Any, kind: SrcKind,
   meta: { grade: string | number; subject: string; userId?: string }): Promise<Any | null> {
-  const model = st.model_lesson_versions || "google/gemini-3.8-flash";
+  const model = st.model_lesson_versions || "google/gemini-3.1-pro-preview";
   const ctx: Any[] = [{ type: "text", text: `الصف: ${meta.grade} | المادة: ${meta.subject} | الوحدة: ${cur.unit} | الدرس: ${cur.lesson}` },
     { type: "text", text: "══ النسخة الأمّ (صفحات الكتاب منقولة حرفياً):\n" + JSON.stringify(master.data) }];
   if (master.guide) ctx.push({ type: "text", text: "══ مستخلص دليل المعلم:\n" + JSON.stringify(master.guide).slice(0, 12000) });
