@@ -6615,6 +6615,12 @@ if(!KH_DEMO)(function(){
     if(t&&t.tagName==='IMG'&&t.src&&t.src.indexOf(KH_R2)===0&&!t.dataset.khFb){
       t.dataset.khFb='1';t.src=SUPABASE_URL+'/storage/v1/object/public/'+t.src.slice(KH_R2.length);}},true);
 })();
+// ملفات المعلّمين القديمة نُقلت من Supabase إلى R2 (٥ ديسمبر) لتحرير المساحة: روابطها
+// المحفوظة في بيانات المعلّم (ومنها نسخٌ مخبّأة في الجهاز) تُحوَّل إلى files.khotati.com عند التحميل.
+function khR2Urls(o){
+  try{const t=JSON.stringify(o);if(t.indexOf('/storage/v1/object/public/user-files/')<0)return o;
+    return JSON.parse(t.split(SUPABASE_URL+'/storage/v1/object/public/user-files/').join(KH_R2+'user-files/'));}catch(e){return o;}
+}
 const CY1_ADMIN_EMAIL='teacherplane2026project@gmail.com';
 let currentUser=null,profile={};
 
@@ -7334,7 +7340,7 @@ async function afterAuth(session){
   try{
     const{data,error}=await c1OffRace(sb.from('cycle1_profiles').select('*').eq('id',currentUser.id).maybeSingle());
     if(error)throw error;
-    profile=(data&&data.data)||{};
+    profile=khR2Urls((data&&data.data)||{});
     // أساس المقارنة ضدّ الكتابة من جهاز آخر — انظر cy1Flush
     _cy1Base=(data&&data.updated_at)||null;
   }catch(e){
@@ -7346,6 +7352,7 @@ async function afterAuth(session){
   try{_cy1Loaded=JSON.parse(JSON.stringify(profile));}catch(e){}
   // تعديلاتٌ أُجريت بلا إنترنت على هذا الجهاز: تُدمج فوق نسخة الخادم وتُرفع الآن
   c1OffMergePending();
+  profile=khR2Urls(profile);
   c1OffSnap(false);
   document.getElementById('auth-screen').classList.add('hidden');
   document.getElementById('main-app').classList.remove('hidden');
