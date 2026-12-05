@@ -81,12 +81,14 @@ Deno.serve(async (req) => {
       return json({ error: "ai", message: msg }, 502);
     }
     await logAiCost(admin, null, "exam-bank-ingest", "text", model, j?.usage);
-    const p = parseAiJson(String(j?.choices?.[0]?.message?.content || ""));
+    const raw = String(j?.choices?.[0]?.message?.content || "");
+    const p = parseAiJson(raw);
     const out: Any = p.ok ? p.value : null;
     const items: Any[] = Array.isArray(out?.items) ? out.items : [];
     if (!items.length) {
-      await admin.from("exam_bank_sources").update({ status: "error", error: "no_items" }).eq("id", src.id);
-      return json({ error: "no_items" }, 502);
+      const dbg = { finish: j?.choices?.[0]?.finish_reason, len: raw.length, head: raw.slice(0, 300), tail: raw.slice(-200), usage: j?.usage, model };
+      await admin.from("exam_bank_sources").update({ status: "error", error: "no_items " + JSON.stringify(dbg).slice(0, 900) }).eq("id", src.id);
+      return json({ error: "no_items", dbg }, 502);
     }
 
     // ── نسبة المفردة إلى درسها ──

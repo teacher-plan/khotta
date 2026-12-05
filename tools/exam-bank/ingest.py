@@ -94,7 +94,7 @@ def main():
                 t0 = time.time()
                 try:
                     r = requests.post(FN, headers={"Authorization": "Bearer " + SVC, "apikey": SVC, "Content-Type": "application/json"},
-                                      data=json.dumps({"meta": meta, "q_images": qi, "key_images": ki}), timeout=200)
+                                      data=json.dumps({"meta": meta, "q_images": qi, "key_images": ki, **({"model": os.environ["MODEL"]} if os.environ.get("MODEL") else {})}), timeout=200)
                     res = r.json() if r.headers.get("content-type", "").startswith("application/json") else {"status": r.status_code, "text": r.text[:300]}
                 except Exception as e:
                     res = {"error": str(e)}
