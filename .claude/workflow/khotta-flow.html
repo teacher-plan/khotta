@@ -90,7 +90,7 @@ button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 #sheet .ic svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 #sheet h2{margin:0;font-size:1.1rem;line-height:1.5}
 #sheet .who{font-size:.78rem;color:var(--ink2)}
-#sheet p{margin:12px 0 0;line-height:1.9;color:var(--ink);font-size:.95rem}
+#sheet p{white-space:pre-line;margin:12px 0 0;line-height:1.9;color:var(--ink);font-size:.95rem}
 #sheet .tech{margin-top:10px;font-size:.78rem;color:var(--muted);direction:ltr;text-align:right;word-break:break-word}
 #sheet .gapn{margin-top:12px;padding:10px 12px;border-radius:10px;background:rgba(255,154,77,.12);border:1px solid rgba(255,154,77,.45);color:#FFD2AE;font-size:.9rem;line-height:1.8}
 #sheet .x{margin-inline-start:auto;font:inherit;background:none;border:1px solid var(--panel-b);color:var(--ink2);border-radius:10px;width:36px;height:36px;cursor:pointer;font-size:18px}
@@ -107,6 +107,8 @@ button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
     <button role="tab" data-g="journey" aria-selected="true">رحلة المعلّم</button>
     <button role="tab" data-g="auto" aria-selected="false">ما يعمل في الخلفية</button>
     <button role="tab" data-g="admin" aria-selected="false">لوحة الإدارة</button>
+    <button role="tab" data-g="prep" aria-selected="false">تحضير درس واحد</button>
+    <button role="tab" data-g="btns" aria-selected="false">أزرار المنصّة</button>
   </div>
   <div class="legend">
     <span><i style="background:var(--v)"></i>الزائر</span><span><i style="background:var(--sys)"></i>النظام</span>
@@ -163,7 +165,8 @@ users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-5.5 6.5-5.5s6.5 2
 stop:'<circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/>',
 book:'<path d="M4 19.5V5a2 2 0 0 1 2-2h14v15H6a2 2 0 0 0 0 4h14"/>',
 trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/>',
-home:'<path d="M3 11 12 4l9 7M5 10v10h14V10"/>'
+home:'<path d="M3 11 12 4l9 7M5 10v10h14V10"/>',
+flask:'<path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2h12.4a1.5 1.5 0 0 0 1.3-2L14 9V3M7 15h10"/>'
 };
 const WHO={you:'أنت (خطوة يدوية)',sys:'النظام (تلقائي)',t:'المعلّم',v:'الزائر',if:'نقطة تفرّع'};
 
@@ -233,6 +236,71 @@ auto:{nodes:[
 ],edges:[
  ['k5','hc'],['hc','bad'],['bad','alert','نعم'],['k30','fp'],['k6','cr'],['cr','low'],['low','alert','نعم'],['kd','sum'],['sum','alert'],
  ['kp','c1p'],['c1p','ph'],['km','per'],['per','ph'],['kr','n1'],['kw','mir'],['mir','r2'],['kg','dep'],['dep','site'],['kn','pr'],['kb','bnk'],['bnk','exg']
+]},
+prep:{nodes:[
+ ['p0',0,0,'pointer','t','زرّ «حضّر الدرس»','في بطاقة الدرس داخل «الخطة». يُنشئ مهمة تحضير تعمل في الخادم، فيستطيع المعلّم إغلاق الهاتف ويصله إشعار عند الجهوز.','cycle1.html → c1-prep-job action:start → c1_prep_jobs',null,1],
+ ['p1',1,0,'book','sys','جمع صفحات الدرس','صور صفحات الدرس من كتاب الطالب ثم كتاب النشاط (حتى ٢٠ صفحة)، من files.khotati.com. حدود الدرس من رقم صفحته ورقم صفحة الدرس التالي.','c1LessonBookImages() ← curriculum + book_sources.offset_pages'],
+ ['pq',1,-1.4,'wallet','sys','فحص الرصيد','قبل كل نداء ذكاء: هل انتهى الاشتراك؟ هل الذكاء موقوف لهذا المعلّم؟ هل بقي من ميزانية حسابه (ريال عُماني) وحدّ باقته لهذه الميزة؟ إن لا، تُرفض العملية برسالة واضحة ولا يُصرف شيء.','takeQuota() ← ai_cost_log + allowed_emails + حدود الباقات'],
+ ['p2',2,0,'iff','if','قراءة محفوظة للدرس؟','القراءة تُحفظ مرة واحدة للمنصّة كلها: إن قرأ أي معلّم هذا الدرس من قبل تُؤخذ نسخته فوراً بلا تكلفة.','library-files/book-extracts/{lesson}.json (برقم إصدار؛ الإنجليزية إصدار خاص)'],
+ ['p3',3,-1,'spark','sys','قراءة الصفحات (رؤية)','النموذج يرى صور الصفحات ويخرج: ملخّصاً متصلاً (٢٥٠–٤٥٠ كلمة) ومستخلصاً مفصّلاً لكل الأمثلة والتمارين بأرقامها. التكلفة نحو ٠٫٠١$ مرة واحدة للدرس.','summarize-lesson-pages → bookExtract() · النموذج: model_summary = google/gemini-3.5-flash-lite'],
+ ['p3b',3,1,'db','sys','من المحفوظ — مجاناً','لا نداء للذكاء.'],
+ ['p4',4,0,'db','sys','مستخلص الدرس (مشترك)','summary: نصّ الدرس المختصر — يغذّي التحضير واللعبة والإنفوجرافيك والخريطة.\nexam: الأمثلة والتمارين كاملة — يغذّي الاختبار.','book-extracts/{lesson}.json + نسخة في c1_prep_jobs.summary'],
+ ['pg',4,1.5,'book','sys','قراءة دليل المعلم','صفحات الدليل المربوطة بالدرس (من فهرسه) تُقرأ مرة وتُحفظ: الأهداف والتهيئة والأنشطة والتقويم كما في الدليل.','guideContextFor() ← teacher_guides.toc · النموذج: google/gemini-3.5-flash-lite · guide-summaries/'],
+ ['p5',5,0,'form','sys','كتابة خطة الدرس','من الملخّص + الدليل + قواعد المادة (للإنجليزية تعليمات خاصة) تُكتب الخطة: الأهداف، التهيئة، الإجراءات بكلمات المعلّم، الأخطاء الشائعة، التقويم، الواجب. نحو ٠٫٠٠٢٥$.','c1-prep-job action:plan → generate-lesson-plan · النموذج: model_plan = deepseek/deepseek-chat'],
+ ['p6',6,-1,'bell','sys','إشعار «جهز التحضير»','إشعار داخل المنصّة وعلى الهاتف، والضغط عليه يفتح الدرس في الخطة.','c1_notifications + c1-push'],
+ ['p7',6,1,'db','sys','حفظ في ملف المعلّم','الخطة تُحفظ في بطاقة الدرس، وتعمل بعدها بلا إنترنت.','cycle1_profiles.plan_state'],
+ ['p8',7,0,'layout','t','بطاقة الدرس الجاهزة','منها يطلب المعلّم بقية المخرجات، وكلها تبني على مستخلص الدرس نفسه فلا تُقرأ الصفحات مرة أخرى.'],
+ ['o1',8,-2.4,'spark','t','لعبة','٢٢ قالباً (اختيار، صواب/خطأ، مطابقة…). الأسئلة من ملخّص الدرس فقط. نحو ٠٫٠٠١$.','generate-game-content · model_game = deepseek/deepseek-chat · الحفظ: جدول games'],
+ ['o2',8,-1.2,'spark','t','إنفوجرافيك','نموذج نصّي يكتب محتوى الصورة من المستخلص، ثم نموذج رسم يرسمها بدقة 1K. الأغلى: نحو ٠٫٠٧$ للصورة. نمط «الطبقات» يرسم بلا كتابة ويُكتب النص فوقها، وخلفيته تُحفظ وتُعاد مجاناً.','generate-infographic · النص: google/gemini-3.5-flash-lite · الرسم: model_infographic = google/gemini-3.1-flash-image-preview · الحفظ: R2',' الإنفوجرافيك نحو ٨٥٪ من تكلفة الذكاء. قرار معلّق: إعادة استخدام صورة الدرس لمن يطلبها بعد أول معلّم، أو سقف يومي.'],
+ ['o3',8,0,'spark','t','خريطة مفاهيم','من المستخلص، وتُحفظ للدرس فيأخذها كل معلّم بعده مجاناً.','generate-mindmap · google/gemini-3.5-flash-lite · mindmaps/{lesson}.json'],
+ ['o4',8,1.2,'spark','t','اختبار (الباقة الكاملة)','يجمع مستخلص «exam» لكل درس مختار + دليل المعلم + حتى ست مفردات وزارية من مستودع الأسئلة نماذجَ للأسلوب، ثم يكتب ورقة في صفحتين بنموذج إجابة.','exam-khotta · model_exam_khotta = google/gemini-3.1-pro-preview (+ exam_bank_items)'],
+ ['o5',8,2.4,'upload','t','نشر في نور','التحضير، وملف Word، واللعبة درساً تفاعلياً، والملخّص PDF، وواجب من أسئلة اللعبة — إلى الدرس المقابل في نور (الإنجليزية تُطابق بالوحدة ورقم الدرس).','c1-noor (publish_prep / upload) · بلا ذكاء'],
+ ['ls',4,-1.6,'flask','sys','مصدر الدرس (تجريبي)','قراءة واحدة دقيقة جداً (نسخة أمّ) ثم أربع نسخ نصّية: اختبار، ألعاب، تحضير، ملخّص — ونموذج ثانٍ يحلّ أسئلة الاختبار ليتحقّق منها. اليوم يستعملها الاختبار فقط، وتُبنى من حسابات المختبر.','lesson-source · google/gemini-3.8-flash · lesson-src/{lesson}/','متى تُعمَّم «مصدر الدرس» على التحضير واللعبة والملخّص بدل المستخلص الحالي؟'],
+ ['out',9,0,'cloud','sys','أين تُحفظ المخرجات','الصور والملفات في Cloudflare R2 (files.khotati.com)، والنصوص والجداول في Supabase. وكل نداء ذكاء تُسجَّل تكلفته الحقيقية من المزوّد.','R2 + Supabase · ai_cost_log']
+],edges:[
+ ['p0','pq'],['p0','p1'],['p1','p2'],['p2','p3','لا'],['p2','p3b','نعم'],['p3','p4'],['p3b','p4'],['p4','pg'],['p4','p5'],['pg','p5'],
+ ['p5','p6'],['p5','p7'],['p6','p8'],['p7','p8'],['p8','o1'],['p8','o2'],['p8','o3'],['p8','o4'],['p8','o5'],['ls','o4'],
+ ['o1','out'],['o2','out'],['o3','out'],['o4','out']
+]},
+btns:{nodes:[
+ ['s0',0.0,1.00,'layout','t','يومي','الشاشة الأولى: حصص اليوم والآن.',null,null,1],
+ ['s0b0',1.25,0.00,'pointer','t','تحضير الحصة','يفتح تحضير الدرس المقبل لهذه الشعبة من الخطة. بلا ذكاء.','prepOpen()'],
+ ['s0b1',1.25,1.00,'pointer','t','الجدول / تعديل الجدول','يعرض جدول الأسبوع، وفي التعديل يضع المعلّم المادة والشعبة في كل خلية. يُحفظ في ملفه.','wksOpen / ttToggleEdit → cycle1_profiles'],
+ ['s0b2',1.25,2.00,'pointer','t','أوقات الحصص','توقيت بداية كل حصة، وعليه يُرسل تذكير «قبل الحصة بخمس دقائق».','ttTimesSave → c1_period_tick'],
+ ['s1',2.6,2.50,'layout','t','الخطة','وحدات المادة ودروسها من المنهج.',null,null,1],
+ ['s1b0',3.85,0.00,'spark','sys','حضّر الدرس','يبدأ تحضير الدرس في الخادم (انظر تبويب «تحضير درس واحد»).','c1-prep-job · deepseek-chat + gemini-3.5-flash-lite'],
+ ['s1b1',3.85,1.00,'pointer','t','تحضير الوحدة كاملة','مهمة واحدة تحضّر دروس الوحدة درساً بعد درس في الخلفية.','c1-prep-job action:unit'],
+ ['s1b2',3.85,2.00,'pointer','t','إنجاز الدرس ✓','يعلّم الدرس منجزاً (لكل الشعب أو بعضها). يُحفظ فوراً ويعمل بلا إنترنت.','planDoneTap → plan_state'],
+ ['s1b3',3.85,3.00,'pointer','t','إعادة التحضير / نسخة خاصة','يعيد كتابة الخطة، أو ينشئ نسخة يعدّلها المعلّم بنفسه. إعادة الكتابة تستهلك من الرصيد.','planPrepRegen'],
+ ['s1b4',3.85,4.00,'pointer','t','حفظ الوحدة بلا إنترنت','ينزّل صفحات الكتاب والتحضيرات إلى الجهاز ليعمل الدرس في الفصل بلا شبكة.','c1OffSaveUnit → Cache Storage'],
+ ['s1b5',3.85,5.00,'pointer','t','نشر في نور','يرسل التحضير ومرفقاته إلى نور (انظر «تحضير درس واحد»).','noorPublishOpen → c1-noor'],
+ ['s2',5.2,1.50,'layout','t','طلابي','الشعب وطلابها.',null,null,1],
+ ['s2b0',6.45,0.00,'pointer','t','لمسة على الطالب','تمنحه نجمة؛ والضغط المطوّل يفتح الإجراءات (مخالفة، ملف الطالب). يُحفظ فوراً.','stars / beh_log'],
+ ['s2b1',6.45,1.00,'pointer','t','تسجيل الغياب','حاضر/غائب/متأخّر لكل حصة، ونسخ غياب الحصة السابقة، و«الكل حاضر». يعمل بلا إنترنت ويُرفع عند عودته.','absence / absence_late'],
+ ['s2b2',6.45,2.00,'spark','sys','إضافة طالب / استيراد من نور','إضافة يدوية، أو قراءة كشف صورة بالذكاء، أو استيراد الأسماء من نور.','extract-roster · model_roster = gemini-3.5-flash-lite'],
+ ['s2b3',6.45,3.00,'pointer','t','شهادات الشعبة','شهادات تقدير جاهزة للطباعة لأعلى الطلاب نجوماً.','certOpenClass · بلا ذكاء'],
+ ['s3',0.0,7.80,'layout','t','الاستوديو','صناعة الوسائل.',null,null,1],
+ ['s3b0',1.25,6.30,'spark','sys','ولّد محتوى اللعبة','يكتب أسئلة اللعبة من ملخّص الدرس. ثم «تشغيل» و«حفظ» و«تحميل يعمل بلا إنترنت».','generate-game-content · deepseek-chat'],
+ ['s3b1',1.25,7.30,'spark','sys','ولّد الإنفوجرافيك','يرسم صورة الدرس (الأغلى). «تعديل النص» مجاني، و«نفّذ التعديل» يعيد الرسم ويُحتسب.','generate-infographic · gemini-3.1-flash-image-preview'],
+ ['s3b2',1.25,8.30,'spark','sys','خريطة مفاهيم','تُرسم من مستخلص الدرس وتُحفظ للمنصّة كلها.','generate-mindmap · gemini-3.5-flash-lite'],
+ ['s3b3',1.25,9.30,'pointer','t','حفظ في بطاقة الدرس','يربط الصورة أو اللعبة بالدرس فتظهر في الخطة والحصة الحية، وتُرفع إلى R2.','infoSaveToLesson → R2'],
+ ['s4',2.6,7.30,'layout','t','الاختبارات','للباقة الكاملة.',null,null,1],
+ ['s4b0',3.85,6.30,'spark','sys','إعداد اختبار','اختيار الدروس وتوزيع المفردات ونوعها، ثم ورقة في صفحتين بنموذج إجابة. التعديل بالكتابة في الورقة نفسها.','exam-khotta · gemini-3.1-pro-preview'],
+ ['s4b1',3.85,7.30,'pointer','t','طباعة / تنزيل Word','طباعة من داخل المنصّة (تعمل على الآيفون) أو ملف Word.','ekPrint / ekWord · بلا ذكاء'],
+ ['s4b2',3.85,8.30,'pointer','t','تحليل اختبار','إدخال درجات الطلاب ثم تقرير التحليل، و«إعادة التوليد» تكتب التوصيات بالذكاء.','exFinish / exAi → c1-insights'],
+ ['s5',5.2,6.30,'layout','t','فهيم','مساعد المعلّم بالمحادثة.',null,null,1],
+ ['s5b0',6.45,6.30,'spark','sys','إرسال سؤال','يجيب عن أسئلة المعلّم، ويقرأ الصور، ويبحث في الويب عند الحاجة. كل رسالة تُحتسب من الرصيد.','generate-chat · model_chat = gemini-2.5-flash-lite'],
+ ['s6',0.0,13.10,'layout','t','المكتبة والمخزن','مشاركة الملفات.',null,null,1],
+ ['s6b0',1.25,12.60,'pointer','t','شارك إبداعك','رفع ملف إلى المكتبة العامة (R2) مع تقييم الزملاء.','libSave → R2 + c1_library'],
+ ['s6b1',1.25,13.60,'pointer','t','المخزن المشترك','ألعاب وملخّصات جاهزة من الإدارة لكل المعلّمين.','shSwitch'],
+ ['s7',2.6,13.10,'layout','t','الحجوزات والإنجاز','',null,null,1],
+ ['s7b0',3.85,12.60,'pointer','t','فاجئني بنشاط','نشاط صفّي عشوائي مناسب للدرس.','rsSurprise · بلا ذكاء'],
+ ['s7b1',3.85,13.60,'pointer','t','إضافة إنجاز','سجلّ الإنجازات والمبادرات لملف المعلّم.','achSave → cycle1_profiles'],
+ ['s8',5.2,13.10,'layout','t','نور والرسائل','',null,null,1],
+ ['s8b0',6.45,12.60,'pointer','t','ربط نور','يحفظ دخول المعلّم لنور مشفّراً، ثم تُجلب مقرّراته ودروسه.','c1-noor link / lessons'],
+ ['s8b1',6.45,13.60,'pointer','t','الرسائل والاقتراحات','قراءة رسائل الإدارة والاستبيانات، وإرسال اقتراح يصل إلى لوحتك.','amsgNext / sugSend → suggestions']
+],edges:[
+ ['s0','s0b0'],['s0','s0b1'],['s0','s0b2'],['s1','s1b0'],['s1','s1b1'],['s1','s1b2'],['s1','s1b3'],['s1','s1b4'],['s1','s1b5'],['s2','s2b0'],['s2','s2b1'],['s2','s2b2'],['s2','s2b3'],['s3','s3b0'],['s3','s3b1'],['s3','s3b2'],['s3','s3b3'],['s4','s4b0'],['s4','s4b1'],['s4','s4b2'],['s5','s5b0'],['s6','s6b0'],['s6','s6b1'],['s7','s7b0'],['s7','s7b1'],['s8','s8b0'],['s8','s8b1']
 ]},
 admin:{nodes:[
  ['adm',0,0,'layout','you','لوحة الإدارة','manager.html، تفتح ببريد الإدارة فقط. القائمة الجانبية فيها إحدى عشرة صفحة.','manager.html',null,1],
