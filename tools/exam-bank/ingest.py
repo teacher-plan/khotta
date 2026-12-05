@@ -33,7 +33,7 @@ def get(u):
 def links(s):
     s = re.sub(r"<script.*?</script>|<style.*?</style>", "", s, flags=re.S)
     return [(h.replace(B, ""), re.sub(r"<[^>]+>|\s+", " ", html.unescape(x)).strip())
-            for h, x in re.findall(r'href="([^"]*)"[^>]*>(.*?)</a>', s, flags=re.S)]
+            for h, x in re.findall(r'<a\s[^>]*?href="([^"]*)"[^>]*>(.*?)</a>', s, flags=re.S)]  # <a> وحده: «<use href>» قبل أول بطاقة كان يبتلعها
 
 
 def category(cid):
@@ -132,7 +132,7 @@ def crop_upload(res, qfiles):
         y0, x0, y1, x1 = box
         if y1 <= y0 or x1 <= x0: continue
         pad = 12
-        c = im.crop((max(0, x0 * W / 1000 - pad), max(0, y0 * Hh / 1000 - pad), min(W, x1 * W / 1000 + pad), min(Hh, y1 * Hh / 1000 + pad)))
+        c = im.crop((max(0, x0 * W / 1000 - pad), max(0, y0 * Hh / 1000 - pad), min(W, (x1 + 45) * W / 1000 + pad), min(Hh, y1 * Hh / 1000 + pad)))
         if c.width > 1000: c = c.resize((1000, round(c.height * 1000 / c.width)))
         buf = io.BytesIO(); c.save(buf, "JPEG", quality=78)
         path = f"{res['source_id']}/{b['id']}.jpg"
