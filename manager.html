@@ -3378,6 +3378,10 @@ function rnSupport(){
   if(ios&&!standalone)return 'على الآيفون: افتح لوحة الإدارة في Safari، ثم «مشاركة» ← «إضافة إلى الشاشة الرئيسية»، وافتحها من أيقونتها وفعّل التنبيهات من هنا.';
   return 'هذا المتصفح لا يدعم الإشعارات. جرّب Chrome أو Safari بإصدارٍ حديث.';
 }
+function rnSameKey(sub,appKey){
+  try{const k=sub.options&&sub.options.applicationServerKey;if(!k)return false;const a=new Uint8Array(k);
+    return a.length===appKey.length&&a.every((v,i)=>v===appKey[i]);}catch(e){return false;}
+}
 async function rnReg(){
   let r=await navigator.serviceWorker.getRegistration('/');
   if(!r)r=await navigator.serviceWorker.register('/sw.js',{scope:'/'});
@@ -3405,6 +3409,11 @@ async function rnInit(){
     _rnSub=r?await r.pushManager.getSubscription():null;
     if(!_rnSub){rnPaint(false);return;}
     const j=await rnCall({action:'admin_reg',subscription:_rnSub.toJSON()});
+    if(j.on){
+      const{key}=await rnCall({action:'key'});
+      const raw=atob(key.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((key.length+3)%4));
+      if(!rnSameKey(_rnSub,Uint8Array.from(raw,c=>c.charCodeAt(0)))){rnPaint(false,'اشتراك هذا الجهاز قديم ولا يستقبل التنبيهات. شغّل المفتاح لتجديده.');return;}
+    }
     rnPaint(!!j.on);
   }catch(e){rnPaint(false);}
 }
@@ -3422,13 +3431,19 @@ async function rnSet(on){
       const perm=await Notification.requestPermission();
       if(perm!=='granted'){rnPaint(false,'الإشعارات محظورة لهذا الموقع في المتصفح. اسمح بها من إعدادات الموقع (رمز القفل بجانب العنوان) ثم أعد المحاولة.');return;}
       const r=await rnReg();
+      const{key}=await rnCall({action:'key'});
+      if(!key)throw new Error('vapid');
+      const raw=atob(key.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((key.length+3)%4));
+      const appKey=Uint8Array.from(raw,c=>c.charCodeAt(0));
       _rnSub=await r.pushManager.getSubscription();
-      if(!_rnSub){
-        const{key}=await rnCall({action:'key'});
-        if(!key)throw new Error('vapid');
-        const raw=atob(key.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((key.length+3)%4));
-        _rnSub=await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(raw,c=>c.charCodeAt(0))});
+      // اشتراكٌ قديم بمفتاحٍ آخر (من المنصّة القديمة مثلاً) يرفضه الخادم: Apple تردّ VapidPkHashMismatch.
+      // فنتحقّق من مفتاحه، وإن اختلف نُلغيه ونشترك من جديد بمفتاح الخادم الحالي.
+      if(_rnSub&&!rnSameKey(_rnSub,appKey)){
+        try{await rnCall({action:'admin_reg',on:false,subscription:_rnSub.toJSON()});}catch(e){}
+        try{await _rnSub.unsubscribe();}catch(e){}
+        _rnSub=null;
       }
+      if(!_rnSub)_rnSub=await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:appKey});
       await rnCall({action:'admin_reg',on:true,subscription:_rnSub.toJSON()});
       rnPaint(true);toast('🔔 فُعّلت تنبيهات التسجيل على هذا الجهاز','ok');
     }else{
