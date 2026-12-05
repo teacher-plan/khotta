@@ -95,8 +95,8 @@ Deno.serve(async (req) => {
     // عند إرفاق صفحات الكتاب نحتاج نموذجاً يدعم الرؤية
     // مع صفحات الكتاب: نموذج رؤية مضمون (لا نمرّ بـ ai_model النصي)
     const model = images.length
-      ? ensureVision(st.model_plan_vision || st.vision_model || "google/gemini-2.5-flash", "google/gemini-2.5-flash")
-      : (st.model_plan || st.ai_model || "google/gemini-2.5-flash");
+      ? ensureVision(st.model_plan_vision || st.vision_model || "google/gemini-3.5-flash-lite", "google/gemini-3.5-flash-lite")
+      : (st.model_plan || st.ai_model || "google/gemini-3.5-flash-lite");
 
     // عمر الطلاب في عُمان: الصف الأول = ٧ سنوات (العمر = الصف + ٦)
     const gradeNum = parseInt(grade) || 0;
@@ -167,7 +167,7 @@ Deno.serve(async (req) => {
     // الخطة هي أساس التحضير كله — لا نستسلم من أول محاولة:
     // (١) محاولة كاملة (بالصور إن وُجدت) → (٢) إعادة عند خروج غير سليم → (٣) تراجع نصي بلا صور
     // النموذج السريع للإعادة: الإعادة بالنموذج البطيء نفسه هي ما كان يستهلك الميزانية
-    const FAST = "google/gemini-2.5-flash";
+    const FAST = "google/gemini-3.5-flash-lite";
     const callOnce = async (withImages: boolean, fast = false) => {
       const budget = left() - 6_000;
       if (budget < 15_000) return { ok: false as const, detail: "timeout_budget", status: 504, msg: "انتهت ميزانية الوقت" };
@@ -182,7 +182,7 @@ Deno.serve(async (req) => {
           "X-Title": "Khotta Lesson Prep",
         },
         body: JSON.stringify({
-          model: fast ? FAST : withImages ? model : (st.model_plan || st.ai_model || "google/gemini-2.5-flash"),
+          model: fast ? FAST : withImages ? model : (st.model_plan || st.ai_model || "google/gemini-3.5-flash-lite"),
           messages: [
             { role: "system", content: withSubject(system, subject, "plan") },
             { role: "user", content: withImages && images.length ? userContent : userMsg },

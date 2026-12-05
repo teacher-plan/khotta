@@ -51,7 +51,7 @@ Deno.serve(async (req) => {
     const { data: rows } = await admin.from("ai_settings").select("key,value");
     const st: Record<string, string> = {};
     (rows || []).forEach((r: { key: string; value: string }) => { st[r.key] = r.value; });
-    const model = pickVisionModel(st, "roster", "google/gemini-2.5-flash");
+    const model = pickVisionModel(st, "roster", "google/gemini-3.5-flash-lite");
 
     const b: Any = await req.json().catch(() => ({}));
     const files: Any[] = Array.isArray(b.files) ? b.files.slice(0, MAX_FILES) : [];

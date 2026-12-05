@@ -78,7 +78,7 @@ Deno.serve(async (req) => {
     // اليد، والحجّة لا تصمد — الكشف يأتي المعلّمة من المدرسة مطبوعاً أو ملفَّ
     // Word، وملفّات Word وExcel تصل نصّاً مفكوكاً فلا رؤية فيها أصلاً. وما
     // بقي كشفٌ مطبوع، وهو أسهل من صفحة كتابٍ بجداولها وأشكالها.
-    const model = pickVisionModel(st, "roster", "google/gemini-2.5-flash");
+    const model = pickVisionModel(st, "roster", "google/gemini-3.5-flash-lite");
 
     const b = await req.json().catch(() => ({}));
     const files: { name?: string; data?: string; text?: string }[] =

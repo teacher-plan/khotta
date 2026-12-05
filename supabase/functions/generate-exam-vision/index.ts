@@ -68,7 +68,7 @@ Deno.serve(async (req) => {
       await refundQuota(admin, user.id, user.email || "", "text");
       return json(body, status);
     };
-    const model = ensureVision(st.model_exam_vision || st.vision_model || "google/gemini-2.5-flash", "google/gemini-2.5-flash");
+    const model = ensureVision(st.model_exam_vision || st.vision_model || "google/gemini-3.5-flash-lite", "google/gemini-3.5-flash-lite");
     const maxQ = parseInt(st.max_questions || "30") || 30;
     const allowedTypes = (st.allowed_types || "mcq,essay,tf,fill,match").split(",");
     const adminPrompt = st.system_prompt || "";

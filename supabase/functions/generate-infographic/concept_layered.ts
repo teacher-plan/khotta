@@ -143,7 +143,7 @@ export async function layeredConcept(admin: Any, user: Any, st: Record<string, s
       `أعد JSON فقط بهذا الشكل: ${shapeFor(type, detail)}`,
       subjectRules(subject, "infographic"),
     ].filter(Boolean).join("\n");
-    const model = st.model_mindmap || st.model_summary || "google/gemini-2.5-flash";
+    const model = st.model_mindmap || st.model_summary || "google/gemini-3.5-flash-lite";
     const r = await orFetch("https://openrouter.ai/api/v1/chat/completions", {
       method: "POST",
       headers: { "Authorization": "Bearer " + apiKey, "Content-Type": "application/json", "HTTP-Referer": "https://khotati.com", "X-Title": "Khotta Layered Concept Map" },

@@ -62,7 +62,7 @@ export async function bookExtract(admin: Any, st: Record<string, string>, apiKey
   const actN = images.filter((u) => /-ab\/p\d+\.jpg/.test(String(u))).length;
   if (cached && cached.v === extractVersionFor(meta.subject) && cached.summary && (cached.act || !actN)) return cached;
   if (!images.length) return null;
-  const model = ensureVision(st.model_book_extract || st.model_summary || st.vision_model || "google/gemini-2.5-flash", "google/gemini-2.5-flash");
+  const model = ensureVision(st.model_book_extract || st.model_summary || st.vision_model || "google/gemini-3.5-flash-lite", "google/gemini-3.5-flash-lite");
   const system = [
     "أنت مساعد بحث تربوي دقيق. أمامك صفحات درس واحد من كتاب طالب معتمد في سلطنة عُمان (منهج كامبردج).",
     `الدرس المقصود: «${cur.lesson}» من «${cur.unit}». قد تظهر في الصفحات أجزاء من دروس مجاورة — تجاهلها.`,
@@ -160,7 +160,7 @@ export async function guideContextFor(admin: Any, st: Record<string, string>, ap
       method: "POST",
       headers: { "Authorization": "Bearer " + apiKey, "Content-Type": "application/json", "HTTP-Referer": "https://khotati.com", "X-Title": "Khotta Guide Reader" },
       body: JSON.stringify({
-        model: ensureVision(st.model_guided_prep || st.vision_model || "google/gemini-2.5-flash", "google/gemini-2.5-flash"),
+        model: ensureVision(st.model_guided_prep || st.vision_model || "google/gemini-3.5-flash-lite", "google/gemini-3.5-flash-lite"),
         messages: [
           { role: "system", content: [
             "أنت تقرأ صفحات دليل المعلم الرسمي (سلطنة عُمان) لدرسٍ واحد وتستخرج كل ما فيه بأمانة ودقة، دون إضافة شيءٍ من عندك.",

@@ -84,8 +84,8 @@ Deno.serve(async (req) => {
 
     // مع صفحات الكتاب: نموذج رؤية مضمون دائماً (ai_model قد يكون نصياً فيُسقط الصور بصمت)
     const model = images.length
-      ? ensureVision(st.model_game_vision || st.vision_model || "google/gemini-2.5-flash", "google/gemini-2.5-flash")
-      : (st.model_game || st.ai_model || "google/gemini-2.5-flash");
+      ? ensureVision(st.model_game_vision || st.vision_model || "google/gemini-3.5-flash-lite", "google/gemini-3.5-flash-lite")
+      : (st.model_game || st.ai_model || "google/gemini-3.5-flash-lite");
 
     const gradeNum = parseInt(grade) || 0;
     const age = gradeNum ? gradeNum + 6 : 0;
