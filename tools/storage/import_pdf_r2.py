@@ -45,6 +45,17 @@ def push_pdf(src, base, tag):
                 else: fail += 1
         return n, up, fail
 
+def index_guide(gid):
+    """فهرسة الدليل بدفعاتٍ متتالية كما تفعل لوحة الإدارة: scan_from ← next_from حتى يُعثر على الفهرس."""
+    body = {"teacher_guide_id": gid, "scan_from": 1}
+    for _ in range(30):
+        r = requests.post(f"{URL}/functions/v1/index-teacher-guide", headers=H, json=body, timeout=200)
+        j = r.json() if r.headers.get("content-type", "").startswith("application/json") else {}
+        if j.get("done"): return "done"
+        if j.get("exhausted") or "error" in j or not r.ok: return j.get("error") or ("exhausted" if j.get("exhausted") else f"http{r.status_code}")
+        body = {"teacher_guide_id": gid, "scan_from": j.get("next_from"), "best_entries": j.get("best_entries"), "lookahead": j.get("lookahead")}
+    return "too_many_steps"
+
 GUIDES = json.load(open(os.path.join(os.path.dirname(__file__), "../curriculum/s2/guides.json")))
 MODE = os.environ.get("MODE", "books")   # books | guides
 
@@ -61,10 +72,10 @@ for sid in ids:
             sql(f"insert into public.teacher_guides (semester, grade, subject, base_path, page_count, offset_pages, status) values ('{SEM}',{p['grade']},'{esc(p['subject'])}','{base}',{n},1,'uploaded') "
                 f"on conflict (grade, subject, semester) do update set base_path=excluded.base_path, page_count=excluded.page_count, offset_pages=1, status='uploaded', updated_at=now();")
             gid = requests.get(f"{URL}/rest/v1/teacher_guides?select=id&semester=eq.{SEM}&grade=eq.{p['grade']}&subject=eq.{p['subject']}", headers=H, timeout=60).json()[0]["id"]
-            ix = requests.post(f"{URL}/functions/v1/index-teacher-guide", headers=H, json={"teacher_guide_id": gid}, timeout=600)
+            ix = index_guide(gid)
             st = requests.get(f"{URL}/rest/v1/teacher_guides?select=status,toc&id=eq.{gid}", headers=H, timeout=60).json()[0]
             linked = sum(1 for e in (st.get("toc") or []) if e.get("matched_curriculum_id"))
-            report.append((sid + " guide", f"pages={n} uploaded={up} failed=0 index={ix.status_code}:{st['status']} linked={linked}"))
+            report.append((sid + " guide", f"pages={n} uploaded={up} failed=0 index={ix}:{st['status']} linked={linked}"))
         else:
             report.append((sid + " guide", f"pages={n} uploaded={up} failed={fail}"))
         print("GUIDE", report[-1], flush=True)
