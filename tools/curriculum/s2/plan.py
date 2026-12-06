@@ -9,7 +9,7 @@ def pname(s):
     n = s["subject"]
     if s["grade"] <= 4 and n in M["names"]["1-4"]: return M["names"]["1-4"][n]
     return M["names"]["all"].get(n, n)
-def url(u): return MOE + u[2:] if u.startswith("M:") else u
+def url(u): return MOE + u[2:] if u.startswith("M:") else u   # drive:<id> يُنزَّل بـ gdown
 def slug(g, n): return hashlib.md5(f"{g}|{n}|{SEM}".encode()).hexdigest()[:10]
 def q(s): return "'" + str(s).replace("'", "''") + "'"
 

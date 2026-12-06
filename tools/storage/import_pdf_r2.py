@@ -21,6 +21,10 @@ def push_pdf(src, base, tag):
         pdf = f"{d}/b.pdf"
         for _ in range(4):
             try:
+                if src.startswith("drive:"):
+                    subprocess.run(["gdown", "--quiet", src[6:], "-O", pdf], check=False)
+                    if os.path.exists(pdf) and open(pdf, "rb").read(5) == b"%PDF-": break
+                    continue
                 with requests.get(src, headers=UA, stream=True, timeout=600) as r:
                     r.raise_for_status()
                     with open(pdf, "wb") as f:
