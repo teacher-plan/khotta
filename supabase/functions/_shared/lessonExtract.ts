@@ -74,8 +74,23 @@ export async function bookExtract(admin: Any, st: Record<string, string>, apiKey
   // كتاب النشاط (١ ديسمبر): صفحاته تأتي بعد صفحات كتاب الطالب ومسارها ينتهي بـ -ab/. مستخلصٌ
   // قديم بلا نشاطٍ يُعاد مرةً واحدة للمنصّة كلها حين تصل صفحات النشاط، فيقرأها كل تحضيرٍ بعدها
   const actN = images.filter((u) => /-ab\/p\d+\.jpg/.test(String(u))).length;
-  if (cached && cached.v === extractVersionFor(meta.subject) && cached.summary && (cached.act || !actN)) return cached;
+  const fresh = (c: Any) => !!(c && c.v === extractVersionFor(meta.subject) && c.summary && (c.act || !actN));
+  if (fresh(cached)) return cached;
   if (!images.length) return null;
+  // قفل «قيد البناء» (٦ ديسمبر): ميزاتٌ تُطلَق معاً (لعبة، إنفوجراف، خطة) كانت تبني المستخلص نفسه
+  // مرّتين قبل أن يُحفظ الأول. من يجد القفل ينتظر المستخلص ويقرؤه بدل أن يدفع قراءةً ثانية
+  const lock = await takeExtractLock(admin, cur.id);
+  if (!lock) {
+    const t0 = Date.now();
+    while (Date.now() - t0 < LOCK_WAIT_MS) {
+      await new Promise((res) => setTimeout(res, 4000));
+      const c = await readCache(admin, key);
+      if (fresh(c)) return c;
+      if (!(await lockAlive(admin, cur.id))) break;   // انتهى الباني بلا مستخلص: نتولّى البناء
+    }
+    if (!(await takeExtractLock(admin, cur.id))) return cached && cached.summary ? cached : null;
+  }
+  try {
   const model = ensureVision(st.model_book_extract || STRONG_READER, STRONG_READER);
   const system = [
     "أنت مساعد بحث تربوي دقيق. أمامك في رسالةٍ واحدة كل مصادر درسٍ واحد من منهج سلطنة عُمان معاً: صفحات كتاب الطالب، ثم كتاب النشاط (إن وُجد)، ثم دليل المعلم (إن وُجد). اقرأها كلها وابنِ منها «مستخلص الدرس الشامل» الذي يُبنى منه التحضير واللعبة والإنفوجرافيك وخريطة المفاهيم والاختبار.",
@@ -122,6 +137,27 @@ export async function bookExtract(admin: Any, st: Record<string, string>, apiKey
   }
   await admin.storage.from("library-files").upload(key, new Blob([JSON.stringify(out)], { type: "application/json" }), { upsert: true, contentType: "application/json" });
   return out;
+  } finally {
+    await admin.storage.from("library-files").remove([lockKey(cur.id)]).catch(() => null);
+  }
+}
+
+// ── قفل البناء: ملفٌّ يُنشأ بلا upsert (إنشاؤه ذرّي: الثاني يُرفض)، ويُعدّ ميتاً بعد LOCK_TTL_MS
+const lockKey = (curId: number | string) => `book-extracts-lock/${curId}.json`;
+const LOCK_TTL_MS = 240_000, LOCK_WAIT_MS = 130_000;
+async function lockAlive(admin: Any, curId: number | string): Promise<boolean> {
+  const l = await readCache(admin, lockKey(curId));
+  return !!(l && Date.now() - Number(l.t || 0) < LOCK_TTL_MS);
+}
+async function takeExtractLock(admin: Any, curId: number | string): Promise<boolean> {
+  const put = () => admin.storage.from("library-files").upload(lockKey(curId), new Blob([JSON.stringify({ t: Date.now() })], { type: "application/json" }), { upsert: false, contentType: "application/json" });
+  const r = await put().catch((e: Any) => ({ error: e }));
+  if (!r?.error) return true;
+  if (await lockAlive(admin, curId)) return false;
+  // قفلٌ ميت (باني توقّف): يُزال ويُعاد الإنشاء، والإنشاء الذرّي يحسم أيّ المتسابقين يفوز
+  await admin.storage.from("library-files").remove([lockKey(curId)]).catch(() => null);
+  const r2 = await put().catch((e: Any) => ({ error: e }));
+  return !r2?.error;
 }
 
 // صور صفحات الدرس من كتاب الطالب (الصيغة نفسها في الواجهة: الورقة = الصفحة + الإزاحة − ١)
