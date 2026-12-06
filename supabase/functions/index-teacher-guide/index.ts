@@ -52,7 +52,8 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
     // المشرف، أو سير عمل الاستيراد بمفتاح الخدمة (فهرسة أدلة الفصل الثاني آلياً)
-    if (!isServiceRoleRequest(req)) {
+    // مفتاح الخدمة لم يعد يكفي (٧ ديسمبر): الفهرسة تستهلك رصيد الذكاء فلا تُشغَّل إلا من لوحة الإدارة بيد المشرف
+    {
       const jwt = authHeader.replace("Bearer ", "");
       const { data: { user }, error: userErr } = await admin.auth.getUser(jwt);
       if (userErr || !user) return json({ error: "unauthorized" }, 401);

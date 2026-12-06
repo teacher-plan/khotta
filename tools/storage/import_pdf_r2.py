@@ -76,7 +76,9 @@ for sid in ids:
             sql(f"insert into public.teacher_guides (semester, grade, subject, base_path, page_count, offset_pages, status) values ('{SEM}',{p['grade']},'{esc(p['subject'])}','{base}',{n},1,'uploaded') "
                 f"on conflict (grade, subject, semester) do update set base_path=excluded.base_path, page_count=excluded.page_count, offset_pages=1, status='uploaded', updated_at=now();")
             gid = requests.get(f"{URL}/rest/v1/teacher_guides?select=id&semester=eq.{SEM}&grade=eq.{p['grade']}&subject=eq.{p['subject']}", headers=H, timeout=60).json()[0]["id"]
-            ix = index_guide(gid)
+            # لا فهرسة مدفوعة هنا (٧ ديسمبر — قرار الأستاذ عيسى): ربط الدروس بالدليل يتمّ يدوياً
+            # بقراءة نصّ الدليل وصفحاته بلا ذكاء اصطناعي. index_guide() تبقى للتشغيل اليدوي بإذنه فقط.
+            ix = "manual" if os.environ.get("ALLOW_PAID_INDEX") != "1" else index_guide(gid)
             st = requests.get(f"{URL}/rest/v1/teacher_guides?select=status,toc&id=eq.{gid}", headers=H, timeout=60).json()[0]
             linked = sum(1 for e in (st.get("toc") or []) if e.get("matched_curriculum_id"))
             report.append((sid + " guide", f"pages={n} uploaded={up} failed=0 index={ix}:{st['status']} linked={linked}"))
