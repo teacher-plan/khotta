@@ -15,7 +15,7 @@ import { parseAiJson, requireArray } from "../_shared/aiJson.ts";
 import { orFetch, ensureVision, orErrCode } from "../_shared/ai.ts";
 // deno-lint-ignore no-explicit-any
 type Any = any;
-import { curFor, ensureExtract, extractText } from "../_shared/lessonExtract.ts";
+import { curFor, ensureExtract } from "../_shared/lessonExtract.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -27,6 +27,20 @@ function json(body: unknown, status = 200) {
     status,
     headers: { ...cors, "Content-Type": "application/json" },
   });
+}
+
+// ما تحتاجه اللعبة من المستخلص فقط: الملخّص والمصطلحات والقواعد والأمثلة والتمارين (بلا وصف الأشكال والدليل)
+function gameText(ex: Any, max: number): string {
+  const e = ex.exam || {}, out: string[] = [`ملخّص الدرس:\n${ex.summary || ""}`];
+  const vocab = (e.vocabulary || []).map((v: Any) => `${v.ar || ""}${v.def ? ": " + v.def : ""}`).filter(Boolean);
+  if (vocab.length) out.push("المصطلحات:\n" + vocab.join("\n"));
+  if ((e.rules || []).length) out.push("القواعد:\n" + e.rules.join("\n"));
+  const we = (e.worked_examples || []).map((w: Any) => `${w.problem || ""} ← ${w.answer || ""}`);
+  if (we.length) out.push("أمثلة محلولة:\n" + we.join("\n"));
+  const exs = (e.exercises || []).map((x: Any) => [x.text, ...(x.parts || [])].filter(Boolean).join(" ") + (x.answer ? ` (الإجابة: ${x.answer})` : ""));
+  if (exs.length) out.push("تمارين الكتاب:\n" + exs.join("\n"));
+  if ((e.pitfalls || []).length) out.push("أخطاء شائعة:\n" + e.pitfalls.join("\n"));
+  return out.join("\n\n").slice(0, max);
 }
 
 Deno.serve(async (req) => {
@@ -89,11 +103,12 @@ Deno.serve(async (req) => {
       const exs = await Promise.all(lessonNames.slice(0, 3).map(async (ln: string) => {
         const cur = await curFor(admin, grade, subject, String(b.unit || ""), ln, b.semester ? String(b.semester) : undefined).catch(() => null);
         if (!cur) return "";
-        const ex = await Promise.race([
-          ensureExtract(admin, st, apiKey, cur, { grade, subject, userId: user.id }).catch(() => null),
-          new Promise<null>((res) => setTimeout(() => res(null), 75_000)),
-        ]);
-        return ex ? `══ ${ln}\n` + extractText(ex, Math.floor(18000 / Math.min(3, lessonNames.length))) : "";
+        // السرعة (٧ ديسمبر): إن لم يُبنَ المستخلص بعد وأرسلت الواجهة ملخّص الدرس، لا ننتظر بناءه أكثر
+        // من ١٢ ثانية — يكمل في الخلفية للمرّة القادمة — ونُرسل للنموذج نسخة مختصرة تكفي اللعبة
+        const build = ensureExtract(admin, st, apiKey, cur, { grade, subject, userId: user.id }).catch(() => null);
+        (globalThis as Any).EdgeRuntime?.waitUntil?.(build);
+        const ex = await Promise.race([build, new Promise<null>((res) => setTimeout(() => res(null), bookContext ? 12_000 : 75_000))]);
+        return ex ? `══ ${ln}\n` + gameText(ex, Math.floor(9000 / Math.min(3, lessonNames.length))) : "";
       }));
       const t = exs.filter(Boolean).join("\n\n");
       if (t) bookContext = t;
