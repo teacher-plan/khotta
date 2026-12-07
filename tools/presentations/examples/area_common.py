@@ -3,7 +3,7 @@
 import math as _mm
 exec(open(os.path.join(HERE, 'frac_common.py'), encoding='utf-8').read())
 
-def U2(u): return f'{u}<sup class="u2">٢</sup>'          # وحدة مربّعة: سم² …
+def U2(u): return f'<span class="un">{u}<sup class="u2">٢</sup></span>'          # وحدة مربّعة: سم² …
 CM2, MM2, M2, KM2 = U2('سم'), U2('ملم'), U2('م'), U2('كم')
 PL = '<span class="x">+</span>'
 HALF = FR('١', '٢')
@@ -12,7 +12,7 @@ PI = '<span class="pi">π</span>'
 exec(open(os.path.join(HERE, 'area_figs.py'), encoding='utf-8').read())
 
 AREA_CSS = FRAC_CSS + '''
-.u2{font-size:.55em;vertical-align:super;line-height:0;margin-inline-start:.04em}
+.u2{font-size:.55em;vertical-align:super;line-height:0;margin-inline-start:.04em}.un{white-space:nowrap;display:inline}
 .xa small{margin-top:.45em}
 .pi{font-family:'Times New Roman',serif;font-style:italic;font-weight:700}
 .slide .svgfig.shp{width:auto;height:min(46vh,440px);max-width:46vw;max-height:none}

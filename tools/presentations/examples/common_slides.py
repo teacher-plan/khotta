@@ -107,7 +107,7 @@ def ex(num, title, rule, parts, cols=3, note='', src='تمرين', per=4, pg=Non
         pgb = '<!--PGB ' + _j.dumps({'src': src, 'num': num, 'parts': [l for l in labs if l], 'pg': pg}, ensure_ascii=False) + '-->'
         out.append(slide(f'''{pgb}<div class="xhead"><h2>{title}</h2></div>
 <div class="xrule"><b>القاعدة</b><span>{rule}</span></div>
-<div class="xgrid c{min(cols, 2) if len(chunk) > 1 else 1}">{cards}</div>{(tn(note) if ('دليل' in note or 'قرأت' in note) else f'<p class="hint">{note}</p>') if note and last else ''}''', f'exs ex-{bk}' + (f' exq-{bk}-{g}-{num}' if k == 0 else '')))
+<div class="xgrid c{(3 if cols >= 3 and len(chunk) == 3 else min(cols, 2)) if len(chunk) > 1 else 1}">{cards}</div>{(tn(note) if ('دليل' in note or 'قرأت' in note) else f'<p class="hint">{note}</p>') if note and last else ''}''', f'exs ex-{bk}' + (f' exq-{bk}-{g}-{num}' if k == 0 else '')))
     return '\n'.join(out)
 
 EXTRA_CSS_LESSON_X = '''

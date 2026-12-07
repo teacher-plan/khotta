@@ -3,7 +3,7 @@ import re, math as _mm
 _FONT = "font-family:Tajawal,'Noto Kufi Arabic',sans-serif"
 def _t(x, y, s, fs=30, col='#0E1B33', anc='middle', w=800):
     s = _a(str(s).replace('²', '\x01')).replace('\x01', '<tspan baseline-shift="super" font-size="70%">٢</tspan>')
-    return f'<text x="{x:.1f}" y="{y:.1f}" text-anchor="{anc}" dominant-baseline="middle" direction="rtl" font-size="{fs}" font-weight="{w}" fill="{col}">{s}</text>'
+    return f'<text x="{x:.1f}" y="{y:.1f}" text-anchor="{anc}" dominant-baseline="middle" direction="rtl" font-size="{fs}" font-weight="{w}" fill="{col}" stroke="#fff" stroke-width="{fs*.16:.1f}" stroke-linejoin="round" paint-order="stroke">{s}</text>'
 
 class _C:   # لوحة رسم: تجمع العناصر وتحسب حدود الرسم تلقائياً
     def __init__(s): s.o = []; s.bx = [1e9, 1e9, -1e9, -1e9]
@@ -76,7 +76,14 @@ def TRI(base, h, apex=0.35, B=420, H=260, fill='#DCFCE7', hl=True, sides=(), cls
         if 0 < apex < 1 or apex < 0 or apex > 1: c.line(T, foot, hcol, 4, '12 9')
         else: c.line(T, foot, hcol, 6)
         c.right(foot, (0, -1), (1, 0) if apex <= 0.5 else (-1, 0))
-        if h: c.text(T[0] + (1 if apex < .5 else -1) * (14 + len(_a(h)) * fs * .3), H / 2 + 10, h, fs, hcol)
+        if h:
+            y = H * .68; hw = 14 + len(_a(h)) * fs * .3
+            if apex > 1: sg = 1
+            elif apex < 0: sg = -1
+            else: sg = 1 if (B - T[0]) * y / H >= T[0] * y / H else -1   # الجهة الأوسع داخل المثلث عند هذا الارتفاع
+            room = ((B - T[0]) if sg > 0 else T[0]) * y / H
+            if 0 <= apex <= 1 and room < 2 * hw + 6: sg = 1 if apex <= .5 else -1; c.text((B if sg > 0 else 0) + sg * (hw + 8), y, h, fs, hcol)   # لا يتّسع داخل المثلث ← خارجه بجانبه
+            else: c.text(T[0] + sg * hw, y, h, fs, hcol)
     for i, t in sides:   # تسمية الأضلاع المائلة: ٠ الأيسر، ١ الأيمن
         p, q = (A, T) if i == 0 else (T, Bp); c.elab(p, q, t, 30 + len(_a(t)) * 8, fs - 4, '#334155', 1)
     return c.svg(cls)
@@ -178,7 +185,7 @@ def FIXNUM(S):
     return [_GRP.sub(lambda m: '⁦' + m.group(0).replace(' ', ' ') + '⁩', x) for x in S]
 _TAGS = re.compile(r'(<[^>]+>)')
 def SUP2(x):   # ² في النص فقط (لا داخل سمات الوسوم مثل data-why) ← أسٌّ مرفوع
-    return ''.join(q if q.startswith('<') else q.replace('²', '<sup class="u2">٢</sup>') for q in _TAGS.split(x))
+    return ''.join(q if q.startswith('<') else re.sub(r'((?:[٠-٩][٠-٩٫,]*[ \u00a0])?\S*)²', r'<span class="un">\1<sup class="u2">٢</sup></span>', q) for q in _TAGS.split(x))
 
 def HALVES(W=240, H=150, gap=50, cls='svgfig shp lg'):
     # المثلث نصف المستطيل المحيط به: ثلاث حالات (قائم، رأسه في المنتصف، رأسه قرب الطرف) والجزءان الخارجيان باللون الفاتح

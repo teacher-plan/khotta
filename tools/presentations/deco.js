@@ -48,6 +48,7 @@
       fl.forEach(function(e){e.classList.remove('open');});s.classList.remove('fit-m');
     });
     if(dk)dk.style.transform=tf;
+    document.querySelectorAll('.slide h2').forEach(function(h){var lh=parseFloat(getComputedStyle(h).lineHeight)||parseFloat(getComputedStyle(h).fontSize)*1.3;if(h.offsetHeight)h.classList.toggle('ml',h.offsetHeight>lh*1.5);});
   }
   window.__fitAll=fitAll;fitAll();
   if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fitAll);
