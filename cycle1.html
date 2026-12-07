@@ -7038,6 +7038,22 @@ function c1ScrollRestore(y){
   go();requestAnimationFrame(go);setTimeout(go,120);setTimeout(go,400);
   setTimeout(()=>{removeEventListener('touchstart',stop);removeEventListener('wheel',stop);},450);
 }
+// قياس زمن التنقّل (٧ ديسمبر — شكوى بطء «طلابي»): من لمسة الزر إلى أول رسمٍ بعد الانتقال.
+// يُرسل الانتقال البطيء فقط (٣٠٠ م.ث فأكثر، وحتى ٣٠ مرة في الجلسة) بلا أي هوية: القسم والمراحل فقط.
+let _c1NavTap=0,_c1NavSent=0;
+function c1NavMeasure(id,prev,vt,syncMs){
+  try{
+    if(KH_DEMO||_c1NavSent>=30)return;
+    const t0=_c1NavTap&&performance.now()-_c1NavTap<3000?_c1NavTap:null;_c1NavTap=0;
+    const start=t0||performance.now()-syncMs;
+    requestAnimationFrame(()=>setTimeout(()=>{
+      const total=Math.round(performance.now()-start);
+      if(total<300||!sb)return;_c1NavSent++;
+      sb.from('performance_metrics').insert({metric_name:'nav_ms',unit:'ms',value:total,
+        component:(prev||'-')+'>'+id+'|s'+Math.round(syncMs)+'|vt'+(vt?1:0)+(t0?'':'|nt')}).then(()=>{},()=>{});
+    },0));
+  }catch(_){}
+}
 function c1Go(id){
   const tabNav=c1TabNav;c1TabNav=false;
   const prev=((document.querySelector('.page.active')||{}).id||'').replace('page-','');
@@ -7045,11 +7061,11 @@ function c1Go(id){
      &&prev&&prev!==id&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
     const de=document.documentElement;de.classList.add('c1-vt');
     const pop=c1PopNav;   // الاستدعاء يجري بعد إطار: نحفظ «رجوع الهاتف» كي لا يُدفع سجلٌّ جديد
-    try{const t=document.startViewTransition(()=>{const o=c1PopNav;c1PopNav=pop;try{c1GoNow(id,tabNav);}finally{c1PopNav=o;}});t.finished.finally(()=>de.classList.remove('c1-vt'));}
+    try{const t=document.startViewTransition(()=>{const o=c1PopNav;c1PopNav=pop;const a=performance.now();try{c1GoNow(id,tabNav);}finally{c1PopNav=o;c1NavMeasure(id,prev,1,performance.now()-a);}});t.finished.finally(()=>de.classList.remove('c1-vt'));}
     catch(e){de.classList.remove('c1-vt');c1GoNow(id,tabNav);}
     return;
   }
-  c1GoNow(id,tabNav);
+  const a=performance.now();c1GoNow(id,tabNav);c1NavMeasure(id,prev,0,performance.now()-a);
 }
 function c1GoNow(id,tabNav){
   trackUsage('feature_used',id);
@@ -13632,6 +13648,7 @@ if(C1_STANDALONE){
   ['gesturestart','gesturechange'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
 }
 if(C1_STANDALONE){try{if(Math.min(screen.width,screen.height)<600&&screen.orientation&&screen.orientation.lock)screen.orientation.lock('portrait').catch(()=>{});}catch(_){}}
+document.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('#c1-tabbar button,#c1-board button,.ywb-w'))_c1NavTap=performance.now();},true);
 document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#c1-tabbar button')){khHaptic(8);c1TabNav=true;setTimeout(()=>{c1TabNav=false;},0);}},true);
 // الزرّ يُضاء لحظة ملامسة الإصبع لا بعد رسم القسم — الاستجابة تبدأ باللمس (المرحلة ١)
 document.addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.closest('#c1-tabbar button');if(!b||b.classList.contains('on'))return;
