@@ -6686,7 +6686,15 @@ async function storageDownload(path,url){
     if(!r.ok)return{data:null,error:new Error('HTTP '+r.status)};
     return{data:await r.blob(),error:null};
   }
-  return sb.storage.from('user-files').download(path);
+  const r=await sb.storage.from('user-files').download(path);
+  if(!r.error&&r.data)return r;
+  // ٧ ديسمبر: ملفاتٌ قديمة بمسارٍ بلا «r2:» نُقلت إلى R2 وحُذفت من Supabase («تحرير المساحة»)،
+  // فيفشل تنزيلها عند النشر في نور. نسختها في R2 على المسار نفسه تحت user-files/
+  for(const u of [url,'https://files.khotati.com/user-files/'+String(path||'').replace(/^\/+/,'')]){
+    if(!u||!/^https:\/\//.test(u))continue;
+    try{const f=await fetch(u);if(f.ok)return{data:await f.blob(),error:null};}catch(_){}
+  }
+  return r;
 }
 async function storageUpload(file,fileName,kind){
   if(file.size>ACH_MAX_FILE_SIZE){toast('الملف أكبر من الحد المسموح',true);return null;}
