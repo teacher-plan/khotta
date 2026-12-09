@@ -44,7 +44,8 @@ def write(cid):
         'model': 'claude-manual-read', 'source': 'manual', 'at': AT,
         'pages': len(s['sb_pages']), 'act': len(s.get('ab_pages', [])), 'guide_pages': len(s['guide_pages']),
         'sb_pages': s['sb_pages'], 'ab_pages': s.get('ab_pages', []), 'guide_pages_list': s['guide_pages']})
-    dump(os.path.join(OUT, f"guide-summaries/{s['guide_id']}-{cid}.json"), s['guide'])
+    if s.get('guide_id'):  # درس بلا دليل معلم: لا ملخّص دليل
+        dump(os.path.join(OUT, f"guide-summaries/{s['guide_id']}-{cid}.json"), s['guide'])
     for kind, data in s['versions'].items():
         dump(os.path.join(OUT, f'lesson-src/{cid}/{kind}.json'), {
             'v': 4, 'kind': kind, **base, 'master_at': AT, 'model': 'claude-manual', 'at': AT, 'data': data})
