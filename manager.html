@@ -376,6 +376,37 @@ button:disabled:active,[role="button"][aria-disabled="true"]:active{scale:1}
 .adm-pill.bad{background:color-mix(in srgb,var(--kt-color-error) 14%,transparent);color:var(--kt-color-error)}
 .adm-t-act{display:flex;align-items:center;gap:6px}
 .adm-t-ib{width:36px;height:36px;display:grid;place-items:center;border-radius:10px;border:1.5px solid var(--kt-color-border);background:var(--kt-color-surface);color:var(--kt-color-text-secondary);font-size:18px;font-weight:800;cursor:pointer;text-decoration:none}
+.adm-tc-grid{background:none!important;border:0!important;border-radius:0!important;overflow:visible!important;display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px}
+.adm-tc-grid>.kt-state{grid-column:1/-1}
+html body .page .adm-t-list.adm-tc-grid{background:none!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;padding:0!important}
+.adm-tc{background:var(--kt-color-surface);border:1.5px solid var(--kt-color-border);border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.adm-tc.is-off{opacity:.72}
+.adm-tc-hd{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:start}
+.adm-tc .adm-t-av{position:relative}
+.adm-tc .adm-t-av .dot{position:absolute;bottom:0;left:0;width:11px;height:11px;border-radius:50%;border:2px solid var(--kt-color-surface);background:#B9B09A}
+.adm-tc .dot.on{background:#2E9D5B}.adm-tc .dot.mid{background:var(--kt-color-warning)}
+.adm-tc-seen{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--kt-color-text-secondary)}
+.adm-tc-seen b{color:var(--kt-color-text-primary);font-weight:800}.adm-tc-seen.on b{color:#24804A}.adm-tc-seen.off b{color:var(--kt-color-text-muted)}
+.adm-tc-seen .adm-pill{margin-inline-start:auto}
+.adm-tc-b{background:var(--kt-color-surface-elevated);border-radius:14px;padding:11px 12px;display:flex;flex-direction:column;gap:7px}
+.adm-tc-b .h{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;font-weight:700;color:var(--kt-color-text-secondary)}
+.adm-tc-b .pct{font-size:17px;font-weight:800;color:var(--kt-color-success)}
+.adm-tc-b.warn .pct{color:var(--kt-color-warning)}.adm-tc-b.bad .pct{color:var(--kt-color-error)}
+.adm-tc-b .bar{height:9px;border-radius:99px;background:color-mix(in srgb,var(--kt-color-success) 22%,#fff);overflow:hidden;display:flex;justify-content:flex-start}
+.adm-tc-b .bar i{display:block;height:100%;border-radius:99px;background:var(--kt-color-success)}
+.adm-tc-b.warn .bar{background:color-mix(in srgb,var(--kt-color-warning) 22%,#fff)}.adm-tc-b.warn .bar i{background:var(--kt-color-warning)}
+.adm-tc-b.bad .bar{background:color-mix(in srgb,var(--kt-color-error) 20%,#fff)}.adm-tc-b.bad .bar i{background:var(--kt-color-error)}
+.adm-tc-b .m{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12.5px;color:var(--kt-color-text-secondary)}
+.adm-tc-b .m b{color:var(--kt-color-text-primary)}
+.adm-tc-b .warn-line{font-size:12.5px;font-weight:700;color:var(--kt-color-error)}
+.adm-tc-b.blocked .adm-ai-tg{margin:0}
+.adm-tc-fs{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}
+.adm-tc-f{display:flex;flex-direction:column;gap:1px;min-width:0}
+.adm-tc-f span{font-size:11.5px;color:var(--kt-color-text-muted)}
+.adm-tc-f b{font-size:14px;font-weight:800;color:var(--kt-color-text-primary)}
+.adm-tc-f b small{font-weight:600;font-size:11.5px;color:var(--kt-color-text-muted)}
+.adm-tc-f.warn b{color:var(--kt-color-warning)}.adm-tc-f.bad b{color:var(--kt-color-error)}
+@media(max-width:600px){.adm-tc-grid{grid-template-columns:1fr;gap:10px}}
 .adm-t-go{padding:8px 14px;font-size:13px}
 .adm-t-pop{position:fixed;z-index:9999;min-width:200px;background:var(--kt-color-surface);border:1.5px solid var(--kt-color-border);border-radius:14px;box-shadow:var(--kt-shadow-modal);padding:6px;display:flex;flex-direction:column}
 .adm-t-pop button{background:none;border:0;text-align:right;padding:10px 12px;border-radius:9px;font:inherit;font-size:14px;font-weight:700;color:var(--kt-color-text-primary);cursor:pointer}
@@ -5472,10 +5503,12 @@ async function admTLoad(){
   ADM_T.busy=true;
   try{
     const[{data:allowed,error:aErr},{data:profs}]=await Promise.all([
-      sb.from('allowed_emails').select('email,cycle,expires_at,ai_blocked,plan').in('cycle',['cycle1','main']),
+      sb.from('allowed_emails').select('email,cycle,expires_at,ai_blocked,plan,added_at').in('cycle',['cycle1','main']),
       sb.from('cycle1_profiles').select('email,data,updated_at'),
     ]);
     if(aErr)throw aErr;
+    // بطاقة المعلّم (٩ ديسمبر): الاستهلاك والحدّ وآخر ظهور والنشاط من admin_teacher_cards (تعطّلها لا يوقف القائمة)
+    const stBy={};try{const{data:st}=await sb.rpc('admin_teacher_cards');(st||[]).forEach(x=>{stBy[String(x.email||'').toLowerCase()]=x;});}catch(_){}
     try{await ref_loadRegistrations();}catch(_){}
     const regs=(typeof ref_registrations!=='undefined'&&ref_registrations)||[];
     const regBy={};regs.forEach(r=>{const k=String(r.account_email||'').toLowerCase();if(k&&k!=='__activating__')regBy[k]=r;});
@@ -5485,8 +5518,11 @@ async function admTLoad(){
       return{email:a.email,cycle:a.cycle,expires_at:a.expires_at,aiBlocked:!!a.ai_blocked,plan:a.plan||'',
         name:d.display_name||(r&&r.name)||'',phone:d.phone||(r&&r.phone)||'',
         grades:(d.grades||[]).map(g=>ADM_GR[g.num-1]||g.num).join('، '),
-        setup:!!d.setupDone,hasProfile:!!p,last:p&&p.updated_at,regId:r?r.id:null};
-    }).sort((x,y)=>String(y.last||'').localeCompare(String(x.last||'')));
+        setup:!!d.setupDone,hasProfile:!!p,last:p&&p.updated_at,regId:r?r.id:null,
+        added:a.added_at,st:stBy[em]||null,
+        preps:Object.values(d.plan_state||{}).filter(v=>v&&v.prep).length};
+    }).map(a=>{a.seen=(a.st&&a.st.last_seen_at)||a.last||null;return a;})
+      .sort((x,y)=>String(y.seen||'').localeCompare(String(x.seen||'')));
     // طلبات الباقات (٣ ديسمبر): المعلّقة أولاً ثم المفعّلة
     ADM_T.sub=regs.filter(r=>r.plan).sort((a,b)=>(!!a.account_email-!!b.account_email)||String(b.created_at).localeCompare(String(a.created_at)));
   }catch(e){
@@ -5502,13 +5538,70 @@ function admTTab(t){
   const n1=document.getElementById('adm-t-n-acc');if(n1)n1.textContent=ADM_N(ADM_T.acc.length);
   const n3=document.getElementById('adm-t-n-sub');if(n3){const pend=ADM_T.sub.filter(r=>!r.account_email).length;n3.textContent=ADM_N(pend);n3.className=pend?'hot':'';}
   const chips=t==='sub'?[['all','الكل'],['new','جديد'],['asked','طُلب الدفع'],['done','مُفعّل'],['full','الكاملة'],['trainee','المتدرّب']]
-    :[['all','الكل'],['full','الباقة الكاملة'],['trainee','باقة المتدرّب'],['soon','تنتهي قريباً'],['off','موقوفة أو منتهية'],['noai','الذكاء الاصطناعي محظور']];
+    :[['all','الكل'],['full','الباقة الكاملة'],['trainee','باقة المتدرّب'],['soon','تنتهي قريباً'],['low','رصيد منخفض'],['idle','غائب أسبوعاً'],['off','موقوفة أو منتهية'],['noai','الذكاء الاصطناعي محظور']];
   const box=document.getElementById('adm-t-chips');
   if(box)box.innerHTML=chips.map(([k,l])=>`<button class="${ADM_T.chip===k?'on':''}" onclick="ADM_T.chip='${k}';admTTab(ADM_T.tab)">${l}</button>`).join('');
   admTRender();
 }
 function admTInit(n){return(String(n||'؟').replace(/^\s*(أ|م|د)\.\s*/,'').trim().charAt(0))||'؟';}
 function admTWa(ph){const d=String(ph||'').replace(/\D/g,'').slice(-8);return d.length===8?'https://wa.me/968'+d:'';}
+// ══ بطاقة المعلّم (٩ ديسمبر — اقتراح الأستاذ عيسى) ══
+// الرصيد بالريال العُماني من admin_teacher_cards: المستهلك منذ تفعيل الحساب، والحدّ الاقتصادي بحسب الباقة،
+// ونسبة المتبقّي، ووتيرة آخر ٧ أيام وتوقّع نفاد الرصيد قبل انتهاء الاشتراك.
+const ADM_FEAT={plan:'الخطة',studio:'الاستوديو',yawmi:'يومي',students:'طلابي',noor:'نور',fahim:'فهيم',exams:'الاختبارات',lib:'المكتبة',msgs:'الرسائل',shared:'المشاركات',ach:'الإنجازات',reserve:'الحجز'};
+const ADM_RATE=0.3845;
+function admOmr(usd){const v=Number(usd||0)*ADM_RATE;return v.toLocaleString('ar-EG',{minimumFractionDigits:v<10?2:1,maximumFractionDigits:v<10?2:1});}
+function admTBudget(a){
+  const t=a.st;if(!t||!(Number(t.budget_usd)>0))return null;
+  const used=Number(t.used_usd||0),cap=Number(t.budget_usd),left=Math.max(0,Math.round((1-used/cap)*100));
+  const wk=Number(t.spend_7d_usd||0),perDay=wk/7;
+  const runOut=perDay>0?Math.ceil(Math.max(0,cap-used)/perDay):null;
+  const daysLeft=admTDays(a.expires_at);
+  return{used,cap,left,wk,runOut,early:runOut!==null&&daysLeft!==null&&daysLeft>0&&runOut<daysLeft};
+}
+function admTAgo(v){
+  if(!v)return{t:'لم يدخل بعد',k:'none'};
+  const h=Math.max(0,Math.floor((Date.now()-new Date(v).getTime())/36e5));
+  if(h<1)return{t:'متصل الآن تقريباً',k:'on'};
+  if(h<48)return{t:h===1?'منذ ساعة':h===2?'منذ ساعتين':'منذ '+ADM_N(h)+' '+(h<=10?'ساعات':'ساعة'),k:h<24?'on':'mid'};
+  const d=Math.floor(h/24);return{t:(d===2?'منذ يومين':'منذ '+ADM_N(d)+' '+(d<=10?'أيام':'يوماً'))+' ('+ADM_N(h)+' ساعة)',k:d<7?'mid':'off'};
+}
+function admTDate(v,y){return v?new Date(v).toLocaleDateString('ar-OM',y?{day:'numeric',month:'short',year:'numeric'}:{day:'numeric',month:'short'}):'—';}
+function admTCard(a,i,s,b){
+  const wa=admTWa(a.phone),t=a.st||{},ago=admTAgo(a.seen),dl=admTDays(a.expires_at);
+  const joined=t.signed_up_at||a.added;
+  const lvl=b?(b.left<20?'bad':b.left<50?'warn':'ok'):'';
+  const fact=(l,v,cls)=>`<div class="adm-tc-f${cls?' '+cls:''}"><span>${l}</span><b>${v}</b></div>`;
+  const budget=a.aiBlocked?`<div class="adm-tc-b blocked"><div class="h"><span>رصيد الذكاء الاصطناعي</span><button class="adm-ai-tg off" onclick="admTAiToggle(${i})">🚫 محظور — اضغط للسماح</button></div></div>`
+    :b?`<div class="adm-tc-b ${lvl}">
+      <div class="h"><span>رصيد الذكاء الاصطناعي</span><b class="pct">متبقٍّ ${ADM_N(b.left)}٪</b></div>
+      <div class="bar" role="img" aria-label="المتبقي ${b.left}٪"><i style="width:${b.left}%"></i></div>
+      <div class="m"><span>استهلك <b>${admOmr(b.used)}</b> من ${admOmr(b.cap)} ر.ع</span><span>هذا الأسبوع ${admOmr(b.wk)} ر.ع</span></div>
+      ${b.early?`<div class="warn-line">بهذه الوتيرة ينفد رصيده بعد ${ADM_N(b.runOut)} ${b.runOut<=10&&b.runOut>2?'أيام':'يوماً'}، قبل انتهاء اشتراكه</div>`:''}
+    </div>`:`<div class="adm-tc-b"><div class="h"><span>رصيد الذكاء الاصطناعي</span><b class="pct">—</b></div></div>`;
+  const sub=[a.grades&&('الصف '+a.grades),a.hasProfile&&!a.setup?'لم يُكمل الإعداد':''].filter(Boolean).map(escHtml).join(' · ');
+  return `<article class="adm-tc${s.k==='bad'?' is-off':''}">
+    <header class="adm-tc-hd">
+      <div class="adm-t-av">${escHtml(admTInit(a.name||a.email))}<i class="dot ${ago.k}" aria-hidden="true"></i></div>
+      <div class="adm-t-main"><div class="n">${escHtml(a.name||'بلا اسم بعد')}${a.plan?`<span class="adm-sub-plan ${a.plan}">${a.plan==='trainee'?'المتدرّب':'الكاملة'}</span>`:''}</div>
+        <div class="e" dir="ltr">${escHtml(a.email||'')}</div>${sub?`<div class="s">${sub}</div>`:''}</div>
+      <div class="adm-t-act">${wa?`<a class="adm-t-ib" href="${wa}" target="_blank" rel="noopener" title="واتساب" aria-label="واتساب">${ADM_WA_SVG}</a>`:''}
+        <button class="adm-t-ib" onclick="admTMenu(${i},this)" aria-label="إجراءات">⋯</button></div>
+    </header>
+    <div class="adm-tc-seen ${ago.k}"><span>آخر ظهور</span><b>${ago.t}</b><span class="adm-pill ${s.k}">${s.t}</span></div>
+    ${budget}
+    <div class="adm-tc-fs">
+      ${fact('تاريخ الانضمام',admTDate(joined,true))}
+      ${fact('انتهاء الاشتراك',a.expires_at?admTDate(a.expires_at,true)+(dl>0?` <small>(${ADM_N(dl)} يوماً)</small>`:''):'دائم',s.k!=='ok'?s.k:'')}
+      ${fact('أيام النشاط (٣٠ يوماً)',ADM_N(t.active_days_30||0))}
+      ${fact('دروس محضّرة',ADM_N(a.preps))}
+      ${fact('طلبات الذكاء الاصطناعي',ADM_N(t.ai_calls||0)+(t.ai_calls_7d?` <small>(${ADM_N(t.ai_calls_7d)} هذا الأسبوع)</small>`:''))}
+      ${fact('منشور في المكتبة',ADM_N(t.shared_count||0))}
+      ${fact('أكثر قسم يستعمله',escHtml(ADM_FEAT[t.top_feature]||t.top_feature||'—'))}
+      ${fact('آخر تسجيل دخول',t.last_sign_in_at?admTDate(t.last_sign_in_at):'—')}
+    </div>
+  </article>`;
+}
 function admTRender(){
   const list=document.getElementById('adm-t-list');if(!list)return;
   const q=(document.getElementById('adm-t-q')?.value||'').trim().toLowerCase();
@@ -5516,20 +5609,13 @@ function admTRender(){
   const empty=t=>`<div class="kt-state"><div class="kt-state-text">${t}</div></div>`;
   if(ADM_T.tab==='acc'){
     const c=ADM_T.chip;
-    const rows=ADM_T.acc.map((a,i)=>({a,i,s:admTState(a)})).filter(({a,s})=>
-      hit(a.name,a.email,a.phone)&&(c==='all'||(c===a.plan)||(c==='soon'&&s.k==='warn')||(c==='off'&&s.k==='bad')||(c==='noai'&&a.aiBlocked)));
-    list.innerHTML=rows.length?rows.map(({a,i,s})=>{
-      const wa=admTWa(a.phone);
-      const sub=[a.grades&&('الصف '+a.grades),a.hasProfile&&!a.setup?'لم يُكمل الإعداد':'',!a.hasProfile?'لم يدخل بعد':''].filter(Boolean).map(escHtml).join(' · ');
-      return `<div class="adm-t-row">
-        <div class="adm-t-av">${escHtml(admTInit(a.name||a.email))}</div>
-        <div class="adm-t-main"><div class="n">${escHtml(a.name||'بلا اسم بعد')}${a.plan?`<span class="adm-sub-plan ${a.plan}">${SUB_PLAN[a.plan]||a.plan}</span>`:''}<button class="adm-ai-tg${a.aiBlocked?' off':''}" onclick="admTAiToggle(${i})" title="${a.aiBlocked?'الذكاء الاصطناعي محظور — اضغط للسماح':'اضغط لحظر استهلاك رصيد الذكاء الاصطناعي'}" aria-pressed="${a.aiBlocked}">${a.aiBlocked?'🚫 الذكاء الاصطناعي محظور':'✨ الذكاء الاصطناعي'}</button></div>
-          <div class="e" dir="ltr">${escHtml(a.email||'')}</div><div class="s">${sub}</div></div>
-        <div class="adm-t-st"><span class="adm-pill ${s.k}">${s.t}</span>${a.last?`<small>نشط ${new Date(a.last).toLocaleDateString('ar-OM',{day:'numeric',month:'short'})}</small>`:''}</div>
-        <div class="adm-t-act">${wa?`<a class="adm-t-ib" href="${wa}" target="_blank" rel="noopener" title="واتساب" aria-label="واتساب">${ADM_WA_SVG}</a>`:''}
-          <button class="adm-t-ib" onclick="admTMenu(${i},this)" aria-label="إجراءات">⋯</button></div>
-      </div>`;}).join(''):empty(q?'لا نتائج مطابقة للبحث':'لا حسابات في هذا التصنيف');
+    const rows=ADM_T.acc.map((a,i)=>({a,i,s:admTState(a),b:admTBudget(a)})).filter(({a,s,b})=>
+      hit(a.name,a.email,a.phone)&&(c==='all'||(c===a.plan)||(c==='soon'&&s.k==='warn')||(c==='off'&&s.k==='bad')||(c==='noai'&&a.aiBlocked)
+        ||(c==='low'&&b&&b.left<25)||(c==='idle'&&s.k!=='bad'&&(!a.seen||Date.now()-new Date(a.seen).getTime()>7*864e5))));
+    list.className='adm-t-list adm-tc-grid';
+    list.innerHTML=rows.length?rows.map(({a,i,s,b})=>admTCard(a,i,s,b)).join(''):empty(q?'لا نتائج مطابقة للبحث':'لا حسابات في هذا التصنيف');
   }else{
+    list.className='adm-t-list';
     list.innerHTML=admSubRender(hit,empty);
   }
 }
