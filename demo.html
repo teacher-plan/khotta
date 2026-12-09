@@ -7208,13 +7208,21 @@ document.addEventListener('click',e=>{
 });
 
 // ══ المصادقة (نفس بوابة الحلقة الأولى) ══
+// تطبيع بيانات الدخول (٩ ديسمبر): معلّمون نسخوا البيانات من واتساب فانتقلت علامات اتجاه خفية،
+// أو كتبوا الرقم وحده، أو بأرقام عربية — فيُرفض الدخول وبياناتهم صحيحة.
+function c1LoginNorm(s){
+  return String(s||'').replace(/[​-‏‪-‮⁦-⁩﻿ ]/g,'')
+    .replace(/[٠-٩]/g,d=>String(d.charCodeAt(0)-0x660)).replace(/[۰-۹]/g,d=>String(d.charCodeAt(0)-0x6F0)).trim();
+}
 async function loginWithPassword(){
-  const email=document.getElementById('cy1-login-email').value.trim();
-  const password=document.getElementById('cy1-login-password').value;
+  let email=c1LoginNorm(document.getElementById('cy1-login-email').value).replace(/\s+/g,'').toLowerCase();
+  if(/^\d{6,}$/.test(email))email+='@khotati.com';
+  const raw=document.getElementById('cy1-login-password').value,password=c1LoginNorm(raw);
   if(!email||!password){toast('يرجى إدخال البريد وكلمة المرور',true);return;}
   const btn=document.getElementById('cy1-login-btn');
   btn.disabled=true;btn.textContent='جارٍ الدخول…';
-  const{error}=await sb.auth.signInWithPassword({email,password});
+  let{error}=await sb.auth.signInWithPassword({email,password});
+  if(error&&raw!==password&&/invalid/i.test(error.message||''))({error}=await sb.auth.signInWithPassword({email,password:raw}));
   if(error){btn.disabled=false;btn.textContent='تسجيل الدخول';toast('تعذّر الدخول — يرجى التحقّق من البيانات',true);}
 }
 
@@ -7650,7 +7658,7 @@ let _demoBusyGuard=null;
 const ADMIN_WA='96876787595';   // رقم إدارة المنصّة بصيغة دولية بلا +
 // ختم النسخة — تكتبه GitHub Actions عند كل نشر. الصفحة تُخزَّن في عامل الخدمة،
 // فقد تعمل المعلّمة على نسخةٍ قديمة وتُبلّغ عن علّةٍ أُصلحت. الختم يحسم ذلك.
-const KH_BUILD='65b54b9';
+const KH_BUILD='f6770d1';
 let acctRoster={},acctCls=null,acctDelCls=new Set();
 function acctRenderRoster(){
   const grid=document.getElementById('roster-cls-grid');
