@@ -54,7 +54,9 @@ Deno.serve(async (req) => {
     if (st.generator_enabled === "0") return json({ error: "disabled" }, 403);
 
     // ⛔ حصة الاستخدام الشهرية — تُفرض على الخادم
-    const quota = await takeQuota(admin, user.id, user.email || "", "text", st);
+    const quota = await takeQuota(admin, user.id, user.email || "", "text", st, { feature: "exam" });
+    // حدّ الميزة في الباقة (٤ ديسمبر): الرمز يحمل الميزة والحدّ لتسمّيهما رسالة المعلّم
+    if (!quota.ok && quota.error === "feature_limit") return json({ error: `feature_limit:${quota.feature}:${quota.limit}` }, 429);
     // تمييزٌ لازم: fail-closed يعني أنّ عطلاً في القاعدة يمنع التوليد أيضاً —
     // فلو قلنا «نفد رصيدك» لكذبنا على المعلّمة وأرسلناها تشكو رصيداً سليماً.
     if (!quota.ok) return quota.error === "quota_unavailable"
@@ -66,7 +68,7 @@ Deno.serve(async (req) => {
       await refundQuota(admin, user.id, user.email || "", "text");
       return json(body, status);
     };
-    const model = ensureVision(st.model_exam_vision || st.vision_model || "google/gemini-2.5-flash", "google/gemini-2.5-flash");
+    const model = ensureVision(st.model_exam_vision || st.vision_model || "google/gemini-3.5-flash-lite", "google/gemini-3.5-flash-lite");
     const maxQ = parseInt(st.max_questions || "30") || 30;
     const allowedTypes = (st.allowed_types || "mcq,essay,tf,fill,match").split(",");
     const adminPrompt = st.system_prompt || "";

@@ -81,10 +81,17 @@ for (const file of FILES) {
   }
 
   // ── كتل السكربت ──
-  for (const m of src.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)) {
+  for (const m of src.matchAll(/<script(?![^>]*\bsrc=)([^>]*)>([\s\S]*?)<\/script>/g)) {
     const startLine = src.slice(0, m.index).split('\n').length;
+    // كتلٌ ليست سكربتاً: بيانات JSON تُفحص بمحلّلها، ونصوصٌ (مثل text/markdown) تُترك
+    const type = (m[1].match(/\btype\s*=\s*["']?([^"'\s>]+)/i) || [])[1] || '';
+    if (/json$/i.test(type)) {
+      try { JSON.parse(m[2]); } catch (e) { problems.push(`JSON غير صالح في الكتلة التي تبدأ عند السطر ${startLine}: ${e.message}`); }
+      continue;
+    }
+    if (type && !/^(text|application)\/(javascript|ecmascript)$/i.test(type)) continue;
     try {
-      new Function(m[1]);
+      new Function(m[2]);
     } catch (e) {
       problems.push(`خطأ نحويّ في السكربت الذي يبدأ عند السطر ${startLine}: ${e.message}`);
     }

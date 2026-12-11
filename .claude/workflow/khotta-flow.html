@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>مخطط عمل خُطّة</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600;700&display=swap">
+<style>
+/* الخطة: لوحة عُقَد على شبكة داكنة مثل الصورة التي أرسلها الأستاذ عيسى (طلبه صريح: هذا الشكل).
+   العُقد مربّعات زجاجية بأيقونات، والخطوط خضراء متوهّجة تجري فيها نبضات، والتدفّق من اليمين لليسار.
+   ثلاث لوحات: رحلة المعلّم، ما يعمل في الخلفية، لوحة الإدارة. السحب للتنقّل، القرص/العجلة للتكبير.
+   الضغط على عقدة يفتح بطاقة تفاصيلها. «شغّل» يضيء العقد بالترتيب كتشغيل سير عمل.
+   لون أيقونة العقدة يقول من يقوم بها: ذهبي أنت، أزرق النظام، أخضر المعلّم، أبيض الزائر. البرتقالي = يحتاج قرارك.
+   الشكل داكن في الوضعين عمداً لأنه المطلوب؛ الرموز معرّفة مع ذلك للوضعين. */
+:root{--bg:#070B14;--grid:rgba(120,160,220,.07);--grid2:rgba(120,160,220,.14);--ink:#E8EEF8;--ink2:#9FB0C8;--muted:#6B7C95;
+  --line:#3EE08F;--glass:rgba(255,255,255,.07);--glass-b:rgba(255,255,255,.22);--panel:#0E1524;--panel-b:#22304A;
+  --you:#F2C14E;--sys:#7FA8FF;--t:#5BE39A;--v:#E6EAF2;--gap:#FF9A4D;--cyan:#6FE3FF}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#070B14}}
+:root[data-theme="dark"]{--bg:#070B14}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--ink);font-family:'Readex Pro',system-ui,sans-serif;-webkit-font-smoothing:antialiased;touch-action:none;user-select:none;-webkit-user-select:none}
+#stage{position:fixed;inset:0;overflow:hidden;cursor:grab;
+  background:radial-gradient(ellipse at 50% 45%,#13213B 0%,#0A1120 55%,var(--bg) 100%)}
+#stage.drag{cursor:grabbing}
+#plane{position:absolute;inset:-30%;transform-origin:50% 45%;transition:transform .7s cubic-bezier(.2,.8,.2,1)}
+#stage.tilt #plane{transform:perspective(1300px) rotateX(26deg)}
+#plane::before{content:"";position:absolute;inset:0;pointer-events:none;
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px),
+  linear-gradient(var(--grid2) 1px,transparent 1px),linear-gradient(90deg,var(--grid2) 1px,transparent 1px);
+  background-size:40px 40px,40px 40px,200px 200px,200px 200px}
+#world{position:absolute;left:0;top:0;transform-origin:0 0}
+svg#wires{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+.w{fill:none;stroke:var(--line);stroke-width:2.4;opacity:.55;filter:drop-shadow(0 0 4px rgba(62,224,143,.7))}
+.w.loop{stroke-dasharray:7 7;opacity:.4}
+.pulse{fill:none;stroke:#C9FFE2;stroke-width:3;stroke-linecap:round;stroke-dasharray:2 46;animation:flow 2.2s linear infinite;opacity:.85}
+.w.lit{opacity:1;stroke-width:3}
+@keyframes flow{to{stroke-dashoffset:-48}}
+
+.node{position:absolute;width:150px;margin-left:-75px;display:flex;flex-direction:column;align-items:center;gap:9px;cursor:pointer}
+.box{position:relative;width:72px;height:72px;border-radius:16px;display:grid;place-items:center;
+  background:linear-gradient(160deg,rgba(255,255,255,.16),rgba(255,255,255,.03) 60%),rgba(20,30,52,.82);
+  border:1px solid var(--glass-b);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 10px 24px rgba(0,0,0,.55),0 0 0 1px rgba(0,0,0,.4);
+  transition:box-shadow .25s,transform .15s}
+.node:hover .box{transform:translateY(-2px)}
+.box svg{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.k-you .box{color:var(--you)}.k-sys .box{color:var(--sys)}.k-t .box{color:var(--t)}.k-v .box{color:var(--v)}
+.k-if .box{color:var(--line)}
+.trig .box{border-start-start-radius:36px;border-end-start-radius:36px;border-color:rgba(111,227,255,.9);
+  box-shadow:0 0 0 2px rgba(111,227,255,.25),0 0 22px rgba(111,227,255,.55),inset 0 0 14px rgba(111,227,255,.25)}
+.port{position:absolute;top:50%;width:9px;height:9px;margin-top:-4.5px;border-radius:50%;background:#1B2A44;border:1.5px solid var(--line)}
+.port.in{inset-inline-start:-5px}.port.out{inset-inline-end:-5px}
+.trig .port.in{display:none}
+.lbl{font-size:14px;line-height:1.5;text-align:center;color:var(--ink);text-shadow:0 1px 6px #000;max-width:150px}
+.gapb{position:absolute;top:-8px;inset-inline-end:-8px;width:22px;height:22px;border-radius:50%;background:var(--gap);color:#2A1300;
+  font-weight:700;font-size:14px;display:grid;place-items:center;box-shadow:0 0 12px rgba(255,154,77,.8)}
+.node.gap .box{border-color:rgba(255,154,77,.75)}
+.node.on .box{box-shadow:0 0 0 2px var(--line),0 0 26px rgba(62,224,143,.75),inset 0 0 16px rgba(62,224,143,.25)}
+.node.on .box::after{content:"✓";position:absolute;bottom:-8px;inset-inline-start:-8px;width:20px;height:20px;border-radius:50%;background:var(--line);color:#04210F;font-size:12px;font-weight:700;display:grid;place-items:center}
+.node.sel .box{box-shadow:0 0 0 2px #fff,0 0 30px rgba(255,255,255,.5)}
+.elbl{position:absolute;transform:translate(50%,-50%);font-size:11.5px;padding:1px 8px;border-radius:999px;background:#0B1A14;border:1px solid rgba(62,224,143,.6);color:#BFFFDC;white-space:nowrap;pointer-events:none}
+[dir=rtl] .elbl{transform:translate(50%,-50%)}
+
+/* واجهة فوق اللوحة */
+header{position:fixed;top:0;inset-inline:0;padding:max(12px,env(safe-area-inset-top)) 16px 10px;pointer-events:none;
+  background:linear-gradient(#070B14 30%,rgba(7,11,20,0))}
+header>*{pointer-events:auto}
+h1{margin:0;font-size:1.15rem;font-weight:600}
+.tabs{display:flex;gap:6px;margin-top:10px;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:none;font:inherit;font-size:.86rem;color:var(--ink2);background:rgba(255,255,255,.05);border:1px solid var(--panel-b);border-radius:999px;padding:5px 13px;cursor:pointer}
+.tabs button[aria-selected=true]{color:#04210F;background:var(--line);border-color:var(--line);font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:8px;font-size:.76rem;color:var(--ink2)}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-inline-end:5px;vertical-align:middle}
+.ctrl{position:fixed;bottom:max(16px,env(safe-area-inset-bottom));inset-inline-start:16px;display:flex;gap:8px;z-index:3}
+.ctrl button{font:inherit;font-size:.86rem;height:40px;min-width:40px;padding:0 12px;border-radius:12px;color:var(--ink);background:rgba(14,21,36,.9);border:1px solid var(--panel-b);cursor:pointer;backdrop-filter:blur(8px)}
+.ctrl button.run{background:var(--line);color:#04210F;font-weight:600;border-color:var(--line)}
+.ctrl button[aria-pressed=true]{border-color:var(--cyan);color:var(--cyan)}
+button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.hint{position:fixed;bottom:max(18px,env(safe-area-inset-bottom));inset-inline-end:16px;font-size:.75rem;color:var(--muted)}
+
+#sheet{position:fixed;inset-inline:0;bottom:0;margin:0 auto;max-width:540px;z-index:5;background:var(--panel);border:1px solid var(--panel-b);border-bottom:0;
+  border-radius:18px 18px 0 0;padding:18px 18px max(20px,env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .32s cubic-bezier(.2,.8,.2,1);
+  box-shadow:0 -12px 40px rgba(0,0,0,.6);user-select:text;-webkit-user-select:text;touch-action:auto;max-height:62vh;overflow:auto}
+#sheet.open{transform:none}
+#sheet .hd{display:flex;align-items:center;gap:12px}
+#sheet .ic{width:46px;height:46px;border-radius:12px;display:grid;place-items:center;background:rgba(255,255,255,.06);border:1px solid var(--panel-b);flex:none}
+#sheet .ic svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#sheet h2{margin:0;font-size:1.1rem;line-height:1.5}
+#sheet .who{font-size:.78rem;color:var(--ink2)}
+#sheet p{white-space:pre-line;margin:12px 0 0;line-height:1.9;color:var(--ink);font-size:.95rem}
+#sheet .tech{margin-top:10px;font-size:.78rem;color:var(--muted);direction:ltr;text-align:right;word-break:break-word}
+#sheet .gapn{margin-top:12px;padding:10px 12px;border-radius:10px;background:rgba(255,154,77,.12);border:1px solid rgba(255,154,77,.45);color:#FFD2AE;font-size:.9rem;line-height:1.8}
+#sheet .x{margin-inline-start:auto;font:inherit;background:none;border:1px solid var(--panel-b);color:var(--ink2);border-radius:10px;width:36px;height:36px;cursor:pointer;font-size:18px}
+@media (prefers-reduced-motion:reduce){.pulse{animation:none;display:none}#plane{transition:none}}
+@media (max-width:520px){.legend{font-size:.72rem}.hint{display:none}.ctrl{inset-inline:16px;justify-content:space-between}}
+</style>
+</head>
+<body>
+<div id="stage" class="tilt"><div id="plane"><div id="world"><svg id="wires"></svg></div></div></div>
+
+<header>
+  <h1>مخطط عمل منصّة خُطّة</h1>
+  <div class="tabs" role="tablist">
+    <button role="tab" data-g="journey" aria-selected="true">رحلة المعلّم</button>
+    <button role="tab" data-g="auto" aria-selected="false">ما يعمل في الخلفية</button>
+    <button role="tab" data-g="admin" aria-selected="false">لوحة الإدارة</button>
+    <button role="tab" data-g="prep" aria-selected="false">تحضير درس واحد</button>
+    <button role="tab" data-g="btns" aria-selected="false">أزرار المنصّة</button>
+  </div>
+  <div class="legend">
+    <span><i style="background:var(--v)"></i>الزائر</span><span><i style="background:var(--sys)"></i>النظام</span>
+    <span><i style="background:var(--you)"></i>أنت</span><span><i style="background:var(--t)"></i>المعلّم</span>
+    <span><i style="background:var(--gap)"></i>يحتاج قرارك</span>
+  </div>
+</header>
+
+<div class="ctrl">
+  <button class="run" id="run">▶ شغّل</button>
+  <button id="fit" aria-label="ملاءمة الشاشة">ملاءمة</button>
+  <button id="zin" aria-label="تكبير">+</button>
+  <button id="zout" aria-label="تصغير">−</button>
+  <button id="tilt" aria-pressed="true">ثلاثي الأبعاد</button>
+</div>
+<div class="hint">اسحب للتنقّل، والعجلة للتكبير، واضغط أي عقدة لتفاصيلها</div>
+
+<aside id="sheet" aria-live="polite">
+  <div class="hd"><div class="ic" id="s-ic"></div><div><h2 id="s-t"></h2><div class="who" id="s-w"></div></div><button class="x" id="s-x" aria-label="إغلاق">×</button></div>
+  <p id="s-d"></p><div class="gapn" id="s-g" hidden></div><div class="tech" id="s-tech"></div>
+</aside>
+
+<script>
+const IC={
+pointer:'<path d="M5 3l6.5 17 2.4-7.1L21 10.5z"/>',
+globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/>',
+iff:'<path d="M12 3v18M5 6h11l3 3-3 3H5zM9 21h6"/>',
+form:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4"/>',
+db:'<ellipse cx="12" cy="5.5" rx="7.5" ry="2.8"/><path d="M4.5 5.5v13c0 1.6 3.4 2.8 7.5 2.8s7.5-1.2 7.5-2.8v-13M4.5 12c0 1.6 3.4 2.8 7.5 2.8s7.5-1.2 7.5-2.8"/>',
+send:'<path d="M21.5 3 10.5 13.5M21.5 3l-6.8 18-4.2-7.5L3 9.4z"/>',
+bell:'<path d="M6 9a6 6 0 0 1 12 0c0 6.5 2.5 8.5 2.5 8.5h-17S6 15.5 6 9M10 21h4"/>',
+chat:'<path d="M20.5 11.8A8.5 8.5 0 0 1 8 19.3L3.5 20.5l1.3-4.3a8.5 8.5 0 1 1 15.7-4.4z"/><path d="M9 10.5c.5 2 2 3.5 4.5 4.5"/>',
+wallet:'<rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18M16 14.5h2"/>',
+userplus:'<circle cx="9" cy="8" r="3.8"/><path d="M2.5 20.5c0-3.8 2.9-6 6.5-6s6.5 2.2 6.5 6M19 8v6M16 11h6"/>',
+key:'<circle cx="8" cy="15.5" r="4"/><path d="m11 12.5 9-9M16.5 7l3 3"/>',
+percent:'<path d="M19 5 5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/>',
+login:'<path d="M14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5M9.5 16.5 14 12 9.5 7.5M14 12H3"/>',
+clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
+pulse:'<path d="M2.5 12h4l2.2-5.5 4.6 11 2.2-5.5h6"/>',
+cloud:'<path d="M7 18.5a4.5 4.5 0 1 1 .9-8.9A6 6 0 0 1 19.3 11 3.8 3.8 0 0 1 18.5 18.5z"/>',
+mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 7 8.5 6 8.5-6"/>',
+refresh:'<path d="M20 12a8 8 0 1 1-2.4-5.7M20 4.5v5h-5"/>',
+layout:'<rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M3 9h18M9 21V9"/>',
+phone:'<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18h2"/>',
+chart:'<path d="M4 20V11M10 20V4M16 20v-6M2.5 20.5h19"/>',
+school:'<path d="M3 21h18M5 21V10l7-5 7 5v11M10 21v-5h4v5"/>',
+box:'<path d="m21 7.5-9-4.5-9 4.5 9 4.5zM3 7.5v9l9 4.5 9-4.5v-9M12 12v9"/>',
+msg:'<path d="M4 4h16v12H9l-5 4z"/>',
+flag:'<path d="M5 21V4h12l-2.5 4.5L17 13H5"/>',
+spark:'<path d="M12 3l2.1 6 5.9 2-5.9 2-2.1 6-2.1-6L4 11l5.9-2z"/>',
+upload:'<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>',
+sliders:'<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="15" cy="6" r="2.2"/><circle cx="8" cy="12" r="2.2"/><circle cx="16" cy="18" r="2.2"/>',
+users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-5.5 6.5-5.5s6.5 2 6.5 5.5M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.6c2 .6 3.5 2.3 3.5 5.4"/>',
+stop:'<circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/>',
+book:'<path d="M4 19.5V5a2 2 0 0 1 2-2h14v15H6a2 2 0 0 0 0 4h14"/>',
+trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/>',
+home:'<path d="M3 11 12 4l9 7M5 10v10h14V10"/>',
+flask:'<path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2h12.4a1.5 1.5 0 0 0 1.3-2L14 9V3M7 15h10"/>'
+};
+const WHO={you:'أنت (خطوة يدوية)',sys:'النظام (تلقائي)',t:'المعلّم',v:'الزائر',if:'نقطة تفرّع'};
+
+const G={
+journey:{nodes:[
+ ['t1',0,0,'pointer','v','زائر يفتح الرابط','يصل من إعلان أو مشاركة أو رابط مُحيل. من يفتح khotati.com وهو غير مسجّل يُحوَّل إلى صفحة الترويج، والمسجّل إلى المنصّة مباشرة.','index.html',null,1],
+ ['ref',1,0,'iff','if','في الرابط إحالة؟','إن كان في الرابط ?ref= يُحفظ رمز المُحيل ليُرفق بطلب الاشتراك وتُحسب عمولته لاحقاً.'],
+ ['refs',2,-1.05,'db','sys','حفظ رمز المُحيل','يُحفظ في المتصفّح ويُرسل مع الطلب.','khRefGet()'],
+ ['land',3,0,'globe','v','صفحة الترويج','الباقات والأسعار وآراء المعلّمين التي تنشرها من لوحتك. الأسعار تُقرأ من إعداداتك مباشرة، فما تغيّره هناك يظهر هنا فوراً.','landing.html → sub_offer()'],
+ ['demo',4,-1.4,'phone','v','جرّب المنصّة','نسخة تجربة كاملة الشكل ببيانات وهمية، بلا تسجيل ولا ذكاء اصطناعي.','demo.html (تُبنى تلقائياً عند كل نشر)'],
+ ['plan',4,0,'iff','if','أي باقة؟','بطاقتان في صفحة الترويج، كل منهما تفتح صفحة الاشتراك بالباقة المختارة.','subscribe.html?plan=full|trainee'],
+ ['full',5,-1,'spark','v','الباقة الكاملة','كل الميزات، ومنها الاختبارات.'],
+ ['trn',5,1,'book','v','المعلّم المتدرّب','ميزانية ذكاء أقلّ تُفرض تلقائياً، والاختبارات غير متاحة.'],
+ ['form',6,0,'form','v','نموذج الاشتراك','الاسم والهاتف والمدرسة والجنس، والصفوف والشعب والمواد. إن كان للرقم حساب مفعّل يُرفض الطلب برسالة واضحة.','subscribe.html'],
+ ['save',7,0,'db','sys','حفظ الطلب معلّقاً','يُحفظ الطلب بحالة «جديد» في قائمة الطلبات، وحفظه يطلق التنبيهات الثلاثة.','submit_subscription() → pre_registrations'],
+ ['tg',8,-1.2,'send','sys','تيليجرام','رسالة فيها بيانات المعلّم ورابط ترحيب جاهز بواتساب.','registration-notifier'],
+ ['push',8,0,'bell','sys','إشعار هاتفك','من جرس لوحة الإدارة، على كل جهاز شغّلت فيه التنبيهات.','c1-push mode:reg'],
+ ['wain',8,1.2,'chat','v','واتساب من المعلّم','تُفتح محادثة واتساب خُطّة برسالة جاهزة فيها الباقة والسعر والصفوف.'],
+ ['ask',9,0,'wallet','you','طلب الدفع','الاشتراكات والإحالات ← الطلب ← «طلب الدفع». يفتح واتساب برسالة الدفع، وتصبح حالة الطلب «طُلب الدفع».','admin_mark_payment_requested()'],
+ ['paid',10,0,'iff','if','وصل المبلغ؟','تتحقّق أنت من وصول التحويل؛ لا توجد بوابة دفع.'],
+ ['fol',11,1.3,'clock','you','متابعة الطلب','يبقى الطلب في تصنيف «طُلب الدفع» حتى تحسمه.',null,'لا تذكير تلقائي بالطلبات العالقة. راجع تصنيف «طُلب الدفع» يومياً، وما مضى عليه أكثر من ٣ أيام تابعه بالواتساب.'],
+ ['act',11,0,'userplus','you','تم الدفع: إنشاء الحساب','ضغطة واحدة تنشئ: حساب دخول برقم الهاتف وكلمة مرور، والباقة وتاريخ الانتهاء، وملف المعلّم بالصفوف والشعب والمواد التي اختارها في نموذج الاشتراك.','admin_activate_subscription() → auth + allowed_emails + cycle1_profiles'],
+ ['wact',12,-1,'chat','you','رسالة التفعيل','يُفتح واتساب برسالة فيها اسم الدخول وكلمة المرور ورابط المنصّة وفيديو الشرح، وترسلها أنت بضغطة.'],
+ ['com',12,1,'percent','sys','عمولة المُحيل','تُحسب حسب الباقة وتظهر في صفحة الإحالات مع المصروف والمتبقّي.'],
+ ['pd',13,-1.45,'bell','sys','تنبيهات يومية','صباحاً ٦:٣٠ ومساءً ٧:٣٠، وقبل كل حصة بخمس دقائق، وعند جاهزية تحضير أو وصول رسالة منك.','c1-push'],
+ ['login',13,0,'login','t','أول دخول وربط نور','يدخل من cycle1.html (المنصّة لكل الصفوف ١–١٢) فيجد صفوفه وشعبه ومواده جاهزة، لأنه اختارها في نموذج الاشتراك وأنشأها التفعيل. لم يبقَ عليه إلا ربط حسابه بمنصّة نور.','cycle1.html → noor link'],
+ ['use',14,0,'layout','t','الاستعمال اليومي','الخطة، يومي، الاستوديو، الطلاب، فهيم، الإنجاز، الاختبارات (للباقة الكاملة)، المكتبة (تضمّ المحفوظات)، المخزن المشترك، الحجوزات، الرسائل، نور.'],
+ ['reset',14,1.45,'key','t','نسي كلمة المرور','رابط «نسيت كلمة المرور» يرسل بريداً إلى بريد الحساب.','request-password-reset / reset-teacher-password','بريد مشتركي الواتساب هو رقم الهاتف@khotati.com، وهو غير حقيقي فلا يصلهم شيء. الحلّ الآن أن تعيدها أنت من صفحة «المعلّمون». يمكن إضافة استعادة عبر الواتساب.'],
+ ['exp',15,0,'iff','if','انتهى الاشتراك؟','يُقارن تاريخ الانتهاء في كل دخول.','allowed_emails.expires_at → check_my_account_status'],
+ ['stop',16,0,'stop','sys','إيقاف الدخول','تظهر للمعلّم رسالة «انتهت صلاحية حسابك» بدل المنصّة.'],
+ ['ren',17,0,'refresh','you','تذكير التجديد','ترسله من «المعلّمون» ← رحلة المعلّمين، بقالب «تجديد الاشتراك»، ثم يعود الطلب إلى طلب الدفع.',null,'لا تذكير تلقائي بالتجديد للمشتركين المدفوعين. البريد التلقائي قبل الانتهاء خاصّ بالتجارب ولا يصل لبريد رقم الهاتف. يمكن إضافة إشعار داخل المنصّة قبل ١٤ يوماً وقائمة أسبوعية لك.']
+],edges:[
+ ['t1','ref'],['ref','refs','نعم'],['ref','land','لا'],['refs','land'],['land','plan'],['land','demo'],['demo','plan','',1],['plan','full','الكاملة'],['plan','trn','المتدرّب'],
+ ['full','form'],['trn','form'],['form','save'],['save','tg'],['save','push'],['save','wain'],['tg','ask'],['push','ask'],['wain','ask'],
+ ['ask','paid'],['paid','act','نعم'],['paid','fol','لا'],['fol','ask','',1],['act','wact'],['act','com'],['wact','login'],
+ ['login','use'],['login','reset'],['pd','use'],['use','exp'],['exp','stop','نعم'],['exp','use','لا',1],['stop','ren'],['ren','ask','تجديد',1]
+]},
+auto:{nodes:[
+ ['k0',0.0,0.0,'clock','sys','كل ٥ دقائق','جدول زمني في قاعدة البيانات.','cron: agent-health-check',null,1],
+ ['k0s0',1.0,0.0,'pulse','sys','فحص صحة النظام','يتأكّد أن الدوالّ والقاعدة والتخزين تعمل، وإن وجد خللاً يرسل تنبيهاً.','system-health-check'],
+ ['d0',2.0,0.0,'send','you','تيليجرام (أنت)','التنبيه يصلك على تيليجرام.'],
+ ['k1',3.3,0.0,'clock','sys','كل ٣٠ دقيقة','','cron: agent-file-processor',null,1],
+ ['k1s0',4.3,0.0,'db','sys','معالجة الملفات العالقة','يكمل الكتب والتحضيرات التي توقّفت في منتصفها.','file-processor-monitor'],
+ ['k2',6.6,0.0,'clock','sys','كل ساعة','','cron: agent-autonomous-scheduler',null,1],
+ ['k2s0',7.6,0.0,'refresh','sys','بوّابة الإصلاح الذاتي (وضع الظلّ)','يقرأ الحوادث المفتوحة ويقرّر ما كان سيفعله لإصلاحها، ويسجّله فقط دون تنفيذ أي شيء. يظهر في «صحة النظام ← الحوادث والإصلاح الذاتي».','autonomous-scheduler → executeAutonomous() (SHADOW)'],
+ ['k3',0.0,1.25,'clock','sys','كل ٦ ساعات','','cron: agent-credit-monitor',null,1],
+ ['k3s0',1.0,1.25,'wallet','sys','مراقبة الرصيد والنماذج','يقرأ رصيد OpenRouter ويتأكّد أن كل نموذج مضبوط ما زال متاحاً؛ وإن أوقف المزوّد نموذجاً تتحوّل المنصّة تلقائياً إلى بديل.','credit-monitor + missingModels() · orFetch → SAFE_MODEL'],
+ ['d3',2.0,1.25,'send','you','تيليجرام (أنت)','التنبيه يصلك على تيليجرام.'],
+ ['k4',3.3,1.25,'clock','sys','كل ٦ ساعات','','cron: agent-budget-alert-check',null,1],
+ ['k4s0',4.3,1.25,'mail','sys','تنبيه ٨٠٪ من الرصيد','يرسل للمعلّم الذي تجاوز ٨٠٪ من ميزانية الذكاء في حسابه رسالة لطيفة بالبريد.','budget-alert-check'],
+ ['d4',5.3,1.25,'mail','t','بريد المعلّم','للحسابات ذات البريد الحقيقي فقط.'],
+ ['k5',6.6,1.25,'clock','sys','كل ١٢ ساعة','','cron: agent-database-capacity-monitor',null,1],
+ ['k5s0',7.6,1.25,'db','sys','حجم قاعدة البيانات','يقيس حجم القاعدة وأكبر جداولها مقابل حدّ الخطة المجانية، وينبّه قبل الامتلاء. قراءة فقط.','database-capacity-monitor → db_capacity_history'],
+ ['d5',8.6,1.25,'send','you','تيليجرام (أنت)','التنبيه يصلك على تيليجرام.'],
+ ['k6',0.0,2.5,'clock','sys','يومياً ٥ مساءً','','cron: agent-daily-summary',null,1],
+ ['k6s0',1.0,2.5,'chart','sys','الملخّص اليومي','أرقام اليوم: التسجيلات والاستعمال والأخطاء والتكلفة.','daily-summary'],
+ ['d6',2.0,2.5,'send','you','تيليجرام (أنت)','التنبيه يصلك على تيليجرام.'],
+ ['k7',3.3,2.5,'clock','sys','يومياً ٧:٣٠ صباحاً','','cron: ops-prune-monitoring',null,1],
+ ['k7s0',4.3,2.5,'trash','sys','تنظيف سجلات المراقبة','يحذف سجلات المراقبة القديمة حفاظاً على حجم القاعدة.','ops-prune-monitoring'],
+ ['k8',6.6,2.5,'clock','sys','يومياً ٢:٣٠ فجراً','','cron: prune-usage-tracking',null,1],
+ ['k8s0',7.6,2.5,'trash','sys','تنظيف سجلّ الاستعمال','يحذف تفاصيل الاستعمال القديمة بعد تجميع أرقامها للتحليلات.','prune_usage_tracking()'],
+ ['k9',0.0,3.75,'clock','sys','٦:٣٠ ص و٧:٣٠ م','أيام الدوام صباحاً، وليالي ما قبل الدوام مساءً.','cron: c1-push-morning / c1-push-evening',null,1],
+ ['k9s0',1.0,3.75,'bell','sys','إشعار الصباح والمساء','حصص اليوم، وتذكير بتحضير الغد.','c1-push'],
+ ['d9',2.0,3.75,'phone','t','هواتف المعلّمين','لمن شغّل التنبيهات من المنصّة.'],
+ ['k10',3.3,3.75,'clock','sys','كل دقيقة أيام الدوام','٦ صباحاً حتى ٢ ظهراً.','cron: c1-push-period',null,1],
+ ['k10s0',4.3,3.75,'bell','sys','تذكير الحصة','قبل بداية كل حصة بخمس دقائق حسب توقيت مدرسة المعلّم.','c1_period_tick()'],
+ ['d10',5.3,3.75,'phone','t','هواتف المعلّمين','لمن شغّل التنبيهات من المنصّة.'],
+ ['k11',6.6,3.75,'db','sys','إشعار جديد في القاعدة','لحظة إضافة أي إشعار لمعلّم (جهوز تحضير، رسالة منك…).','trigger: c1_notif_push @ c1_notifications',null,1],
+ ['k11s0',7.6,3.75,'bell','sys','إرسال إلى الهاتف','يُرسل الإشعار إلى هواتف المعلّم المشترِكة في التنبيهات.','c1-push'],
+ ['d11',8.6,3.75,'phone','t','هواتف المعلّمين','لمن شغّل التنبيهات من المنصّة.'],
+ ['k12',0.0,5.0,'db','sys','طلب اشتراك جديد','لحظة حفظ أي طلب.','trigger: trg_notify_new_registration',null,1],
+ ['k12s0',1.0,5.0,'send','sys','تيليجرام + هاتفك','رسالة تيليجرام وإشعار هاتف الإدارة معاً.','registration-notifier + c1-push mode:reg'],
+ ['d12',2.0,5.0,'send','you','تيليجرام (أنت)','التنبيه يصلك على تيليجرام.'],
+ ['k13',3.3,5.0,'pointer','sys','طلب تحضير من معلّم','عند ضغط «حضّر الدرس» أو «تحضير الوحدة».','c1-prep-job (start / unit / kick)',null,1],
+ ['k13s0',4.3,5.0,'form','sys','مهمة تحضير في الخلفية','قراءة موحّدة ثم خطة، وتكمل ولو أُغلق الهاتف؛ والعالق يُستأنف. التفاصيل في تبويب «تحضير درس واحد».','c1_prep_jobs'],
+ ['d13',5.3,5.0,'phone','t','هواتف المعلّمين','لمن شغّل التنبيهات من المنصّة.'],
+ ['k14',6.6,5.0,'clock','sys','أسبوعياً فجر الإثنين','','GitHub: mirror-storage-r2',null,1],
+ ['k14s0',7.6,5.0,'cloud','sys','مرآة التخزين','أي ملف في Supabase ناقص في R2 يُنسخ إليه. التخزين الأساسي للملفات R2، وSupabase للنصوص والجداول.','tools/storage/mirror_r2.py → files.khotati.com'],
+ ['k15',0.0,6.25,'upload','sys','تشغيل يدوي: استيراد منهج','عند إضافة كتاب أو دليل جديد.','GitHub: import-book-and-guide',null,1],
+ ['k15s0',1.0,6.25,'book','sys','تحويل الصفحات إلى صور','يرفع صفحات كتاب الطالب وكتاب النشاط ودليل المعلم صوراً إلى R2 مباشرةً (بلا مساحة Supabase)، ويسجّل الكتب، ثم يفهرس الدليل آلياً فيُربط كل درس بصفحته فيه. الفصل الثاني: ٩٢ مادة و١٩٣١ درساً من مرجع تقسيم الصفحات.','GitHub: import-s2-r2 (books / guides) · tools/curriculum/s2 · curriculum + book_sources + teacher_guides.toc'],
+ ['k16',3.3,6.25,'upload','sys','تشغيل يدوي عند صدور امتحانات','أقسام مكتبة «زاويتي» الوزارية.','GitHub: exam-bank-ingest',null,1],
+ ['k16s0',4.3,6.25,'db','sys','مستودع أسئلة الدروس','يفكّك الامتحان ونموذجه إلى مفردات بإجاباتها، وينسب كلاً منها إلى درسها، ويقصّ صورتها. ومولّد الاختبار يستلهم منها.','exam-bank-ingest → exam_bank_items · google/gemini-3.8-flash'],
+ ['k17',6.6,6.25,'upload','sys','دمج في main','بعد موافقتك على المعاينة.','GitHub push → main',null,1],
+ ['k17s0',7.6,6.25,'globe','sys','فحص في متصفّح حقيقي ثم نشر','هاتف وآيباد وحاسوب، ثم تُنشر الصفحات والدوالّ المعدّلة ونسخة التجربة.','deploy / deploy-functions / build-demo']
+],edges:[
+ ['k0','k0s0'],['k0s0','d0'],['k1','k1s0'],['k2','k2s0'],['k3','k3s0'],['k3s0','d3'],['k4','k4s0'],['k4s0','d4'],['k5','k5s0'],['k5s0','d5'],['k6','k6s0'],['k6s0','d6'],['k7','k7s0'],['k8','k8s0'],['k9','k9s0'],['k9s0','d9'],['k10','k10s0'],['k10s0','d10'],['k11','k11s0'],['k11s0','d11'],['k12','k12s0'],['k12s0','d12'],['k13','k13s0'],['k13s0','d13'],['k14','k14s0'],['k15','k15s0'],['k16','k16s0'],['k17','k17s0']
+]},
+prep:{nodes:[
+ ['p0',0,0,'pointer','t','زرّ «حضّر الدرس»','في بطاقة الدرس داخل «الخطة». يُنشئ مهمة تحضير تعمل في الخادم، فيستطيع المعلّم إغلاق الهاتف ويصله إشعار عند الجهوز.','cycle1.html → c1-prep-job action:start → c1_prep_jobs',null,1],
+ ['p1',1,0,'book','sys','جمع صفحات المصادر الثلاثة','الخادم نفسه يجمع صفحات الدرس من كتاب الطالب ثم كتاب النشاط (حتى ٢٠ صفحة)، وصفحات دليل المعلم المربوطة بالدرس من فهرسه (حتى ١٠ صفحات)، كلها من files.khotati.com. هذه هي المرة الوحيدة التي تُرسَل فيها صور الكتاب إلى الذكاء.','ensureExtract() → lessonBookImages(withActivity) + guidePagesFor() ← curriculum + book_sources + teacher_guides.toc'],
+ ['pq',1,-1.4,'wallet','sys','فحص الرصيد','قبل كل نداء ذكاء: هل انتهى الاشتراك؟ هل الذكاء موقوف لهذا المعلّم؟ هل بقي من ميزانية حسابه (ريال عُماني) وحدّ باقته لهذه الميزة؟ إن لا، تُرفض العملية برسالة واضحة ولا يُصرف شيء.','takeQuota() ← ai_cost_log + allowed_emails + حدود الباقات'],
+ ['p2',2,0,'iff','if','قراءة محفوظة للدرس؟','القراءة تُحفظ مرة واحدة للمنصّة كلها: إن قرأ أي معلّم هذا الدرس من قبل تُؤخذ نسخته فوراً بلا تكلفة. وإن كانت القراءة جاريةً الآن (ميزتان طُلبتا معاً) تنتظر الثانية حتى تُحفظ الأولى وتقرؤها، فلا يُدفع ثمن القراءة مرّتين.','library-files/book-extracts/{lesson}.json (برقم إصدار؛ الإنجليزية إصدار خاص) · قفل البناء book-extracts-lock/{lesson}.json (ينتظر ≤١٣٠ ث، ويُعدّ ميتاً بعد ٤ دقائق)'],
+ ['p3',3,-1,'spark','sys','قراءة قوية واحدة للمصادر الثلاثة','قرار ٦ ديسمبر: Claude يقرأ صفحات الدروس بنفسه مبكراً (قبل وصول المعلّمين إليها) ويكتب المستخلص يدوياً بلا تكلفة على المنصّة (model: claude-manual-read)، ويكشف أثناء ذلك أخطاء ترقيم الصفحات ويصحّحها. البديل الاحتياطي لدرسٍ لم يُجهَّز بعد: نموذج قوي يرى صفحات كتاب الطالب وكتاب النشاط ودليل المعلم معاً، وينقل محتوى الدرس كاملاً كما طُبع (كل فقرة شرح، وكل مثال بخطواته، وكل تمرين بأجزائه من الكتابين، وكل شكل بقيمه) في «مستخلص الدرس». مرة واحدة للدرس على المنصّة كلها، نحو ٠٫٠٧$ (تجربة ٢-٢: ٨٠ ثانية للتحضير كله).','يدوياً: supabase/_uploads/manual-extracts → exam-khotta-test (uploads) · احتياطياً: summarize-lesson-pages → bookExtract() إصدار ٣ · model_book_extract = google/gemini-3.1-pro-preview','كم درساً جُهّز يدوياً؟ (٦ ديسمبر: ٤ دروس من الصف السابع رياضيات — ٦-١، ٦-٢، ٦-٤، ٧-٢)'],
+ ['p3b',3,1,'db','sys','من المحفوظ — مجاناً','لا نداء للذكاء.'],
+ ['p4',4,0,'db','sys','مستخلص الدرس الشامل','المرجع الوحيد لكل ما يُنتج عن الدرس بعده.\nsummary: ملخّص شامل يدمج الكتابين والدليل.\nexam: نصّ الشرح، والقواعد، والأمثلة بخطواتها، وكل تمارين الكتابين، والأشكال بقيمها.\nguide: أهداف الدليل وتهيئته وأنشطته وأخطاؤه الشائعة وتقويمه.','library-files/book-extracts/{lesson}.json (v3) · المكتوب يدوياً عليه model: claude-manual-read'],
+ ['pg',4,1.5,'book','sys','جزء الدليل من المستخلص','صفحات دليل المعلم الخاصة بالدرس (نقاط التعلّم، المفردات، الأخطاء الشائعة، النشاط، تعليقات التمارين) تُقرأ مع الكتابين في القراءة القوية نفسها. يُحدِّد صفحاتِ كل درس فهرسُ الدليل. فهرس رياضيات السابع (الفصل الأول) أُعيد بقراءة صفحاته كلها يدوياً (٦ ديسمبر): ٤٥ درساً لكتاب الطالب والنشاط، وحدود لمقدّمات الوحدات وصفحات الإجابات.','teacher_guides.toc (source: manual-read) → guidePagesFor()','بقية الأدلّة (٣٩ دليلاً) فُهرست آلياً ولم تُراجَع بعد؛ يُراجَع كلٌّ منها قبل أن يُعتمد عليه.'],
+ ['p5',5,0,'form','sys','كتابة خطة الدرس','من المستخلص وحده (لا صور) + الدليل + قواعد المادة تُكتب الخطة بنموذج اقتصادي: الأهداف، التهيئة، الإجراءات بكلمات المعلّم، الأخطاء الشائعة، التقويم، الواجب. نحو ٠٫٠٠٣$.','c1-prep-job action:plan → generate-lesson-plan · النموذج: model_plan = deepseek/deepseek-chat'],
+ ['p6',6,-1,'bell','sys','إشعار «جهز التحضير»','إشعار داخل المنصّة وعلى الهاتف، والضغط عليه يفتح الدرس في الخطة.','c1_notifications + c1-push'],
+ ['p7',6,1,'db','sys','حفظ في ملف المعلّم','الخطة تُحفظ في بطاقة الدرس، وتعمل بعدها بلا إنترنت.','cycle1_profiles.plan_state'],
+ ['p8',7,0,'layout','t','بطاقة الدرس الجاهزة','منها يطلب المعلّم أي مخرج: لعبة أو إنفوجرافيك أو خريطة مفاهيم أو اختبار أو نشر في نور.'],
+ ['ref',8,0,'db','sys','الرجوع إلى مستخلص الدرس','كل مخرج يُطلب من أي مكان في المنصّة يُنتج من المستخلص وحده بنموذج أرخص، ولا تُرسَل أي صورة كتاب. إن لم يوجد المستخلص بعد (لم يُحضَّر الدرس) يُبنى أولاً بالقراءة القوية ثم يُنتج المخرج منه.','ensureExtract() → extractText() · لا images في أي طلب'],
+ ['o1',9,-2.4,'spark','t','لعبة','المرجع: المستخلص كاملاً (الملخّص والتمارين والدليل) نصّاً. ٢٢ قالباً (اختيار، صواب/خطأ، مطابقة…). نحو ٠٫٠٠١$.','generate-game-content · model_game = deepseek/deepseek-chat · الحفظ: جدول games'],
+ ['o2',9,-1.2,'spark','t','إنفوجرافيك','المرجع: المستخلص نصّاً (بلا صور الكتاب). نموذج نصّي يكتب محتوى الصورة، ثم نموذج رسم يرسمها بدقة 1K. الأغلى: نحو ٠٫٠٧$ للصورة. نمط «الطبقات» يرسم بلا كتابة ويُكتب النص فوقها، وخلفيته تُحفظ وتُعاد مجاناً.','generate-infographic · النص: google/gemini-3.5-flash-lite · الرسم: model_infographic = google/gemini-3.1-flash-image-preview · الحفظ: R2',' الإنفوجرافيك نحو ٨٥٪ من تكلفة الذكاء. قرار معلّق: إعادة استخدام صورة الدرس لمن يطلبها بعد أول معلّم، أو سقف يومي.'],
+ ['o3',9,0,'spark','t','خريطة مفاهيم','المرجع: المستخلص (الملخّص والقواعد والأمثلة والأشكال والأخطاء الشائعة). تُحفظ للدرس فيأخذها كل معلّم بعده مجاناً، وتُعاد مرة واحدة إن تجدّد المستخلص.','generate-mindmap · model_mindmap = google/gemini-3.5-flash-lite · mindmaps/{lesson}.json'],
+ ['o4',9,1.2,'spark','t','اختبار وسؤال قصير (الباقة الكاملة)','المرجع: المستخلص نصّاً بلا صور، و«نسخة الاختبار» إن جهزت (بذور أسئلة مدقّقة). يضيف حتى ست مفردات وزارية من مستودع الأسئلة نماذجَ للأسلوب، ثم يكتب ورقة في صفحتين بنموذج إجابة.','exam-khotta · model_exam_khotta = google/gemini-3.1-pro-preview (+ exam_bank_items)'],
+ ['o5',9,2.4,'upload','t','نشر في نور','التحضير، وملف Word، واللعبة درساً تفاعلياً، والملخّص PDF، وواجب من أسئلة اللعبة — إلى الدرس المقابل في نور (الإنجليزية تُطابق بالوحدة ورقم الدرس).','c1-noor (publish_prep / upload) · بلا ذكاء'],
+ ['ls',4,-2.2,'flask','sys','نسخ الدرس','قرار ٦ ديسمبر: يكتبها Claude يدوياً مع المستخلص (البذور محلولة ومدقّقة حسابياً)، فلا تكلّف شيئاً. الاحتياطي لدرسٍ لم يُجهَّز: تُشتقّ من المستخلص نصّاً بنماذج أرخص، مرة للمنصّة: نسخة الاختبار (بذور أسئلة يحلّها نموذج ثانٍ ويحذف الخاطئ) تُبنى في الخلفية عند أول اختبار للدرس، ونسخ الألعاب والتحضير والملخّص جاهزة للربط.','lesson-source / lessonVersion() · model_src_{kind} أو model_lesson_versions = google/gemini-3.8-flash · lesson-src/{lesson}/','متى تُربط نسخ الألعاب والتحضير والملخّص بميزاتها؟'],
+ ['out',10,0,'cloud','sys','أين تُحفظ المخرجات','الصور والملفات في Cloudflare R2 (files.khotati.com)، والنصوص والجداول في Supabase. وكل نداء ذكاء تُسجَّل تكلفته الحقيقية من المزوّد.','R2 + Supabase · ai_cost_log']
+],edges:[
+ ['p0','pq'],['p0','p1'],['p1','p2'],['p2','p3','لا'],['p2','p3b','نعم'],['p3','p4'],['p3b','p4'],['p4','pg'],['p4','ls'],['p4','p5'],['pg','p5'],
+ ['p5','p6'],['p5','p7'],['p6','p8'],['p7','p8'],['p8','ref','طلب مخرج'],['p4','ref','المستخلص مرجعاً'],['ref','o1'],['ref','o2'],['ref','o3'],['ref','o4'],['p8','o5'],['ls','o4'],
+ ['o1','out'],['o2','out'],['o3','out'],['o4','out']
+]},
+btns:{nodes:[
+ ['s0',0.0,1.00,'layout','t','يومي','الشاشة الأولى: حصص اليوم والآن.',null,null,1],
+ ['s0b0',1.25,0.00,'pointer','t','تحضير الحصة','يفتح تحضير الدرس المقبل لهذه الشعبة من الخطة. بلا ذكاء.','prepOpen()'],
+ ['s0b1',1.25,1.00,'pointer','t','الجدول / تعديل الجدول','يعرض جدول الأسبوع، وفي التعديل يضع المعلّم المادة والشعبة في كل خلية. يُحفظ في ملفه.','wksOpen / ttToggleEdit → cycle1_profiles'],
+ ['s0b2',1.25,2.00,'pointer','t','أوقات الحصص','توقيت بداية كل حصة، وعليه يُرسل تذكير «قبل الحصة بخمس دقائق».','ttTimesSave → c1_period_tick'],
+ ['s1',2.6,2.50,'layout','t','الخطة','وحدات المادة ودروسها من المنهج.',null,null,1],
+ ['s1b0',3.85,0.00,'spark','sys','حضّر الدرس','يبدأ تحضير الدرس في الخادم (انظر تبويب «تحضير درس واحد»).','c1-prep-job · deepseek-chat + gemini-3.5-flash-lite'],
+ ['s1b1',3.85,1.00,'pointer','t','تحضير الوحدة كاملة','مهمة واحدة تحضّر دروس الوحدة درساً بعد درس في الخلفية.','c1-prep-job action:unit'],
+ ['s1b2',3.85,2.00,'pointer','t','إنجاز الدرس ✓','يعلّم الدرس منجزاً (لكل الشعب أو بعضها). يُحفظ فوراً ويعمل بلا إنترنت.','planDoneTap → plan_state'],
+ ['s1b3',3.85,3.00,'pointer','t','إعادة التحضير / نسخة خاصة','يعيد كتابة الخطة، أو ينشئ نسخة يعدّلها المعلّم بنفسه. إعادة الكتابة تستهلك من الرصيد.','planPrepRegen'],
+ ['s1b4',3.85,4.00,'pointer','t','حفظ الوحدة بلا إنترنت','ينزّل صفحات الكتاب والتحضيرات إلى الجهاز ليعمل الدرس في الفصل بلا شبكة.','c1OffSaveUnit → Cache Storage'],
+ ['s1b5',3.85,5.00,'pointer','t','نشر في نور','يرسل التحضير ومرفقاته إلى نور (انظر «تحضير درس واحد»).','noorPublishOpen → c1-noor'],
+ ['s2',5.2,1.50,'layout','t','طلابي','الشعب وطلابها.',null,null,1],
+ ['s2b0',6.45,0.00,'pointer','t','لمسة على الطالب','تمنحه نجمة؛ والضغط المطوّل يفتح الإجراءات (مخالفة، ملف الطالب). يُحفظ فوراً.','stars / beh_log'],
+ ['s2b1',6.45,1.00,'pointer','t','تسجيل الغياب','حاضر/غائب/متأخّر لكل حصة، ونسخ غياب الحصة السابقة، و«الكل حاضر». يعمل بلا إنترنت ويُرفع عند عودته.','absence / absence_late'],
+ ['s2b2',6.45,2.00,'spark','sys','إضافة طالب / استيراد من نور','إضافة يدوية، أو قراءة كشف صورة بالذكاء، أو استيراد الأسماء من نور.','extract-roster · model_roster = gemini-3.5-flash-lite'],
+ ['s2b3',6.45,3.00,'pointer','t','شهادات الشعبة','شهادات تقدير جاهزة للطباعة لأعلى الطلاب نجوماً.','certOpenClass · بلا ذكاء'],
+ ['s3',0.0,7.80,'layout','t','الاستوديو','صناعة الوسائل.',null,null,1],
+ ['s3b0',1.25,6.30,'spark','sys','ولّد محتوى اللعبة','يكتب أسئلة اللعبة من ملخّص الدرس. ثم «تشغيل» و«حفظ» و«تحميل يعمل بلا إنترنت».','generate-game-content · deepseek-chat'],
+ ['s3b1',1.25,7.30,'spark','sys','ولّد الإنفوجرافيك','يرسم صورة الدرس (الأغلى). «تعديل النص» مجاني، و«نفّذ التعديل» يعيد الرسم ويُحتسب.','generate-infographic · gemini-3.1-flash-image-preview'],
+ ['s3b2',1.25,8.30,'spark','sys','خريطة مفاهيم','تُرسم من مستخلص الدرس وتُحفظ للمنصّة كلها.','generate-mindmap · gemini-3.5-flash-lite'],
+ ['s3b3',1.25,9.30,'pointer','t','حفظ في بطاقة الدرس','يربط الصورة أو اللعبة بالدرس فتظهر في الخطة والحصة الحية، وتُرفع إلى R2.','infoSaveToLesson → R2'],
+ ['s4',2.6,7.30,'layout','t','الاختبارات','للباقة الكاملة.',null,null,1],
+ ['s4b0',3.85,6.30,'spark','sys','إعداد اختبار','اختيار الدروس وتوزيع المفردات ونوعها، ثم ورقة في صفحتين بنموذج إجابة. التعديل بالكتابة في الورقة نفسها.','exam-khotta · gemini-3.1-pro-preview'],
+ ['s4b1',3.85,7.30,'pointer','t','طباعة / تنزيل Word','طباعة من داخل المنصّة (تعمل على الآيفون) أو ملف Word.','ekPrint / ekWord · بلا ذكاء'],
+ ['s4b2',3.85,8.30,'pointer','t','تحليل اختبار','إدخال درجات الطلاب ثم تقرير التحليل، و«إعادة التوليد» تكتب التوصيات بالذكاء.','exFinish / exAi → c1-insights'],
+ ['s5',5.2,6.30,'layout','t','فهيم','مساعد المعلّم بالمحادثة.',null,null,1],
+ ['s5b0',6.45,6.30,'spark','sys','إرسال سؤال','يجيب عن أسئلة المعلّم، ويقرأ الصور، ويبحث في الويب عند الحاجة. كل رسالة تُحتسب من الرصيد.','generate-chat · model_chat = gemini-2.5-flash-lite'],
+ ['s6',0.0,13.10,'layout','t','المكتبة والمخزن','مشاركة الملفات.',null,null,1],
+ ['s6b0',1.25,12.60,'pointer','t','المكتبة','قسم واحد (دُمجت فيه «المحفوظات»، ٨ ديسمبر) يعرض لكل معلّم ما أنتجه كل المعلّمين لصفوفه وموادّه: تحضير، لعبة، ملخّص، خريطة مفاهيم، ملف. «فهرس الدروس» بترتيب خطته (درسه القادم، وما أنجزه ✓) و«حقيبة الدرس» بملفاته مختلطة بشارة نوعها، بلا اسم المعلّم صاحبها. لكل ملف: حفظ في درسي، ونشر في نور (لحسابات نور)، وتنزيل. مرفقات بطاقات الدروس وخرائط المفاهيم تُنشر تلقائياً (عدا Excel/CSV)، ونُشر الموجود منها مرّة واحدة لكل معلّم، ويلغي كلٌّ مشاركة ما له.','lbLoad → c1_shared_assets (prep/game/info/mindmap/file) · lbPublishFiles / lbBackfillOnce (lib_pub) · lbNoor → nlAtt'],
+ ['s6b1',1.25,13.60,'pointer','t','المخزن المشترك','ألعاب وملخّصات جاهزة من الإدارة لكل المعلّمين.','shSwitch'],
+ ['s7',2.6,13.10,'layout','t','الحجوزات والإنجاز','',null,null,1],
+ ['s7b0',3.85,12.60,'pointer','t','فاجئني بنشاط','نشاط صفّي عشوائي مناسب للدرس.','rsSurprise · بلا ذكاء'],
+ ['s7b1',3.85,13.60,'pointer','t','إضافة إنجاز','سجلّ الإنجازات والمبادرات لملف المعلّم.','achSave → cycle1_profiles'],
+ ['s8',5.2,13.10,'layout','t','نور والرسائل','',null,null,1],
+ ['s8b0',6.45,12.60,'pointer','t','ربط نور','يحفظ دخول المعلّم لنور مشفّراً، ثم تُجلب مقرّراته ودروسه.','c1-noor link / lessons'],
+ ['s8b1',6.45,13.60,'pointer','t','الرسائل والاقتراحات','قراءة رسائل الإدارة والاستبيانات، وإرسال اقتراح يصل إلى لوحتك.','amsgNext / sugSend → suggestions']
+],edges:[
+ ['s0','s0b0'],['s0','s0b1'],['s0','s0b2'],['s1','s1b0'],['s1','s1b1'],['s1','s1b2'],['s1','s1b3'],['s1','s1b4'],['s1','s1b5'],['s2','s2b0'],['s2','s2b1'],['s2','s2b2'],['s2','s2b3'],['s3','s3b0'],['s3','s3b1'],['s3','s3b2'],['s3','s3b3'],['s4','s4b0'],['s4','s4b1'],['s4','s4b2'],['s5','s5b0'],['s6','s6b0'],['s6','s6b1'],['s7','s7b0'],['s7','s7b1'],['s8','s8b0'],['s8','s8b1']
+]},
+admin:{nodes:[
+ ['a0',0.0,1.50,'home','you','الرئيسية','ملخّص اليوم. افتحها كل يوم.',null,null,1],
+ ['a0c0',1.25,0.00,'pointer','you','جرس التنبيهات','شغّل تنبيه «طلب اشتراك جديد» على هذا الجهاز، وجرّبه بإشعار تجريبي.','c1-push mode:reg',null],
+ ['a0c1',1.25,1.00,'pointer','you','إضافة معلّم / رسالة للجميع','اختصاران إلى «المعلّمون» و«المراسلات».','',null],
+ ['a0c2',1.25,2.00,'pointer','you','بطاقة التخزين','مساحة Supabase (حدّ ١ غيغابايت) وCloudflare R2.','storage-usage',null],
+ ['a0c3',1.25,3.00,'pointer','you','مساعد التشغيل','أسئلة جاهزة: وضع المنصّة، مشاكل اليوم، الصرف على الذكاء… يجيب من بيانات المراقبة.','ops-copilot · deepseek/deepseek-chat',null],
+ ['a1',2.7,0.00,'chart','you','تحليلات المنصّة','أسبوعياً.',null,null,1],
+ ['a1c0',3.95,0.00,'pointer','you','٧ / ٣٠ / ٩٠ يوماً','النشاط والاستعمال والميزات الأكثر طلباً، بأرقام مجمّعة من الخادم.','usage_tracking (مجمّع)',null],
+ ['a2',5.4,1.00,'users','you','المعلّمون','',null,null,1],
+ ['a2c0',6.65,0.00,'pointer','you','إضافة معلّم','حساب يدوي بسعر خاص وصفوفه وشعبه.','admTAddSave',null],
+ ['a2c1',6.65,1.00,'pointer','you','الحسابات','بطاقة لكل معلّم: آخر ظهور بالساعات، الانضمام والانتهاء، رصيد الذكاء بالريال ونسبة المتبقّي وتوقّع نفاده، النشاط والدروس المحضّرة. ومنها: تمديد، إيقاف فوري، إعادة كلمة المرور، حظر الذكاء، الواتساب.','admin_teacher_cards() / allowed_emails.expires_at / ai_blocked',null],
+ ['a2c2',6.65,2.00,'pointer','you','رحلة المعلّمين','من لم يدخل بعد التفعيل، ومن يقترب انتهاؤه، وقالب «تجديد الاشتراك».','','التذكير بالتجديد يدوي من هنا فقط.'],
+ ['a3',0.0,5.40,'wallet','you','الاشتراكات والإحالات','عند كل طلب جديد.',null,null,1],
+ ['a3c0',1.25,4.40,'pointer','you','طلبات الاشتراك','جديد ← «طلب الدفع» (واتساب) ← «تم الدفع» ينشئ الحساب ويرسل رسالة التفعيل.','admin_mark_payment_requested / admin_activate_subscription',null],
+ ['a3c1',1.25,5.40,'pointer','you','الأسعار والعروض','سعر كل باقة وعرضها وبيانات الدفع؛ تظهر فوراً في صفحة الترويج.','sub_offer()',null],
+ ['a3c2',1.25,6.40,'pointer','you','روابط الأصدقاء والعمولات','إنشاء رابط مُحيل، والعمولات المستحقّة والمدفوعة.','referrals',null],
+ ['a4',2.7,4.40,'school','you','المدارس وحسابات الإدارة','',null,null,1],
+ ['a4c0',3.95,4.40,'pointer','you','إنشاء مدرسة','حساب إدارة للمدرسة يدخل school.html: متابعة معلّميها، والغياب والسلوك، والشعار، والمساعد المدرسي.','school_login · c1-insights',null],
+ ['a5',5.4,4.40,'box','you','المخزن المشترك','',null,null,1],
+ ['a5c0',6.65,4.40,'pointer','you','ملفات جاهزة لكل المعلّمين','ألعاب وملخّصات تُرفع مرة فتظهر لكل المعلّمين في «المخزن المشترك».','shared_preps → R2',null],
+ ['a6',0.0,8.80,'msg','you','المراسلات والاستبيانات','',null,null,1],
+ ['a6c0',1.25,7.80,'pointer','you','رسالة جماعية أو خاصة','تظهر للمعلّم عند دخوله وتصل هاتفه، بقوالب محفوظة واستثناء من تريد.','c1_notifications → c1-push',null],
+ ['a6c1',1.25,8.80,'pointer','you','استبيانات','تُنشر للمعلّمين وتُجمع إجاباتهم.','',null],
+ ['a6c2',1.25,9.80,'pointer','you','اقتراحات وتقييمات','اقتراحات المعلّمين، والتقييمات التي تنشرها على صفحة الترويج.','',null],
+ ['a7',2.7,7.80,'flag','you','أنواع المخالفات','نادراً.',null,null,1],
+ ['a7c0',3.95,7.80,'pointer','you','قوائم المخالفات','قائمة للحلقة الأولى وأخرى للصفوف ٥–١٢، يختار منها المعلّمون.','',null],
+ ['a8',5.4,8.30,'cloud','you','التخزين ورصيد الذكاء','أسبوعياً.',null,null,1],
+ ['a8c0',6.65,7.80,'pointer','you','تحرير مساحة Supabase','يحذف من Supabase ما تأكّد نسخه المطابق في R2 (تجريبي افتراضياً).','storage-usage',null],
+ ['a8c1',6.65,8.80,'pointer','you','رصيد OpenRouter','الرصيد المتبقّي وصرف الشهر.','openrouter-balance',null],
+ ['a9',0.0,12.20,'pulse','you','صحة النظام والتشغيل','عند تنبيه خلل.',null,null,1],
+ ['a9c0',1.25,11.20,'pointer','you','نظرة سريعة والوكلاء','حالة كل وكيل مجدول وآخر تشغيل له، والتشخيص.','agent_runs · ops-analyze',null],
+ ['a9c1',1.25,12.20,'pointer','you','الحوادث والإصلاح الذاتي','الحوادث المفتوحة وما يقترحه الإصلاح الذاتي (وضع الظلّ).','autonomous-scheduler',null],
+ ['a9c2',1.25,13.20,'pointer','you','إيقاف طارئ للكلّ','يوقف كل الوكلاء الآليين بضغطة.','ops-actions',null],
+ ['a10',2.7,12.70,'sliders','you','إعدادات الذكاء الاصطناعي','',null,null,1],
+ ['a10c0',3.95,11.20,'pointer','you','النماذج','النموذج العام ونموذج كل مهمة (تحضير، لعبة، ملخّص، إنفوجرافيك، اختبار…).','ai_settings.model_*',null],
+ ['a10c1',3.95,12.20,'pointer','you','حدود الباقات','حدّ لكل ميزة ذكاء في كل باقة، وتكلفة المعلّم.','takeQuota',null],
+ ['a10c2',3.95,13.20,'pointer','you','رفع كتاب PDF','رفع الكتاب وتقطيعه إلى دروس وإدخال أسماء الوحدات.','segment-book',null],
+ ['a10c3',3.95,14.20,'pointer','you','إعدادات الألعاب','قوالب الألعاب وأصواتها وثيماتها.','games settings',null]
+],edges:[
+ ['a0','a0c0'],['a0','a0c1'],['a0','a0c2'],['a0','a0c3'],['a1','a1c0'],['a2','a2c0'],['a2','a2c1'],['a2','a2c2'],['a3','a3c0'],['a3','a3c1'],['a3','a3c2'],['a4','a4c0'],['a5','a5c0'],['a6','a6c0'],['a6','a6c1'],['a6','a6c2'],['a7','a7c0'],['a8','a8c0'],['a8','a8c1'],['a9','a9c0'],['a9','a9c1'],['a9','a9c2'],['a10','a10c0'],['a10','a10c1'],['a10','a10c2'],['a10','a10c3']
+]}
+};
+
+const CX=190,CY=132,stage=document.getElementById('stage'),world=document.getElementById('world'),wires=document.getElementById('wires');
+let cur='journey',nodes={},view={x:0,y:0,s:1},running=0;
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function svgIc(k){return '<svg viewBox="0 0 24 24" aria-hidden="true">'+IC[k]+'</svg>'}
+function build(name){
+  cur=name;const g=G[name];world.querySelectorAll('.node,.elbl').forEach(e=>e.remove());wires.innerHTML='';nodes={};
+  const maxC=Math.max(...g.nodes.map(n=>n[1]));
+  g.nodes.forEach(n=>{
+    const [id,c,r,ic,who,t,d,tech,gap,trig]=n;const x=(maxC-c)*CX+120,y=r*CY+400;
+    const el=document.createElement('div');el.className='node k-'+who+(trig?' trig':'')+(gap?' gap':'');
+    el.style.left=x+'px';el.style.top=(y-36)+'px';el.tabIndex=0;el.setAttribute('role','button');el.setAttribute('aria-label',t);
+    el.innerHTML='<div class="box"><span class="port in"></span>'+svgIc(ic)+'<span class="port out"></span>'+(gap?'<span class="gapb">!</span>':'')+'</div><div class="lbl">'+t+'</div>';
+    el.addEventListener('click',()=>{if(!moved)open(id)});
+    el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open(id)}});
+    world.appendChild(el);nodes[id]={el,x,y,n};
+  });
+  const ns='http://www.w3.org/2000/svg';
+  g.edges.forEach(([a,b,l,loop])=>{
+    const A=nodes[a],B=nodes[b];const o={x:A.x-41,y:A.y},i={x:B.x+41,y:B.y};let d,mid;
+    if(loop){const h=Math.max(A.y,B.y)+150+Math.abs(o.x-i.x)*.05;
+      d=`M${o.x} ${o.y} C${o.x-110} ${o.y} ${o.x-60} ${h} ${(o.x+i.x)/2} ${h} S${i.x+110} ${i.y} ${i.x} ${i.y}`;mid={x:(o.x+i.x)/2,y:h};}
+    else{const dx=Math.max(50,(o.x-i.x)*.5);d=`M${o.x} ${o.y} C${o.x-dx} ${o.y} ${i.x+dx} ${i.y} ${i.x} ${i.y}`;
+      mid={x:(o.x+i.x)/2,y:(o.y+i.y)/2};}
+    const p=document.createElementNS(ns,'path');p.setAttribute('d',d);p.setAttribute('class','w'+(loop?' loop':''));p.dataset.a=a;p.dataset.b=b;wires.appendChild(p);
+    if(!loop&&!reduce){const q=document.createElementNS(ns,'path');q.setAttribute('d',d);q.setAttribute('class','pulse');q.style.animationDelay=(-Math.random()*2)+'s';wires.appendChild(q);}
+    if(l){const e=document.createElement('div');e.className='elbl';e.textContent=l;e.style.left=mid.x+'px';e.style.top=mid.y+'px';e.style.transform='translate(-50%,-50%)';world.appendChild(e);}
+  });
+  document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.g===name));
+  closeSheet();fit();
+}
+function bounds(){const v=Object.values(nodes);const xs=v.map(n=>n.x),ys=v.map(n=>n.y);
+  return{x0:Math.min(...xs)-95,x1:Math.max(...xs)+95,y0:Math.min(...ys)-60,y1:Math.max(...ys)+90}}
+function apply(){world.style.transform=`translate(${view.x}px,${view.y}px) scale(${view.s})`}
+function planeRect(){return document.getElementById('plane').getBoundingClientRect()}
+function fit(all){
+  const b=bounds(),W=innerWidth,H=innerHeight,offX=W*.3,offY=H*.3;
+  const top=150,bot=80,availH=H-top-bot,availW=W-24;
+  const sAll=Math.min(availW/(b.x1-b.x0),availH/(b.y1-b.y0),1.1);
+  const tall=(b.y1-b.y0)>(b.x1-b.x0)*.8&&W>=700;
+  let s=(all===true||tall)?sAll:Math.max(sAll,W<700?.8:.85);
+  view.s=s;
+  if((b.x1-b.x0)*s>availW)view.x=offX+W-16-b.x1*s; else view.x=offX+W/2-((b.x0+b.x1)/2)*s;
+  view.y=offY+top+availH/2-((b.y0+b.y1)/2)*s;apply();
+}
+function zoom(f,cx,cy){const r=planeRect();cx=cx??innerWidth/2;cy=cy??innerHeight/2;
+  const px=(cx-r.left)*(document.getElementById('plane').offsetWidth/r.width),py=(cy-r.top)*(document.getElementById('plane').offsetHeight/r.height);
+  const ns=Math.min(2.2,Math.max(.2,view.s*f));const k=ns/view.s;view.x=px-(px-view.x)*k;view.y=py-(py-view.y)*k;view.s=ns;apply();}
+
+/* السحب والقرص */
+const pts=new Map();let moved=false,start=null,pinch=null;
+stage.addEventListener('pointerdown',e=>{if(e.target.closest('#sheet'))return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=false;
+  if(pts.size===1)start={x:e.clientX,y:e.clientY,vx:view.x,vy:view.y};
+  if(pts.size===2){const[a,b]=[...pts.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y),s:view.s};}
+});
+addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pts.size===2&&pinch){const[a,b]=[...pts.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);zoom(pinch.s*(d/pinch.d)/view.s,(a.x+b.x)/2,(a.y+b.y)/2);moved=true;return;}
+  if(start){const dx=e.clientX-start.x,dy=e.clientY-start.y;if(Math.abs(dx)+Math.abs(dy)>6){moved=true;stage.classList.add('drag');}
+    if(moved){const f=stage.classList.contains('tilt')?1.25:1;view.x=start.vx+dx*f;view.y=start.vy+dy*f;apply();}}
+});
+function up(e){pts.delete(e.pointerId);if(pts.size<2)pinch=null;if(!pts.size){start=null;stage.classList.remove('drag');setTimeout(()=>moved=false,0);}}
+addEventListener('pointerup',up);addEventListener('pointercancel',up);
+stage.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY<0?1.12:1/1.12,e.clientX,e.clientY)},{passive:false});
+
+/* بطاقة التفاصيل */
+const sheet=document.getElementById('sheet');
+function open(id){const n=nodes[id].n;Object.values(nodes).forEach(o=>o.el.classList.toggle('sel',o===nodes[id]));
+  const col={you:'var(--you)',sys:'var(--sys)',t:'var(--t)',v:'var(--v)',if:'var(--line)'}[n[4]];
+  document.getElementById('s-ic').innerHTML=svgIc(n[3]);document.getElementById('s-ic').style.color=col;
+  document.getElementById('s-t').textContent=n[5];document.getElementById('s-w').textContent=WHO[n[4]];
+  const dd=document.getElementById('s-d');dd.textContent=n[6]||'';dd.hidden=!n[6];
+  document.getElementById('s-tech').textContent=n[7]||'';
+  const g=document.getElementById('s-g');g.hidden=!n[8];g.textContent=n[8]?'يحتاج قرارك: '+n[8]:'';
+  sheet.classList.add('open');}
+function closeSheet(){sheet.classList.remove('open');Object.values(nodes).forEach(o=>o.el.classList.remove('sel'))}
+document.getElementById('s-x').onclick=closeSheet;
+addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
+
+/* تشغيل: تضيء العقد بترتيب التدفّق */
+document.getElementById('run').onclick=async()=>{
+  const my=++running,g=G[cur];Object.values(nodes).forEach(o=>o.el.classList.remove('on'));wires.querySelectorAll('.w').forEach(w=>w.classList.remove('lit'));
+  const out={};g.edges.forEach(([a,b,,loop])=>{if(!loop)(out[a]=out[a]||[]).push(b)});
+  const indeg={};g.edges.forEach(([a,b,,loop])=>{if(!loop)indeg[b]=(indeg[b]||0)+1});
+  let layer=g.nodes.filter(n=>!indeg[n[0]]).map(n=>n[0]);const seen=new Set();
+  while(layer.length&&my===running){
+    layer.forEach(id=>{seen.add(id);nodes[id].el.classList.add('on');
+      wires.querySelectorAll('.w').forEach(w=>{if(w.dataset.b===id&&seen.has(w.dataset.a))w.classList.add('lit')});});
+    await new Promise(r=>setTimeout(r,reduce?60:420));
+    const nx=new Set();layer.forEach(id=>(out[id]||[]).forEach(b=>{if(!seen.has(b))nx.add(b)}));layer=[...nx];
+  }
+};
+document.getElementById('fit').onclick=()=>fit(true);
+document.getElementById('zin').onclick=()=>zoom(1.2);
+document.getElementById('zout').onclick=()=>zoom(1/1.2);
+const tb=document.getElementById('tilt');
+tb.onclick=()=>{const on=stage.classList.toggle('tilt');tb.setAttribute('aria-pressed',on)};
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>build(b.dataset.g));
+addEventListener('resize',()=>fit());
+build('journey');
+</script>
+</body>
+</html>

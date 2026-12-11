@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>نتائج استبانة الورشة</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap">
+<style>
+:root{--navy:#14325c;--navy2:#0d2240;--ink:#1b2333;--mute:#5a6782;--amber:#f2b632;--bg:#f4f1ea;--line:#d9e1ee;--ok:#12806a;--red:#c0392b}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Cairo',Tahoma,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh}
+button,input{font-family:inherit}
+.top{background:radial-gradient(circle at 85% 0,#21497f,var(--navy2) 70%);color:#fff;padding:22px 20px}
+.top .in{max-width:1080px;margin:0 auto;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.top h1{font-size:21px;font-weight:900;flex:1}
+.top button,.top a{border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.1);color:#fff;border-radius:12px;padding:8px 14px;font-weight:800;font-size:13.5px;cursor:pointer;text-decoration:none}
+.wrap{max-width:1080px;margin:0 auto;padding:20px 14px 50px}
+.login{max-width:380px;margin:60px auto;background:#fff;border:1px solid var(--line);border-radius:22px;padding:26px}
+.login h2{color:var(--navy);margin-bottom:12px}
+.login input{width:100%;border:1.5px solid var(--line);border-radius:12px;padding:11px;font-size:15px;margin-bottom:10px;font-weight:600}
+.login button{width:100%;border:0;background:var(--navy);color:#fff;border-radius:12px;padding:12px;font-size:16px;font-weight:800;cursor:pointer}
+.err{color:var(--red);font-weight:700;font-size:13.5px;margin-top:8px;min-height:18px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px 18px}
+.kpi .v{font-size:32px;font-weight:900;color:var(--navy);line-height:1.2}
+.kpi .n{font-size:13px;font-weight:700;color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+.card{background:#fff;border:1px solid var(--line);border-radius:20px;padding:18px}
+.card h3{font-size:15.5px;font-weight:800;color:var(--navy);margin-bottom:12px}
+.row{display:flex;align-items:center;gap:10px;margin-bottom:9px;font-size:13.5px;font-weight:700}
+.row .lb{width:46%;flex:none;line-height:1.5}
+.bar{flex:1;height:14px;background:#eef1f6;border-radius:8px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--navy);border-radius:8px}
+.bar i.am{background:var(--amber)}
+.row .c{width:64px;flex:none;text-align:left;color:var(--mute);font-variant-numeric:tabular-nums}
+.avg{font-size:13px;font-weight:800;background:#fff7df;color:#8a5a00;border-radius:10px;padding:2px 10px;margin-inline-start:8px}
+.texts{display:flex;flex-direction:column;gap:8px;max-height:360px;overflow:auto}
+.texts div{background:#f7f9fc;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:14px;font-weight:600;line-height:1.7}
+.texts small{display:block;color:var(--mute);font-size:11.5px}
+.empty{text-align:center;color:var(--mute);font-weight:700;padding:50px 10px}
+.sec-t{font-size:17px;font-weight:900;color:var(--navy);margin:22px 0 10px}
+.qr{display:none;position:fixed;inset:0;background:rgba(13,34,64,.92);z-index:9;align-items:center;justify-content:center;flex-direction:column;gap:16px;color:#fff;text-align:center;cursor:pointer}
+.qr.on{display:flex}
+.qr img{width:min(70vmin,520px);background:#fff;border-radius:22px;padding:16px}
+.qr b{font-size:26px}
+</style>
+</head>
+<body>
+<div class="top"><div class="in"><h1>📊 نتائج استبانة ورشة «توظيف كلود للمعلّمين»</h1>
+  <button id="bQr" style="display:none" onclick="document.getElementById('qr').classList.add('on')">رمز QR</button>
+  <button id="bCsv" style="display:none" onclick="csv()">تنزيل Excel (CSV)</button>
+  <button id="bRe" style="display:none" onclick="load()">تحديث</button>
+  <button id="bOut" style="display:none" onclick="logout()">خروج</button></div></div>
+<div class="wrap" id="w"></div>
+<div class="qr" id="qr" onclick="this.classList.remove('on')"><img src="survey-qr.png" alt=""><b>امسح الرمز لتقييم الورشة</b><span>اضغط في أي مكان للإغلاق</span></div>
+<script src="survey-q.js"></script>
+<script src="../vendor/supabase.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';s.onload=start;document.head.appendChild(s);"></script>
+<script>
+const SUPABASE_URL='https://mkdsnnfkkdwdkywnwnjh.supabase.co';
+const SUPABASE_ANON_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1rZHNubmZra2R3ZGt5d253bmpoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzkwMDk0MDgsImV4cCI6MjA5NDU4NTQwOH0.girscgcDBxUi2O1kWjD5Q_Uc-6bJZEtuAa_tpZlazQo';
+// ?test=1: عرض بيانات اختبار التحمّل (workshop = loadtest) بشريطٍ تحذيري، دون خلطها بنتائج الورشة
+var TEST=/[?&]test=1(&|$)/.test(location.search),W=TEST?'loadtest':window.SURVEY.workshop;
+var Q=window.SURVEY,$=function(id){return document.getElementById(id)},sb,ROWS=[],timer;
+var esc=function(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
+var AR=function(n){return String(n).replace(/\d/g,function(d){return '٠١٢٣٤٥٦٧٨٩'[d]})};
+function start(){if(sb||!window.supabase)return;sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
+  sb.auth.getSession().then(function(r){r.data.session?load():loginForm()});}
+function loginForm(msg){
+  ['bQr','bCsv','bRe','bOut'].forEach(function(b){$(b).style.display='none'});
+  $('w').innerHTML='<div class="login"><h2>دخول المشرف</h2><input id="em" type="email" placeholder="البريد الإلكتروني" autocomplete="username"><input id="pw" type="password" placeholder="كلمة المرور" autocomplete="current-password"><button onclick="login()">دخول</button><div class="err" id="er">'+esc(msg||'')+'</div></div>';}
+function login(){$('er').textContent='';sb.auth.signInWithPassword({email:$('em').value.trim(),password:$('pw').value}).then(function(r){if(r.error){$('er').textContent='البريد أو كلمة المرور غير صحيحة.';return;}load();});}
+function logout(){clearInterval(timer);sb.auth.signOut().then(function(){loginForm()});}
+function load(){
+  sb.rpc('admin_workshop_survey',{p_workshop:W}).then(function(r){
+    if(r.error){clearInterval(timer);loginForm(/not_authorized/.test(r.error.message)?'هذا الحساب ليس حساب مشرف المنصّة.':'تعذّر تحميل النتائج.');return;}
+    ROWS=r.data||[];['bQr','bCsv','bRe','bOut'].forEach(function(b){$(b).style.display=''});render();
+    clearInterval(timer);timer=setInterval(load,30000);
+  });}
+function bars(items,total,am){return items.map(function(it){var p=total?Math.round(it[1]*100/total):0;return '<div class="row"><span class="lb">'+esc(it[0])+'</span><span class="bar"><i class="'+(am?'am':'')+'" style="width:'+p+'%"></i></span><span class="c">'+AR(it[1])+' · '+AR(p)+'٪</span></div>'}).join('');}
+function render(){
+  var n=ROWS.length;
+  if(!n){$('w').innerHTML='<div class="empty">لا إجابات بعد. اعرض رمز QR على الحضور ليبدؤوا. (تتحدّث الصفحة كل ٣٠ ثانية)</div>';return;}
+  var A=ROWS.map(function(r){return r.answers||{}});
+  var stars=[];Q.sections.forEach(function(s){s.questions.forEach(function(q){if(q.type==='stars')stars.push(q)})});
+  var avg=function(id){var v=A.map(function(a){return +a[id]}).filter(Boolean);return v.length?v.reduce(function(x,y){return x+y},0)/v.length:0};
+  var ov=avg('r_overall'),goals=Q.sections[1].questions,ga=goals.reduce(function(x,q){return x+avg(q.id)},0)/goals.length;
+  var rec=A.filter(function(a){return a.recommend==='نعم بالتأكيد'}).length;
+  var h='<div class="kpis"><div class="kpi"><div class="v">'+AR(n)+'</div><div class="n">عدد المستجيبين</div></div>'
+    +'<div class="kpi"><div class="v">'+AR(ov.toFixed(1))+' / ٥</div><div class="n">التقييم العام</div></div>'
+    +'<div class="kpi"><div class="v">'+AR(ga.toFixed(1))+' / ٥</div><div class="n">متوسّط تحقّق الأهداف</div></div>'
+    +'<div class="kpi"><div class="v">'+AR(Math.round(rec*100/n))+'٪</div><div class="n">ينصحون بها بالتأكيد</div></div></div>';
+  Q.sections.forEach(function(s){
+    h+='<div class="sec-t">'+esc(s.title)+'</div><div class="grid">';
+    s.questions.forEach(function(q){
+      if(q.type==='stars'){var cnt=[5,4,3,2,1].map(function(v){return ['★'.repeat(v),A.filter(function(a){return +a[q.id]===v}).length]});
+        h+='<div class="card"><h3>'+esc(q.label)+'<span class="avg">'+AR(avg(q.id).toFixed(1))+' / ٥</span></h3>'+bars(cnt,n,true)+'</div>';}
+      else if(q.type==='text'){var t=ROWS.filter(function(r){return r.answers&&r.answers[q.id]});
+        h+='<div class="card"><h3>'+esc(q.label)+' ('+AR(t.length)+')</h3><div class="texts">'+(t.length?t.map(function(r){return '<div>'+esc(r.answers[q.id])+'<small>'+esc((r.answers.subject||''))+' · '+new Date(r.created_at).toLocaleString('ar-OM',{hour:'2-digit',minute:'2-digit',day:'numeric',month:'short'})+'</small></div>'}).join(''):'<div>لا إجابات</div>')+'</div></div>';}
+      else{var cnt=q.options.map(function(o){return [o,A.filter(function(a){var v=a[q.id];return Array.isArray(v)?v.indexOf(o)>-1:v===o}).length]});
+        if(q.type==='multi')cnt.sort(function(x,y){return y[1]-x[1]});
+        h+='<div class="card"><h3>'+esc(q.label)+'</h3>'+bars(cnt,n)+'</div>';}
+    });
+    h+='</div>';});
+  if(TEST)h='<div style="background:#B91C1C;color:#fff;font-weight:800;padding:12px 16px;border-radius:12px;margin-bottom:14px;text-align:center">⚠️ بيانات اختبار التحمّل (٣٣ إجابة وهمية أُرسلت في اللحظة نفسها) — ليست نتائج الورشة</div>'+h;
+  $('w').innerHTML=h;
+}
+function csv(){
+  var qs=[];Q.sections.forEach(function(s){s.questions.forEach(function(q){qs.push(q)})});
+  var cell=function(v){v=Array.isArray(v)?v.join('، '):(v==null?'':String(v));return '"'+v.replace(/"/g,'""')+'"'};
+  var lines=[['الوقت'].concat(qs.map(function(q){return q.label})).map(cell).join(',')];
+  ROWS.forEach(function(r){lines.push([new Date(r.created_at).toLocaleString('ar-OM')].concat(qs.map(function(q){return (r.answers||{})[q.id]})).map(cell).join(','))});
+  var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}));a.download='نتائج-استبانة-الورشة.csv';a.click();
+}
+if(window.supabase)start();else addEventListener('load',start);
+</script>
+</body>
+</html>

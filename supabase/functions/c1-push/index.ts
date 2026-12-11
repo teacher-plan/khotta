@@ -5,6 +5,7 @@
 // من القاعدة (مفتاح الخدمة، عبر c1_push_call):
 //   • notif   — رسالة إدارة أو استبيان أُدرج في c1_notifications ← إشعار فوري لصاحبه
 //   • morning — ٦:٣٠ص: حصص اليوم ودروسها من جدول المعلّم وخطته
+//   • reg     — (٤ ديسمبر) تسجيلٌ جديد في pre_registrations ← إشعار لأجهزة المشرف التي فعّلت «تنبيهات التسجيل»
 //   • evening — ٧:٣٠م: دروس الغد التي لم يُنشأ لها تحضير بعد (لا يُرسل شيئاً إن كانت كلها جاهزة)
 // السرّان: VAPID_PUBLIC_KEY (base64url) وVAPID_PRIVATE_JWK (JWK) — يضعهما تشغيل set-vapid-keys.
 // ════════════════════════════════════════════════════════════════
@@ -27,6 +28,13 @@ const APP_URL = "https://khotati.com/cycle1.html";
 const DAYS = ["sun", "mon", "tue", "wed", "thu"];
 const AR = (v: number | string) => String(v).replace(/\d/g, (c) => "٠١٢٣٤٥٦٧٨٩"[+c]);
 const DEF_PREFS = { msgs: true, morning: true, evening: true };
+// لوحة الإدارة: تنبيهات التسجيل تُفعَّل لكل جهازٍ على حدة (prefs.reg) — للمشرف وحده
+const ADMIN_EMAIL = "teacherplane2026project@gmail.com";
+const ADMIN_URL = "https://khotati.com/manager.html";
+const STAGE_LBL: Record<string, string> = {
+  "cycle1": "الحلقة الأولى (١–٤)", "5-12": "الصفوف ٥–١٢", "5-9": "الحلقة الثانية (٥–٩)", "10-12": "ما بعد الأساسي (١٠–١٢)",
+};
+const PLAN_LBL: Record<string, string> = { full: "الباقة الكاملة", trainee: "باقة المعلّم المتدرّب" };
 
 function vapid(): Vapid | null {
   const pub = Deno.env.get("VAPID_PUBLIC_KEY") || "";
@@ -117,6 +125,42 @@ Deno.serve(async (req) => {
         return json({ ok: true, sent });
       }
 
+      // تشخيص: إشعارٌ تجريبي لكل أجهزة «تنبيهات التسجيل» مع حالة كل جهاز (من القاعدة فقط)
+      if (mode === "regtest") {
+        const { data: subs } = await admin.from("c1_push_subs").select("endpoint,sub").eq("prefs->>reg", "true");
+        const out: Any[] = [];
+        for (const s of subs || []) {
+          const r = await sendPush(s.sub as PushSub, { title: "🔔 لوحة الإدارة", body: "تنبيهات التسجيل تعمل على هذا الجهاز ✅", url: ADMIN_URL + "?page=referrals",
+            icon: "/khottah_admin_icon_192.png", tag: "adm-test" }, v, { topic: "reg", urgency: "high" }).catch((e) => ({ ok: false, status: 0, text: String(e) }));
+          out.push({ host: new URL(s.endpoint).host, ok: r.ok, status: r.status, text: (r as Any).text });
+        }
+        return json({ ok: true, results: out });
+      }
+
+      if (mode === "reg") {
+        const { data: r } = await admin.from("pre_registrations").select("id,name,phone,stage,plan,school,gender,referred_by")
+          .eq("id", b.id).maybeSingle();
+        if (!r) return json({ ok: true, skipped: true });
+        const { data: subs } = await admin.from("c1_push_subs").select("endpoint,sub").eq("prefs->>reg", "true");
+        const { count } = await admin.from("pre_registrations").select("id", { count: "exact", head: true });
+        const who = r.gender === "f" ? "معلّمة" : "معلّم";
+        const body = [String(r.name || "بلا اسم").slice(0, 60),
+          [STAGE_LBL[String(r.stage || "")] || "", PLAN_LBL[String(r.plan || "")] || ""].filter(Boolean).join(" · "),
+          [r.school ? String(r.school).slice(0, 50) : "", r.phone ? AR(String(r.phone)) : ""].filter(Boolean).join(" · "),
+          r.referred_by ? "عبر رابط صديق" : ""].filter(Boolean).join("\n");
+        let sent = 0;
+        for (const s of subs || []) {
+          try {
+            const res = await sendPush(s.sub as PushSub, { title: `🎉 تسجيل جديد: ${who}${count ? ` (رقم ${AR(count)})` : ""}`, body,
+              url: ADMIN_URL + "?page=referrals", icon: "/khottah_admin_icon_192.png", tag: "adm-reg-" + r.id }, v, { topic: "reg", urgency: "high" });
+            if (res.ok) { sent++; await admin.from("c1_push_subs").update({ last_ok: new Date().toISOString() }).eq("endpoint", s.endpoint); }
+            else if (res.gone) await admin.from("c1_push_subs").delete().eq("endpoint", s.endpoint);
+            else console.warn("push reg", res.status, res.text);
+          } catch (e) { console.warn("push reg err", String(e)); }
+        }
+        return json({ ok: true, devices: (subs || []).length, sent });
+      }
+
       if (mode === "morning" || mode === "evening") {
         const [, dow] = mct(mode === "morning" ? 0 : 1);
         if (dow > 4) return json({ ok: true, skipped: "weekend" });
@@ -174,6 +218,38 @@ Deno.serve(async (req) => {
     const action = String(b.action || "");
 
     if (action === "key") return json({ key: v ? v.publicKey : "" });
+
+    // ══ لوحة الإدارة: تنبيهات التسجيل الجديد على هذا الجهاز ══
+    if (action === "admin_reg") {
+      if (String(user.email || "").toLowerCase() !== ADMIN_EMAIL) return json({ error: "forbidden" }, 403);
+      const s = b.subscription;
+      if (!s || typeof s.endpoint !== "string" || !/^https:\/\//.test(s.endpoint)) return json({ error: "bad_sub" }, 400);
+      const { data: cur } = await admin.from("c1_push_subs").select("prefs").eq("endpoint", s.endpoint).maybeSingle();
+      if (b.on === false) {
+        if (cur) await admin.from("c1_push_subs").update({ prefs: { ...(cur.prefs || {}), reg: false } }).eq("endpoint", s.endpoint);
+        return json({ ok: true, on: false });
+      }
+      if (!s.keys || !s.keys.p256dh || !s.keys.auth) return json({ error: "bad_sub" }, 400);
+      if (b.on === true) {
+        // الجهاز نفسه قد يحمل اشتراك المنصّة أيضاً (المتصفح يعطي اشتراكاً واحداً للموقع): نُبقي تفضيلاته ونضيف reg
+        const prefs = { ...((cur && cur.prefs) || { msgs: false, morning: false, evening: false }), reg: true };
+        const { error } = await admin.from("c1_push_subs").upsert({ endpoint: s.endpoint, user_id: user.id,
+          sub: { endpoint: s.endpoint, keys: { p256dh: String(s.keys.p256dh), auth: String(s.keys.auth) } },
+          prefs, ua: String(req.headers.get("user-agent") || "").slice(0, 200) });
+        if (error) throw error;
+        return json({ ok: true, on: true });
+      }
+      if (b.test === true) {
+        if (!v) return json({ error: "vapid_missing" }, 500);
+        // من الجدول لا من المتصفح: ما يُرسَل هو الاشتراك المحفوظ نفسه الذي تستعمله تنبيهات التسجيل
+        const { data: row } = await admin.from("c1_push_subs").select("sub").eq("endpoint", s.endpoint).maybeSingle();
+        const r = await sendPush((row?.sub || s) as PushSub, { title: "🔔 لوحة الإدارة", body: "تنبيهات التسجيل تعمل على هذا الجهاز ✅", url: ADMIN_URL + "?page=referrals",
+          icon: "/khottah_admin_icon_192.png", tag: "adm-test" }, v, { topic: "reg", urgency: "high" });
+        if (!r.ok) console.warn("push admin test", r.status, r.text);
+        return json({ ok: r.ok, status: r.status, reason: r.ok ? "" : r.text });
+      }
+      return json({ on: !!(cur && cur.prefs && cur.prefs.reg === true) });
+    }
 
     if (action === "subscribe") {
       const s = b.subscription;

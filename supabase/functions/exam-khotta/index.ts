@@ -3,19 +3,27 @@
 // (الرياضيات ٥–١٠) — منقولةٌ من مهارة exam-khotta في المستودع (exam-khotta-skill/):
 //   • المواصفات وقواعد الكتابة من spec.ts (مولَّد بـ tools/sync-exam-spec.py)، لا نسخة ثانية تتخلّف.
 //   • يقرأ النموذجُ صفحاتِ الدروس من كتاب الطالب وصفحاتِ دليل المعلم (الأهداف برموزها والأخطاء الشائعة)
-//     من مكتبة المنصّة نفسها، ويكتب النموذجين (أ) و(ب) بالشبكة نفسها.
+//     من مكتبة المنصّة نفسها، ويكتب نموذجاً واحداً (أ) بالشبكة (قرار ٦ ديسمبر: نموذج واحد بدل نموذجين).
 //   • الفحص على الخادم بقواعد الوثيقة (المجموع، التوزيع على AO والصعوبة، الأنواع والعدد، تطابق النموذجين…)،
 //     وعند المخالفة يُعاد الطلب مرّة واحدة بقائمة الأخطاء. لا يُسلَّم اختبارٌ مخالف بصمت.
 // المرحلة الأولى: لحسابات المختبر فقط (LAB_EMAILS).
 // ════════════════════════════════════════════════════════════════
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { r2PublicUrl } from "../_shared/r2.ts";
 import { takeQuota, refundQuota, logAiCost } from "../_shared/quota.ts";
 import { parseAiJson } from "../_shared/aiJson.ts";
 import { orFetch, orErrCode } from "../_shared/ai.ts";
 import { SPEC_MATH, WRITING, MATH_RULES } from "./spec.ts";
 import { validate, SUBJECT, OTHER, ar, band } from "./validate.ts";
 import { isServiceRoleRequest } from "../_shared/adminGuard.ts";
-import { readCache, bookKey, guideKey, bookExtract, guideContextFor, EXTRACT_VERSION } from "../_shared/lessonExtract.ts";
+import { readCache, guideKey, ensureExtract } from "../_shared/lessonExtract.ts";
+import { srcKey, VERSIONS, lessonVersion } from "../_shared/lessonSource.ts";
+
+function bgTask(p: Promise<unknown>) {
+  // deno-lint-ignore no-explicit-any
+  const rt = (globalThis as any).EdgeRuntime;
+  if (rt && typeof rt.waitUntil === "function") rt.waitUntil(p); else p.catch(() => {});
+}
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -41,6 +49,22 @@ const MARKS_RULES = (kind: string) => [
 ].join("\n");
 
 const LAB_EMAILS = ["xx@y.com", "teacherplane2026project@gmail.com"];
+// تشابه نصّ المفردة المولّدة مع مفردات الوزارة (ثلاثيّات حروف بعد التطبيع): ≥٠٫٧ = نسخٌ يُعاد توليده
+function copyCheck(ex: Any, bank: Any[]): string[] {
+  const norm = (s: unknown) => String(s ?? "").replace(/[\u064B-\u0652ـ]/g, "").replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const grams = (s: string) => { const g = new Set<string>(); for (let i = 0; i + 3 <= s.length; i++) g.add(s.slice(i, i + 3)); return g; };
+  const sim = (a: Set<string>, b: Set<string>) => { if (!a.size || !b.size) return 0; let n = 0; a.forEach((x) => { if (b.has(x)) n++; }); return n / Math.min(a.size, b.size); };
+  const B = bank.map((x) => grams(norm(x.stem + " " + (Array.isArray(x.parts) ? x.parts.map((p: Any) => p.stem).join(" ") : ""))));
+  const out: string[] = [];
+  for (const f of ["أ", "ب"]) (ex?.forms?.[f] || []).forEach((it: Any, i: number) => {
+    const t = norm(String(it?.stem || "") + " " + (Array.isArray(it?.parts) ? it.parts.map((p: Any) => p?.stem).join(" ") : ""));
+    if (t.length < 25) return;
+    const g = grams(t);
+    if (B.some((b) => sim(g, b) >= 0.7)) out.push(`النموذج (${f}) المفردة ${i + 1} تكاد تطابق مفردةً من امتحانات الوزارة المرفقة: غيّر السياق والأعداد.`);
+  });
+  return out;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
@@ -59,7 +83,11 @@ Deno.serve(async (req) => {
       user = u;
     }
     if (!user) return json({ error: "unauthorized" }, 401);
-    if (!LAB_EMAILS.includes(String(user.email || "").toLowerCase())) return json({ error: "forbidden", message: "هذه الخاصية تجريبية ولم تُفتح لحسابك بعد." }, 403);
+    // مفتوحةٌ لحسابات المختبر ولمشتركي «الباقة الكاملة» (٣ ديسمبر)؛ والاستهلاك يمرّ بـ takeQuota كغيرها
+    if (!LAB_EMAILS.includes(String(user.email || "").toLowerCase())) {
+      const { data: acc } = await admin.from("allowed_emails").select("plan").ilike("email", String(user.email || "")).maybeSingle();
+      if (acc?.plan !== "full") return json({ error: "forbidden", message: "إنشاء الاختبارات وفق وثيقة التقويم متاحٌ في الباقة الكاملة." }, 403);
+    }
     const apiKey = Deno.env.get("OPENROUTER_API_KEY");
     if (!apiKey) return json({ error: "server_not_configured" }, 500);
 
@@ -82,12 +110,17 @@ Deno.serve(async (req) => {
     // ── الدروس وصفحاتها من curriculum + book_sources + teacher_guides ──
     const { data: cur } = await admin.from("curriculum").select("id,unit,lesson,sort,page,book_no")
       .eq("semester", semester).eq("grade", grade).eq("subject", SUBJECT).order("sort");
-    const rows: Any[] = cur || [];
+    // ٥ ديسمبر: المنهج يسجّل الدرس لكتاب الطالب (book_no ١) وكتاب النشاط (٢) بالاسم نفسه. الصور
+    // من كتاب الطالب (book_sources book_no ١)، فالصفحة ونهاية الدرس تُحسبان من صفوفه وحدها —
+    // كان الخلط يأخذ رقم صفحة كتاب النشاط أحياناً ويقصّ مدى الدرس عند درس الكتاب الآخر.
+    const all: Any[] = cur || [];
+    const b1 = all.filter((r) => (r.book_no || 1) === 1);
+    const rows: Any[] = b1.length ? b1 : all;
     const sel = wanted.map((w) => rows.find((r) => r.unit === w.unit && r.lesson === w.lesson)).filter(Boolean);
     if (sel.length !== wanted.length) return json({ error: "lesson_not_found", message: "تعذّر العثور على بعض الدروس في المنهج." }, 400);
     const { data: bs } = await admin.from("book_sources").select("*").eq("grade", String(grade)).eq("subject", SUBJECT).eq("semester", semester).eq("book_no", 1).maybeSingle();
     const { data: tg } = await admin.from("teacher_guides").select("id,base_path,page_count,offset_pages,toc").eq("grade", grade).eq("subject", SUBJECT).eq("semester", semester).maybeSingle();
-    const pub = (base: string, sheet: number) => admin.storage.from("library-files").getPublicUrl(`${base}/p${sheet}.jpg`).data.publicUrl;
+    const pub = (base: string, sheet: number) => r2PublicUrl(`library-files/${base}/p${sheet}.jpg`);
     const codeOf = (r: Any) => (String(r.lesson).match(/^\s*([0-9٠-٩]+\s*[-–]\s*[0-9٠-٩]+)/) || [])[1]?.replace(/\s/g, "").replace(/[–]/g, "-") || ar(r.sort);
     const lessonsOut: Any[] = [];
     const ranges: Record<string, [number, number]> = {};
@@ -122,14 +155,53 @@ Deno.serve(async (req) => {
     }
     if (!sel.some((r) => (bookImgs[r.id] || []).length)) return json({ error: "no_pages", message: "لا توجد صفحات كتابٍ مرفوعة لهذه الدروس في مكتبة المنصّة." }, 400);
     const codes = lessonsOut.map((l) => l.code);
+    // «توزيع المفردات» (٥ ديسمبر): اختيار المعلّم لدرس كل مفردة ونوعها، في حدود فئة الشبكة فقط
+    // (mcq/long ثابتان، و«الأخرى» من OTHER). الهدف والصعوبة والدرجة تبقى للوثيقة.
+    const plan: { lesson: string; type: string }[] | null = Array.isArray(b.plan) && gridRows && b.plan.length === gridRows.length
+      ? gridRows.map((r: Any, i: number) => {
+        const x = b.plan[i] || {}, li = parseInt(x.lesson);
+        const t = String(x.type || "");
+        return { lesson: li >= 0 && li < codes.length ? codes[li] : "", type: r[0] === "other" && OTHER.includes(t) ? t : "" };
+      })
+      : null;
+    const planOn = !!plan && plan.some((x) => x.lesson || x.type);
+
+    // ── «مستودع أسئلة الدروس» (فكرة الأستاذ عيسى، ٥ ديسمبر): مفردات امتحانات الوزارة النهائية بنماذج إجابتها،
+    // منسوبةً إلى الدرس. تُرفق نماذجَ للصياغة والصعوبة وتوزيع الدرجات — لا للنسخ (يُفحص التشابه بعد التوليد).
+    // ما رُفض في المراجعة لا يُستعمل؛ وai_settings.exam_bank_exemplars = off يوقفها.
+    const bankBy: Record<string, Any[]> = {};
+    {
+      const { data: on } = await admin.from("ai_settings").select("value").eq("key", "exam_bank_exemplars").maybeSingle();
+      if (String(on?.value ?? "on") !== "off") {
+        const { data: bank } = await admin.from("exam_bank_items")
+          .select("curriculum_id,type,ao,level,marks,stem,parts,choices,answer,guidance,figure")
+          .in("curriculum_id", sel.map((r) => r.id)).neq("status", "rejected").limit(400);
+        for (const r of sel) {
+          // تنويعٌ بالنوع ثم الهدف: لا تتكرّر صيغةٌ واحدة، وأقصى ستّ مفردات للدرس
+          const pool = (bank || []).filter((x: Any) => x.curriculum_id === r.id);
+          const seen = new Set<string>(), pick: Any[] = [];
+          for (const pass of [0, 1]) for (const x of pool) {
+            const k = pass ? x.type + x.ao : x.type;
+            if (pick.length >= 6 || pick.includes(x) || seen.has(k)) continue;
+            seen.add(k); pick.push(x);
+          }
+          if (pick.length) bankBy[r.id] = pick;
+        }
+      }
+    }
+    const bankUsed = Object.values(bankBy).reduce((a, v) => a + v.length, 0);
+    const TYPE_AR: Record<string, string> = SPEC_MATH.types;
 
     // ── الطلب ──
     const { data: stRows } = await admin.from("ai_settings").select("key,value");
     const st: Record<string, string> = {};
     (stRows || []).forEach((x: { key: string; value: string }) => { st[x.key] = x.value; });
-    const quota = await takeQuota(admin, user.id, user.email || "", "text", st);
+    const quota = await takeQuota(admin, user.id, user.email || "", "text", st, { feature: "exam_khotta" });
+    // حدّ الميزة في الباقة (٤ ديسمبر): الرمز يحمل الميزة والحدّ لتسمّيهما رسالة المعلّم
+    if (!quota.ok && quota.error === "feature_limit") return json({ error: `feature_limit:${quota.feature}:${quota.limit}` }, 429);
     if (!quota.ok) return json({ error: "quota_exceeded", message: "نفدت حصّة الذكاء الاصطناعي." }, 429);
-    const model = st.model_exam_khotta || "google/gemini-2.5-pro";
+    // حساب المختبر يجرّب نموذجاً آخر بـ b.model (مقارنة الكاتب الأرخص مع نسخة الاختبار)
+    const model = (LAB_EMAILS.includes(String(user.email || "").toLowerCase()) && typeof b.model === "string" && b.model) || st.model_exam_khotta || "google/gemini-3.1-pro-preview";
 
     // ── محتوى الدروس نصّاً (اقتراح الأستاذ عيسى): ما قُرئ عند التحضير مخزَّنٌ للمنصّة كلها —
     // مستخلص كتاب الطالب (book-extracts/) ومستخلص دليل المعلم (guide-summaries/). الدرس الذي
@@ -138,23 +210,19 @@ Deno.serve(async (req) => {
     const within = <T,>(pr: Promise<T>, ms: number, dflt: T) => Promise.race([pr.catch(() => dflt), new Promise<T>((res) => setTimeout(() => res(dflt), ms))]);
     const texts = await Promise.all(sel.map(async (r) => {
       const cur = { ...r, semester };
-      let bx: Any = await readCache(admin, bookKey(r.id));
-      if (!(bx && bx.v === EXTRACT_VERSION && bx.exam)) {
-        bx = await within(bookExtract(admin, st, apiKey, cur, (bookImgs[r.id] || []).map((x) => x.url), { grade, subject: SUBJECT, userId: user.id }), 70_000, null);
-      }
-      let gx: Any = tg?.id ? await readCache(admin, guideKey(tg.id, r.id)) : null;
-      if (!gx && tg?.id && (guideImgs[r.id] || []).length) {
-        const t = await within(guideContextFor(admin, st, apiKey, String(grade), SUBJECT, r.unit, r.lesson, semester), 60_000, "");
-        try { gx = t ? JSON.parse(t) : null; } catch { gx = null; }
-      }
-      return { bx: bx && bx.exam ? bx : null, gx };
+      // «نسخة الاختبار» من مصدر الدرس (٥ ديسمبر) تكفي وحدها: الكتاب والدليل وبذور أسئلةٍ مدقّقة
+      const ev: Any = await readCache(admin, srcKey(r.id, "exam"));
+      if (ev && ev.v === VERSIONS.exam && ev.data) return { ev: ev.data, bx: null, gx: null };
+      // «مستخلص الدرس» (قرار ٦ ديسمبر): المرجع الوحيد — يُبنى الآن إن لم يُحضَّر الدرس بعد، ولا صور في الاختبار
+      const bx: Any = await within(ensureExtract(admin, st, apiKey, cur, { grade, subject: SUBJECT, userId: user.id }), 95_000, null);
+      let gx: Any = bx && bx.guide && Object.keys(bx.guide).length ? bx.guide : (tg?.id ? await readCache(admin, guideKey(tg.id, r.id)) : null);
+      // نسخة الاختبار (بذور مدقّقة) تُشتقّ في الخلفية للمرّة القادمة، بنموذجٍ اقتصادي ومرّة للمنصّة
+      if (bx && bx.exam) bgTask(lessonVersion(admin, st, apiKey, cur, "exam", { grade, subject: SUBJECT, userId: user.id }).catch(() => null));
+      return { ev: null, bx: bx && bx.exam ? bx : null, gx };
     }));
-    const images: { url: string; tag: string }[] = [];
-    sel.forEach((r, i) => {
-      if (!texts[i].bx) images.push(...(bookImgs[r.id] || []).slice(0, perBook));
-      if (!texts[i].gx) images.push(...(guideImgs[r.id] || []));
-    });
-    const textLessons = texts.filter((t) => t.bx).length;
+    const images: { url: string; tag: string }[] = [];   // لا صور أبداً: المستخلص وحده
+    if (!texts.some((t) => t.bx || t.ev)) { await refundQuota(admin, user.id, user.email || "", "text"); return json({ error: "no_extract", message: "تعذّر بناء مستخلص الدروس المختارة. أعد المحاولة بعد قليل." }, 503); }
+    const textLessons = texts.filter((t) => t.bx || t.ev).length, srcLessons = texts.filter((t) => t.ev).length;
 
     const bg = kind === "short_test" ? tool.by_grade[band(grade, tool.by_grade)] : null;
     const calc = kind === "short_test" ? (tool.calculator[band(grade, tool.calculator)] ? "يُسمح بالآلة الحاسبة." : "لا آلة حاسبة: أعداد تُحسب ذهنياً أو كتابياً بسرعة.") : "";
@@ -167,15 +235,21 @@ Deno.serve(async (req) => {
       "قواعد الوثيقة لهذه الأداة:\n- " + tool.rules.join("\n- "),
       `أهداف التقويم: ${Object.entries(SPEC_MATH.ao).map(([k, v]: Any) => `${k} ${v.name}`).join("، ")}. الصعوبة: ${Object.entries(SPEC_MATH.levels).map(([k, v]: Any) => `${k} ${v.name}: ${v.desc}`).join(" | ")}`,
       bg ? `للصف ${grade}: اختيار من متعدد ${bg.mcq.count} مفردتان بدرجة ${bg.mcq.each}؛ ${bg.long ? `إجابة طويلة واحدة بـ${bg.long.marks} درجات (أجزاء أ، ب، ج لكل جزء درجة)؛ ` : ""}مفردات أخرى ${bg.other.count[0]}–${bg.other.count[1]} مجموعها ${bg.other.marks} درجات، كلٌّ بـ${bg.other.each[0]}–${bg.other.each[1]}. ${calc}` : "",
-      gridRows ? `الشبكة المعتمدة (${gridName}) — التزم بها بالترتيب حرفياً (النوع، الهدف، الصعوبة، الدرجة) في النموذجين:\n${gridText}` : "",
+      gridRows ? `الشبكة المعتمدة (${gridName}) — التزم بها بالترتيب حرفياً (النوع، الهدف، الصعوبة، الدرجة):\n${gridText}` : "",
+      planOn ? "اختيار المعلّم لمفردات الشبكة (إلزامي حرفياً، مع بقاء الهدف والصعوبة والدرجة كما في الشبكة):\n" + plan!.map((x, i) => `المفردة ${i + 1}: ${x.lesson ? "من الدرس " + x.lesson : "الدرس حسب التوزيع"}؛ ${x.type ? "النوع " + x.type + " (" + TYPE_AR[x.type] + ")" : "النوع حسب الشبكة"}`).join("\n") + "\nوزّع المفردات غير المحدّدة على بقية الدروس لتغطّي العدد المطلوب منها." : "",
       MARKS_RULES(kind),
       "قواعد كتابة المفردات (إلزامية):\n" + WRITING,
       "كتابة الرموز في الرياضيات:\n" + MATH_RULES,
       "المرفق لكل درس: مستخلص نصّي أمين لصفحاته من كتاب الطالب (الأهداف، القواعد، الأمثلة المحلولة، التمارين بنصّها، الأشكال)، ومستخلص دليل المعلم (الأهداف برموزها، الأخطاء الشائعة، التمارين)؛ وقد تُرفق صور الصفحات لدرسٍ لم يُستخلص بعد. ابنِ المفردات منها وفي حدود أهدافها، ولا تنسخ تمريناً أو مثالاً حرفياً — غيّر الأعداد والسياق.",
+      bankUsed ? "نماذج امتحانات الوزارة النهائية المرفقة لكل درس (بنماذج إجابتها المعتمدة): حاكِ أسلوب صياغتها ومستوى صعوبتها وطريقة توزيع درجاتها وإرشادات تصحيحها، وابنِ مفرداتك على مهارات الدرس نفسها. لا تنقل مفردةً منها ولا تعيد صياغتها بالأعداد نفسها: سياقٌ جديد وأعدادٌ جديدة دائماً." : "",
+      srcLessons ? "«نسخة الاختبار» لكل درس فيها بذور أسئلة (seeds) محلولة ومدقّقة على أسلوب الوزارة، كلٌّ بهدفه وصعوبته: اختر لكل مفردة في الشبكة البذرة الأنسب لنوعها وهدفها وصعوبتها، ثم اكتبها بأعداد وسياق جديدين وحلّها من جديد؛ ولك أن تبني مفردةً من فكرة الكتاب إن لم تناسبها بذرة." : "",
+      "steps موجزة: سطرٌ لكل خطوة بلا شرحٍ مطوّل، وguidance سطرٌ واحد.",
+      "الجداول: في الحقل grid ({\"rows\":[[\"العنوان\",…],[…]],\"header\":true}) لا في نصّ stem، ولا تكتب جدول Markdown بخطوطٍ عمودية أبداً. لا تشكيل في النصوص إلا ما يمنع اللبس.",
       "رمز الهدف في objective: انقله من objectives في المستخلص (الدليل ثم الكتاب) كما هو؛ وإن لم يوجد رمز فاكتب نصّ الهدف بلا رمز. لا تخترع رمزاً أبداً.",
+      "الورقة تُطبع في صفحتين على الأكثر دائماً (قاعدة الأستاذ عيسى): نصوص المفردات موجزة بلا حشو، وحقل lines للمفردة ولكل جزء ١ (سطرٌ واحد للإجابة) أو ٢ لحلٍّ بخطوات، ولا يتجاوز ٢ أبداً.",
       "حلّ كل مفردة بنفسك قبل كتابتها وتأكّد: إجابة واحدة صحيحة، وكل بديل خاطئ خاطئٌ فعلاً، والإرشادات أعداد صحيحة.",
-      "الإجابة الطويلة: الأجزاء في parts، وإجابة كل جزء سطراً في steps («(أ) …»، «(ب) …»). النموذج (ب): المفردة رقم ن فيه من الدرس نفسه والنوع نفسه والهدف والصعوبة والدرجة نفسها للمفردة ن في (أ)، بأعداد وسياق مختلفين.",
-      `أعد JSON فقط بالشكل: {"title":"…","forms":{"أ":[مفردة…],"ب":[مفردة…]}} والمفردة: ${itemShape} — احذف الحقول غير اللازمة لنوعها.`,
+      "الإجابة الطويلة: الأجزاء في parts، وإجابة كل جزء سطراً في steps («(أ) …»، «(ب) …»).",
+      `أعد JSON فقط بالشكل: {"title":"…","forms":{"أ":[مفردة…]}} (نموذج واحد فقط) والمفردة: ${itemShape} — احذف الحقول غير اللازمة لنوعها.`,
     ].filter(Boolean).join("\n\n");
     const userText = [
       `الصف: ${grade} | ${semester} | ${tool.name} ${number === 1 ? "الأول" : "الثاني"}`,
@@ -186,8 +260,16 @@ Deno.serve(async (req) => {
     const content: Any[] = [{ type: "text", text: userText }];
     sel.forEach((r, i) => {
       const l = lessonsOut[i], t = texts[i];
+      if (t.ev) content.push({ type: "text", text: `══ الدرس ${l.code} ${l.title} — نسخة الاختبار (من الكتاب ودليل المعلم، مع بذور أسئلة مدقّقة):\n${JSON.stringify(t.ev).slice(0, 22000)}` });
       if (t.bx) content.push({ type: "text", text: `══ الدرس ${l.code} ${l.title} — مستخلص كتاب الطالب (ص ${l.pages}):\n${JSON.stringify(t.bx.exam).slice(0, 14000)}` });
       if (t.gx) content.push({ type: "text", text: `══ الدرس ${l.code} — مستخلص دليل المعلم:\n${JSON.stringify(t.gx).slice(0, 8000)}` });
+      const bk = bankBy[r.id];
+      if (bk) content.push({ type: "text", text: `══ الدرس ${l.code} — مفردات من امتحانات الوزارة النهائية (نماذج للأسلوب فقط، لا تُنسخ):\n` + bk.map((x: Any, k: number) =>
+        `${k + 1}) [${x.type || "؟"}، ${x.ao || "؟"}، ${x.level || "؟"}، ${x.marks ?? "؟"} درجة] ${String(x.stem).slice(0, 500)}` +
+        (Array.isArray(x.parts) && x.parts.length ? " | الأجزاء: " + x.parts.map((p: Any) => `(${p.label}) ${String(p.stem).slice(0, 160)}`).join(" ") : "") +
+        (Array.isArray(x.choices) && x.choices.length ? " | البدائل: " + x.choices.join(" ، ") : "") +
+        (x.figure ? " | الشكل: " + String(x.figure).slice(0, 200) : "") +
+        `\n   الإجابة: ${String(x.answer || "").slice(0, 300)}` + (x.guidance ? ` | الإرشادات: ${String(x.guidance).slice(0, 200)}` : "")).join("\n") });
     });
     for (const im of images) { content.push({ type: "text", text: im.tag }); content.push({ type: "image_url", image_url: { url: im.url } }); }
 
@@ -195,7 +277,7 @@ Deno.serve(async (req) => {
       const r = await orFetch("https://openrouter.ai/api/v1/chat/completions", {
         method: "POST",
         headers: { "Authorization": "Bearer " + apiKey, "Content-Type": "application/json", "HTTP-Referer": "https://khotati.com", "X-Title": "Khotta exam-khotta" },
-        body: JSON.stringify({ model, messages, temperature: 0.3, max_tokens: 9000, response_format: { type: "json_object" } }),
+        body: JSON.stringify({ model, messages, temperature: 0.3, max_tokens: 20000, response_format: { type: "json_object" } }),
       }, { st, task: "exam" });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(orErrCode(r.status, String(j?.error?.message || "")) || "ai_error");
@@ -213,7 +295,16 @@ Deno.serve(async (req) => {
       }
       const p = parseAiJson(raw);
       ex = p.ok ? p.value : null;
-      errs = ex ? validate(ex, kind, grade, codes, gridRows, ranges) : ["الردّ ليس JSON صالحاً بالشكل المطلوب."];
+      // إجابة الاختيار من متعدد تأتي أحياناً نصّ البديل أو رقماً بين علامتي تنصيص: تُحوَّل إلى رقم البديل
+      if (ex?.forms) for (const f of Object.keys(ex.forms)) for (const it of (Array.isArray(ex.forms[f]) ? ex.forms[f] : [])) {
+        if (it?.type !== "mcq" || Number.isInteger(it.answer)) continue;
+        const nz = (x: unknown) => String(x ?? "").replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[\s\u064B-\u0652]/g, "");
+        const a = nz(it.answer), ch = Array.isArray(it.choices) ? it.choices.map(nz) : [];
+        const k = /^[0-3]$/.test(a) ? +a : ch.indexOf(a);
+        if (k >= 0 && k < ch.length) it.answer = k;
+      }
+      errs = ex ? validate(ex, kind, grade, codes, gridRows, ranges, planOn ? plan : null) : ["الردّ ليس JSON صالحاً بالشكل المطلوب."];
+      if (ex && bankUsed) errs.push(...copyCheck(ex, Object.values(bankBy).flat()));
       if (!errs.length) break;
       messages.push({ role: "assistant", content: raw.slice(0, 12000) });
       messages.push({ role: "user", content: "الفحص الآلي بمواصفات الوثيقة وجد هذه المخالفات؛ صحّحها كلها وأعد JSON كاملاً بالشكل نفسه:\n- " + errs.join("\n- ") });
@@ -223,10 +314,10 @@ Deno.serve(async (req) => {
     const out = {
       kind, spec: SPEC_MATH.id, subject: "math", grade, semester, number,
       title: String(ex.title || `${tool.name} ${number === 1 ? "الأول" : "الثاني"}`),
-      grid: gridName || null, lessons: lessonsOut, forms: { "أ": ex.forms["أ"], "ب": ex.forms["ب"] },
+      grid: gridName || null, plan: planOn ? plan : null, lessons: lessonsOut, forms: { "أ": ex.forms["أ"] },
       tool: { name: tool.name, total: tool.total, duration: tool.duration_short || tool.duration_text, rules: tool.rules, answer_key_columns: tool.answer_key_columns || null, ao: tool.ao, level: tool.level },
       calculator: kind === "short_test" ? !!tool.calculator[band(grade, tool.calculator)] : false,
-      document: SPEC_MATH.document, model, pages_used: images.length, text_lessons: textLessons,
+      document: SPEC_MATH.document, model, pages_used: images.length, text_lessons: textLessons, src_lessons: srcLessons, bank_used: bankUsed,
       check: { ok: !errs.length, errors: errs },
     };
     return json(out);

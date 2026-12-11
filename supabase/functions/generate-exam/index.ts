@@ -9,6 +9,7 @@
 //   OPENROUTER_API_KEY = مفتاح OpenRouter (sk-or-v1-...)
 //   (SUPABASE_URL و SUPABASE_SERVICE_ROLE_KEY متوفّران تلقائياً)
 // ════════════════════════════════════════════════════════════════
+import { withSubject } from "../_shared/subjectProfile.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { takeQuota, refundQuota, logAiCost } from "../_shared/quota.ts";
 import { parseAiJson, requireArray } from "../_shared/aiJson.ts";
@@ -61,7 +62,9 @@ Deno.serve(async (req) => {
     (rows || []).forEach((r: { key: string; value: string }) => { st[r.key] = r.value; });
 
     // ⛔ حصة الاستخدام الشهرية — تُفرض على الخادم
-    const quota = await takeQuota(admin, user.id, user.email || "", "text", st);
+    const quota = await takeQuota(admin, user.id, user.email || "", "text", st, { feature: "exam" });
+    // حدّ الميزة في الباقة (٤ ديسمبر): الرمز يحمل الميزة والحدّ لتسمّيهما رسالة المعلّم
+    if (!quota.ok && quota.error === "feature_limit") return json({ error: `feature_limit:${quota.feature}:${quota.limit}` }, 429);
     // تمييزٌ لازم: fail-closed يعني أنّ عطلاً في القاعدة يمنع التوليد أيضاً —
     // فلو قلنا «نفد رصيدك» لكذبنا على المعلّمة وأرسلناها تشكو رصيداً سليماً.
     if (!quota.ok) return quota.error === "quota_unavailable"
@@ -157,7 +160,7 @@ Deno.serve(async (req) => {
       body: JSON.stringify({
         model,
         messages: [
-          { role: "system", content: system },
+          { role: "system", content: withSubject(system, subject, "exam") },
           { role: "user", content: userMsg },
         ],
         response_format: { type: "json_object" },

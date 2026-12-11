@@ -7,10 +7,15 @@
 // النشر: تلقائي عبر GitHub Actions
 // الأسرار: OPENROUTER_API_KEY
 // ════════════════════════════════════════════════════════════════
+import { gmSpellFix } from "./spellfix.ts";
+import { withSubject } from "../_shared/subjectProfile.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { takeQuota, refundQuota, logAiCost } from "../_shared/quota.ts";
 import { parseAiJson, requireArray } from "../_shared/aiJson.ts";
 import { orFetch, ensureVision, orErrCode } from "../_shared/ai.ts";
+// deno-lint-ignore no-explicit-any
+type Any = any;
+import { curFor, ensureExtract } from "../_shared/lessonExtract.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -22,6 +27,20 @@ function json(body: unknown, status = 200) {
     status,
     headers: { ...cors, "Content-Type": "application/json" },
   });
+}
+
+// ما تحتاجه اللعبة من المستخلص فقط: الملخّص والمصطلحات والقواعد والأمثلة والتمارين (بلا وصف الأشكال والدليل)
+function gameText(ex: Any, max: number): string {
+  const e = ex.exam || {}, out: string[] = [`ملخّص الدرس:\n${ex.summary || ""}`];
+  const vocab = (e.vocabulary || []).map((v: Any) => `${v.ar || ""}${v.def ? ": " + v.def : ""}`).filter(Boolean);
+  if (vocab.length) out.push("المصطلحات:\n" + vocab.join("\n"));
+  if ((e.rules || []).length) out.push("القواعد:\n" + e.rules.join("\n"));
+  const we = (e.worked_examples || []).map((w: Any) => `${w.problem || ""} ← ${w.answer || ""}`);
+  if (we.length) out.push("أمثلة محلولة:\n" + we.join("\n"));
+  const exs = (e.exercises || []).map((x: Any) => [x.text, ...(x.parts || [])].filter(Boolean).join(" ") + (x.answer ? ` (الإجابة: ${x.answer})` : ""));
+  if (exs.length) out.push("تمارين الكتاب:\n" + exs.join("\n"));
+  if ((e.pitfalls || []).length) out.push("أخطاء شائعة:\n" + e.pitfalls.join("\n"));
+  return out.join("\n\n").slice(0, max);
 }
 
 Deno.serve(async (req) => {
@@ -46,7 +65,9 @@ Deno.serve(async (req) => {
     if (st.generator_enabled === "0") return json({ error: "disabled" }, 403);
 
     // ⛔ حصة الاستخدام الشهرية — تُفرض على الخادم
-    const quota = await takeQuota(admin, user.id, user.email || "", "text", st);
+    const quota = await takeQuota(admin, user.id, user.email || "", "text", st, { feature: "game" });
+    // حدّ الميزة في الباقة (٤ ديسمبر): الرمز يحمل الميزة والحدّ لتسمّيهما رسالة المعلّم
+    if (!quota.ok && quota.error === "feature_limit") return json({ error: `feature_limit:${quota.feature}:${quota.limit}` }, 429);
     // تمييزٌ لازم: fail-closed يعني أنّ عطلاً في القاعدة يمنع التوليد أيضاً —
     // فلو قلنا «نفد رصيدك» لكذبنا على المعلّمة وأرسلناها تشكو رصيداً سليماً.
     if (!quota.ok) return quota.error === "quota_unavailable"
@@ -74,14 +95,29 @@ Deno.serve(async (req) => {
       "متقدم": "مستوى الأسئلة: متقدّم — تحدٍّ للمتفوّقين: تحليل وربط واستنتاج وخطوات مركّبة.",
     };
     const levelNote = LEVELS[String(b.level || "").trim()] || LEVELS["متوسط"];
-    const images: string[] = Array.isArray(b.images) ? b.images.slice(0, 12) : [];
-    const bookContext = String(b.bookContext || "").slice(0, 4000);
+    // لا صور أبداً (قرار ٦ ديسمبر): المرجع «مستخلص الدرس» وحده، والصور تُقرأ مرّة واحدة عند بنائه
+    const images: string[] = [];
+    let bookContext = String(b.bookContext || "").slice(0, 4000);
     if (!lessonNames.length) return json({ error: "no_lessons" }, 400);
+    {
+      const exs = await Promise.all(lessonNames.slice(0, 3).map(async (ln: string) => {
+        const cur = await curFor(admin, grade, subject, String(b.unit || ""), ln, b.semester ? String(b.semester) : undefined).catch(() => null);
+        if (!cur) return "";
+        // السرعة (٧ ديسمبر): إن لم يُبنَ المستخلص بعد وأرسلت الواجهة ملخّص الدرس، لا ننتظر بناءه أكثر
+        // من ١٢ ثانية — يكمل في الخلفية للمرّة القادمة — ونُرسل للنموذج نسخة مختصرة تكفي اللعبة
+        const build = ensureExtract(admin, st, apiKey, cur, { grade, subject, userId: user.id }).catch(() => null);
+        (globalThis as Any).EdgeRuntime?.waitUntil?.(build);
+        const ex = await Promise.race([build, new Promise<null>((res) => setTimeout(() => res(null), bookContext ? 12_000 : 75_000))]);
+        return ex ? `══ ${ln}\n` + gameText(ex, Math.floor(9000 / Math.min(3, lessonNames.length))) : "";
+      }));
+      const t = exs.filter(Boolean).join("\n\n");
+      if (t) bookContext = t;
+    }
 
     // مع صفحات الكتاب: نموذج رؤية مضمون دائماً (ai_model قد يكون نصياً فيُسقط الصور بصمت)
     const model = images.length
-      ? ensureVision(st.model_game_vision || st.vision_model || "google/gemini-2.5-flash", "google/gemini-2.5-flash")
-      : (st.model_game || st.ai_model || "google/gemini-2.5-flash");
+      ? ensureVision(st.model_game_vision || st.vision_model || "google/gemini-3.5-flash-lite", "google/gemini-3.5-flash-lite")
+      : (st.model_game || st.ai_model || "google/gemini-3.5-flash-lite");
 
     const gradeNum = parseInt(grade) || 0;
     const age = gradeNum ? gradeNum + 6 : 0;
@@ -101,7 +137,7 @@ Deno.serve(async (req) => {
     };
     const structureNotes: Record<string, string> = {
       words: "بناء الكلمات (مهارة كتابة): كلمات من مفردات الدرس يبنيها الطالب حرفاً حرفاً. كل كلمة (w) من ٣ إلى ٧ حروف، بلا تشكيل ولا مسافات ولا أل التعريف إلا إن كانت مقصودة (مثل اللام الشمسية/القمرية)، مكتوبة إملائياً بدقّة تامة (التاء المربوطة، الهمزات، الألف الممدودة والمقصورة). وفي h تلميحٌ قصير يدلّ على الكلمة (معناها أو جملة تحتويها مكانها ___) دون كتابة الكلمة نفسها. تدرّج من الأقصر إلى الأطول.",
-      spell: "الإملاء (اختر الكتابة الصحيحة): كلمات من الدرس (w) بإملاءٍ صحيح، وفي c أربع كتابات للكلمة نفسها: الصحيحة وثلاثة أخطاء إملائية شائعة عند أطفال هذا العمر تحديداً (تاء مربوطة/مفتوحة/هاء، همزة الوصل والقطع وموضع الهمزة، اللام الشمسية تُكتب ولا تُنطق، المدّ: إسقاط أو زيادة حرف مدّ، التنوين يُكتب نوناً، الألف المقصورة والياء، الحروف المتقاربة صوتاً: ث/س، ذ/ز، ض/ظ، ت/ط). الأخطاء كلمات حقيقية الشكل لا عشوائية، وa موضع الصحيحة. وفي s جملة قصيرة تحتوي الكلمة الصحيحة.",
+      spell: "الإملاء (اختر الكتابة الصحيحة): كلمات من الدرس (w) بإملاءٍ صحيح، وفي c أربع كتابات للكلمة نفسها: الصحيحة وثلاثة أخطاء إملائية شائعة عند أطفال هذا العمر تحديداً (تاء مربوطة/مفتوحة/هاء، همزة الوصل والقطع وموضع الهمزة، اللام الشمسية تُكتب ولا تُنطق، المدّ: إسقاط أو زيادة حرف مدّ، التنوين يُكتب نوناً، الألف المقصورة والياء، الحروف المتقاربة صوتاً: ث/س، ذ/ز، ض/ظ، ت/ط). الأخطاء كلمات حقيقية الشكل لا عشوائية، وa موضع الصحيحة. شرطٌ لازم: الكتابات الأربع مختلفةٌ كلّها حرفاً واحداً على الأقل، فلا تُكرَّر الصحيحة ولا يكون الفرق في التشكيل وحده، وكل خطأ يغيّر حرفاً أو يزيده أو يحذفه. وفي s جملة قصيرة تحتوي الكلمة الصحيحة.",
       pairs: "أزواج مطابقة: كل زوج مصطلح/مفهوم من الدرس ومعناه. اجعل النصين قصيرين (كلمة إلى ٦ كلمات) ليظهرا على بطاقات لعب صغيرة.",
       quiz: "أسئلة اختيار من متعدد بأربعة خيارات، حقل a هو موضع الإجابة الصحيحة (٠-٣). أسئلة قصيرة مباشرة تناسب مسابقة سريعة موقوتة على شاشة الصف.",
       items: "قائمة أسئلة/مهام قصيرة جداً (سطر واحد) تُكتب على قطاعات عجلة عشوائية أو داخل صناديق مغلقة — يُسأل بها الطالب شفهياً.",
@@ -116,7 +152,7 @@ Deno.serve(async (req) => {
       "أنت معلم خبير في سلطنة عُمان (منهج كامبردج) تعدّ محتوى لعبة صفية تعليمية ممتعة.",
       age ? `أعمار الطلاب: ${age} سنوات تقريباً (الصف ${grade}) — لغة وأمثلة تناسب هذا العمر تماماً.` : "",
       bookContext
-        ? `ملخص فعلي لمحتوى هذا الدرس من كتاب الطالب المعتمد — ابنِ المحتوى منه حصراً (لا من معرفة عامة):\n${bookContext}`
+        ? `مستخلص هذا الدرس من كتاب الطالب وكتاب النشاط ودليل المعلم المعتمدة — ابنِ المحتوى منه حصراً (لا من معرفة عامة):\n${bookContext}`
         : images.length
         ? "الصور المرفقة صفحات هذا الدرس من كتاب الطالب المعتمد — ابنِ المحتوى من مفاهيمها وأمثلتها الفعلية حصراً."
         : "لا صور مرفقة من الكتاب — بناءً على خبرتك بمنهج كامبردج المعتمد في سلطنة عُمان لهذا الصف والمادة، توقّع المحتوى الفعلي المرجّح لهذا الدرس تحديداً (لا محتوى عام) واستخدمه مباشرة بثقة.",
@@ -145,7 +181,7 @@ Deno.serve(async (req) => {
         body: JSON.stringify({
           model,
           messages: [
-            { role: "system", content: system },
+            { role: "system", content: withSubject(system, subject, "game") },
             { role: "user", content: withImages ? userContent : userMsg },
           ],
           response_format: { type: "json_object" },
@@ -180,7 +216,11 @@ Deno.serve(async (req) => {
     // النموذج يضع الإجابة الصحيحة غالباً في الخيار الأول، فلاحظ الطلاب النمط:
     // نخلط الخيارات هنا ونُحدّث موضع الإجابة (a) بعد الخلط.
     const _shuf = <T,>(a: T[]) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-    if (structure === "quiz" || structure === "spell") {
+    // «انظر وتذكّر»: النموذج يكرّر الصحيحة كثيراً (١١٠ من ١٤٧ سؤالاً في
+    // الألعاب المحفوظة حتى ٢٦ نوفمبر). gmSpellFix يحذف المكرّر ويُكمل بأخطاءٍ
+    // إملائيةٍ شائعة، ويخلط الخيارات بنفسه.
+    if (structure === "spell") _arr.items = gmSpellFix(_arr.items);
+    if (structure === "quiz") {
       for (const it of _arr.items as { c?: unknown[]; a?: number }[]) {
         if (!Array.isArray(it?.c) || it.c.length < 2) continue;
         const ai = Math.min(Math.max(0, Number(it.a) || 0), it.c.length - 1);

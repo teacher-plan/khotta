@@ -30,12 +30,23 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: '20' }
       - run: node tools/check-html.mjs
+      # الفحص الآلي في متصفّح حقيقي (٤ ديسمبر): يفتح نسخة التجربة مولّدةً من
+      # cycle1.html الحالي على مقاس الهاتف والآيباد والحاسوب ويتنقّل بين الصفحات،
+      # ويوقف النشر عند خطأ JavaScript أو تمرّرٍ أفقي أو أيقونةٍ ضخمة أو علامة
+      # تعارض. هو ما كان سيمنع «السهم الضخم» و«علامات التعارض» من الوصول للمعلّمين.
+      - name: توليد نسخة التجربة للفحص
+        run: node tools/build-demo.mjs
+      - name: تثبيت المتصفّح
+        run: npm i --no-save --no-package-lock playwright@1.63.0 && npx playwright install --with-deps chromium
+      - name: الفحص الآلي (هاتف، آيباد، حاسوب)
+        timeout-minutes: 5
+        run: node tools/smoke.cjs
 
   deploy:
     needs: check
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -67,6 +78,19 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: '.'
+      # deploy-pages يسأل عن الحزمة فور رفعها، وواجهة GitHub أحياناً لا تراها بعد
+      # («Found 0 artifacts») فيفشل النشر عشوائياً. ننتظر قليلاً، ونعيد مرّةً
+      # واحدة بعد مهلةٍ أطول إن فشلت المحاولة الأولى.
+      - name: Wait for artifact
+        run: sleep 20
       - name: Deploy to GitHub Pages
         id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - name: Wait before retry
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 45
+      - name: Deploy to GitHub Pages (retry)
+        id: deployment_retry
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v4

@@ -6,10 +6,12 @@
 // والأسهم والنصوص بدقّة. نموذج الصور يرسم خلفيةً مزخرفة بلا كتابة بالنمط المختار،
 // تُحفظ للوحدة والنمط والمقاس فتُعاد بلا تكلفة. بلا رسوم ← بلا نداء صور إطلاقاً.
 // ════════════════════════════════════════════════════════════════
+import { subjectRules, isEnglishSubject } from "../_shared/subjectProfile.ts";
+import { r2Put, r2Exists, r2PublicUrl } from "../_shared/r2.ts";
 import { refundQuota, logAiCost } from "../_shared/quota.ts";
 import { orFetch, orErrCode } from "../_shared/ai.ts";
 import { parseAiJson } from "../_shared/aiJson.ts";
-import { curFor, bookExtract } from "../_shared/lessonExtract.ts";
+import { curFor, ensureExtract } from "../_shared/lessonExtract.ts";
 
 // deno-lint-ignore no-explicit-any
 type Any = any;
@@ -80,6 +82,7 @@ const STYLE: Record<string, string> = {
 function bgDecor(subject: string): string {
   if (/رياض/.test(subject)) return "rulers, set squares, protractors, colorful geometric shapes, stars";
   if (/علوم|أحياء|كيمياء|فيزياء/.test(subject)) return "leaves, plants, a microscope, test tubes, atoms shapes, a magnifying glass, stars";
+  if (isEnglishSubject(subject)) return "colorful books, a globe, pencils, empty speech bubbles, a lightbulb, stars";
   if (/عربية|لغة|أدب/.test(subject)) return "open books, a quill and inkwell, a lightbulb, empty speech bubbles, subtle arabesque patterns";
   if (/إسلام|اسلام|قرآن/.test(subject)) return "a lantern, crescent and stars, an open book on a wooden stand, subtle Islamic geometric patterns";
   if (/دراسات|جغراف|تاريخ/.test(subject)) return "a globe, a compass, a folded map, palm trees, a falaj water channel, Omani fort silhouette";
@@ -96,6 +99,7 @@ function bgPrompt(subject: string, unit: string, style: string, aspect: string):
 }
 
 async function publicIfExists(admin: Any, key: string): Promise<string> {
+  if (await r2Exists("library-files/" + key)) return r2PublicUrl("library-files/" + key);
   const dir = key.split("/").slice(0, -1).join("/"), name = key.split("/").pop();
   const { data } = await admin.storage.from("library-files").list(dir, { search: name });
   return A(data).some((o: Any) => o.name === name) ? admin.storage.from("library-files").getPublicUrl(key).data.publicUrl : "";
@@ -113,7 +117,8 @@ export async function layeredConcept(admin: Any, user: Any, st: Record<string, s
   const lesson = String(A(b.lessonNames)[0] || "");
   const cur = await curFor(admin, grade, subject, unit, lesson).catch(() => null);
   if (!cur) return await refund({ error: "no_lesson" }, 404);
-  const ex = await bookExtract(admin, st, apiKey, cur, A(b.images).slice(0, 8).map(String), { grade, subject, userId: user.id }).catch(() => null);
+  // «مستخلص الدرس» وحده — لا صور (قرار ٦ ديسمبر)
+  const ex = await ensureExtract(admin, st, apiKey, cur, { grade, subject, userId: user.id }).catch(() => null);
   if (!ex || !ex.summary) return await refund({ error: "no_extract", message: "تعذّرت قراءة صفحات الدرس من الكتاب." }, 409);
 
   // ١) الهيكل — أو هيكل المعلّم نفسه عند «خلفية جديدة» فقط
@@ -124,7 +129,7 @@ export async function layeredConcept(admin: Any, user: Any, st: Record<string, s
       "ملخّص صفحات الدرس:\n" + String(ex.summary).slice(0, 6000),
       e.rules?.length ? "القواعد والتعريفات:\n- " + e.rules.slice(0, 14).join("\n- ") : "",
       e.vocabulary?.length ? "المصطلحات:\n- " + e.vocabulary.slice(0, 14).map((v: Any) => v.ar + (v.def ? ": " + v.def : "")).join("\n- ") : "",
-      e.figures?.length ? "الأشكال والأنشطة:\n- " + e.figures.slice(0, 8).join("\n- ") : "",
+      e.figures?.length ? "الأشكال والأنشطة:\n- " + e.figures.slice(0, 8).map((f: Any) => typeof f === "string" ? f : `${f.desc || ""} ${f.values || ""}`.trim()).join("\n- ") : "",
     ].filter(Boolean).join("\n\n");
     const young = Number(grade) <= 4;
     const sys = [
@@ -137,8 +142,9 @@ export async function layeredConcept(admin: Any, user: Any, st: Record<string, s
       young ? "الطلاب صغار (الصفوف ١–٤): كلمات قليلة سهلة." : "",
       S(o.extra, 600) ? `توجيهات المعلّم (لها الأولوية ما لم تخالف الشروط): ${S(o.extra, 600)}` : "",
       `أعد JSON فقط بهذا الشكل: ${shapeFor(type, detail)}`,
+      subjectRules(subject, "infographic"),
     ].filter(Boolean).join("\n");
-    const model = st.model_mindmap || st.model_summary || "google/gemini-2.5-flash";
+    const model = st.model_mindmap || st.model_summary || "google/gemini-3.5-flash-lite";
     const r = await orFetch("https://openrouter.ai/api/v1/chat/completions", {
       method: "POST",
       headers: { "Authorization": "Bearer " + apiKey, "Content-Type": "application/json", "HTTP-Referer": "https://khotati.com", "X-Title": "Khotta Layered Concept Map" },
@@ -179,7 +185,7 @@ export async function layeredConcept(admin: Any, user: Any, st: Record<string, s
   try {
     const bin = Uint8Array.from(atob(img.split(",")[1] || ""), (c) => c.charCodeAt(0));
     const ct = (img.match(/^data:([^;]+)/) || [])[1] || "image/png";
-    await admin.storage.from("library-files").upload(key, new Blob([bin], { type: ct }), { upsert: true, contentType: ct, cacheControl: "31536000" });
+    if (!(await r2Put("library-files/" + key, bin, ct))) await admin.storage.from("library-files").upload(key, new Blob([bin], { type: ct }), { upsert: true, contentType: ct, cacheControl: "31536000" });
   } catch (e) { console.error("cm bg cache", String(e)); }
   return json({ cmLayered: true, type, map, art: img, cached: false });
 }

@@ -1,3 +1,4 @@
+import { subjectRules } from "../_shared/subjectProfile.ts";
 // ════════════════════════════════════════════════════════════════
 // خريطة المفاهيم المرسومة (١٩ نوفمبر — تجريبي لحساب المطوّر)
 // تُرسم بنموذج الصور نفسه الذي يرسم الإنفوجرافيك، لكن بتعليماتٍ خاصة بالخرائط:
@@ -7,7 +8,7 @@
 // deno-lint-ignore no-explicit-any
 type Any = any;
 
-export const CONCEPT_EMAILS = ["xx@y.com", "teacherplane2026project@gmail.com"];
+export const CONCEPT_EMAILS = ["xx@y.com", "teacherplane2026project@gmail.com", "abdulrahman.demo@khotati.com"];
 
 const TYPES: Record<string, string> = {
   concept: "خريطة مفاهيم (Novak): المفهوم الأشمل في الأعلى، والمفاهيم الأخصّ تحته طبقةً بعد طبقة، كل مفهوم داخل شكلٍ بيضاوي أو مستطيل مدوّر، وتصل بينها أسهم تحمل «عبارة ربط» قصيرة فوق السهم (مثل: يتكوّن من، يؤدّي إلى، من أنواعه، يُستخدم في) بحيث تُقرأ كل علاقة جملةً مفيدة. أضف وصلةً عرضية واحدة أو اثنتين بين فرعين مختلفين إن كانت العلاقة موجودة فعلاً في الدرس.",
@@ -70,5 +71,6 @@ export function conceptPrompt(o: Any, src: Any, meta: { grade: string; subject: 
     "الرسوم: الهوية العُمانية إن ظهرت شخصيات، بلا أي تلامسٍ جسدي بين الشخصيات، ولا صور فوتوغرافية.",
     "قبل الإخراج النهائي راجع كل كلمةٍ مكتوبة إملائياً، وتأكّد أن كل سهمٍ وعبارة ربطٍ في موضعها الصحيح وأن الخريطة غير مزدحمة.",
     o.extra ? `توجيهات المعلّم (لها الأولوية ما لم تخالف الشروط أعلاه): ${String(o.extra).slice(0, 800)}` : "",
+    subjectRules(meta.subject, "infographic"),
   ].filter(Boolean).join("\n\n");
 }

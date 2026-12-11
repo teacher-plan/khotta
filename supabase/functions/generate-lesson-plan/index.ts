@@ -6,11 +6,14 @@
 // النشر:  supabase functions deploy generate-lesson-plan
 // الأسرار: OPENROUTER_API_KEY
 // ════════════════════════════════════════════════════════════════
+import { withSubject } from "../_shared/subjectProfile.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { takeQuota, refundQuota, logAiCost } from "../_shared/quota.ts";
 import { parseAiJson, requireArray } from "../_shared/aiJson.ts";
 import { orFetch, ensureVision, orErrCode } from "../_shared/ai.ts";
-import { guideContextFor } from "../_shared/lessonExtract.ts";
+// deno-lint-ignore no-explicit-any
+type Any = any;
+import { guideContextFor, curFor, ensureExtract, extractText } from "../_shared/lessonExtract.ts";
 
 /* ══ دليل المعلم ══
    صفحات الدرس نفسه من دليل المعلم الرسمي (المرفوع والمفهرس من لوحة المشرف)
@@ -51,7 +54,9 @@ Deno.serve(async (req) => {
     if (st.generator_enabled === "0") return json({ error: "disabled" }, 403);
 
     // ⛔ حصة الاستخدام الشهرية — تُفرض على الخادم
-    const quota = await takeQuota(admin, user.id, user.email || "", "text", st);
+    const quota = await takeQuota(admin, user.id, user.email || "", "text", st, { feature: "plan" });
+    // حدّ الميزة في الباقة (٤ ديسمبر): الرمز يحمل الميزة والحدّ لتسمّيهما رسالة المعلّم
+    if (!quota.ok && quota.error === "feature_limit") return json({ error: `feature_limit:${quota.feature}:${quota.limit}` }, 429);
     // تمييزٌ لازم: fail-closed يعني أنّ عطلاً في القاعدة يمنع التوليد أيضاً —
     // فلو قلنا «نفد رصيدك» لكذبنا على المعلّمة وأرسلناها تشكو رصيداً سليماً.
     if (!quota.ok) return quota.error === "quota_unavailable"
@@ -69,10 +74,11 @@ Deno.serve(async (req) => {
     const subject = String(b.subject || "");
     const unit = String(b.unit || "");
     const lesson = String(b.lesson || "");
-    const images: string[] = Array.isArray(b.images) ? b.images.slice(0, 12) : [];
+    // لا صور أبداً (قرار ٦ ديسمبر): المرجع «مستخلص الدرس» وحده، والصور تُقرأ مرّة واحدة عند بنائه
+    const images: string[] = [];
     // ملخص نصي جاهز من صفحات الكتاب (مُعَدّ مسبقاً بدالة summarize-lesson-pages) —
     // بديل أرخص عن إرفاق الصور نفسها في كل استدعاء توليد
-    const bookContext = String(b.bookContext || "").slice(0, 4000);
+    let bookContext = String(b.bookContext || "").slice(0, 4000);
     const semester = String(b.semester || "");
     if (!lesson) return json({ error: "no_lesson" }, 400);
     // ⏱️ ميزانية وقت: دوال الحافة تُقطع عند ~١٥٠ث، وكانت قراءة الدليل (رؤية) ثم خطةٌ
@@ -84,7 +90,14 @@ Deno.serve(async (req) => {
     const left = () => LIMIT - (Date.now() - T0);
     // قراءة الدليل أوّل مرة لكل درس تستغرق وقتاً (وتُخزَّن بعدها): نحدّها بـ٤٥ث،
     // وإن لم تكتمل نمضي بلا سياق الدليل بدل أن نخسر الطلب كلّه.
-    const guideContext = (await Promise.race([
+    // مستخلص الدرس الشامل (كتاب الطالب والنشاط والدليل) — يُبنى هنا إن لم يكن محفوظاً، بحدّ زمني
+    const cur = await curFor(admin, grade, subject, unit, lesson, semester || undefined).catch(() => null);
+    const ex: Any = cur ? await Promise.race([
+      ensureExtract(admin, st, apiKey, cur, { grade, subject, userId: user.id }).catch(() => null),
+      new Promise<null>((res) => setTimeout(() => res(null), 30_000)),
+    ]) : null;
+    if (ex && ex.summary) bookContext = extractText({ summary: ex.summary, exam: ex.exam }, 16000);
+    const guideContext = ex && ex.guide && Object.keys(ex.guide).length ? JSON.stringify(ex.guide).slice(0, 9000) : (await Promise.race([
       guideContextFor(admin, st, apiKey, grade, subject, unit, lesson, semester).catch(() => ""),
       new Promise<string>((res) => setTimeout(() => res(""), 45_000)),
     ])).slice(0, 9000);
@@ -92,8 +105,8 @@ Deno.serve(async (req) => {
     // عند إرفاق صفحات الكتاب نحتاج نموذجاً يدعم الرؤية
     // مع صفحات الكتاب: نموذج رؤية مضمون (لا نمرّ بـ ai_model النصي)
     const model = images.length
-      ? ensureVision(st.model_plan_vision || st.vision_model || "google/gemini-2.5-flash", "google/gemini-2.5-flash")
-      : (st.model_plan || st.ai_model || "google/gemini-2.5-flash");
+      ? ensureVision(st.model_plan_vision || st.vision_model || "google/gemini-3.5-flash-lite", "google/gemini-3.5-flash-lite")
+      : (st.model_plan || st.ai_model || "google/gemini-3.5-flash-lite");
 
     // عمر الطلاب في عُمان: الصف الأول = ٧ سنوات (العمر = الصف + ٦)
     const gradeNum = parseInt(grade) || 0;
@@ -164,7 +177,7 @@ Deno.serve(async (req) => {
     // الخطة هي أساس التحضير كله — لا نستسلم من أول محاولة:
     // (١) محاولة كاملة (بالصور إن وُجدت) → (٢) إعادة عند خروج غير سليم → (٣) تراجع نصي بلا صور
     // النموذج السريع للإعادة: الإعادة بالنموذج البطيء نفسه هي ما كان يستهلك الميزانية
-    const FAST = "google/gemini-2.5-flash";
+    const FAST = "google/gemini-3.5-flash-lite";
     const callOnce = async (withImages: boolean, fast = false) => {
       const budget = left() - 6_000;
       if (budget < 15_000) return { ok: false as const, detail: "timeout_budget", status: 504, msg: "انتهت ميزانية الوقت" };
@@ -179,9 +192,9 @@ Deno.serve(async (req) => {
           "X-Title": "Khotta Lesson Prep",
         },
         body: JSON.stringify({
-          model: fast ? FAST : withImages ? model : (st.model_plan || st.ai_model || "google/gemini-2.5-flash"),
+          model: fast ? FAST : withImages ? model : (st.model_plan || st.ai_model || "google/gemini-3.5-flash-lite"),
           messages: [
-            { role: "system", content: system },
+            { role: "system", content: withSubject(system, subject, "plan") },
             { role: "user", content: withImages && images.length ? userContent : userMsg },
           ],
           response_format: { type: "json_object" },
