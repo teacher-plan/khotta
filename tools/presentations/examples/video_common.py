@@ -34,6 +34,8 @@ def finalize(SC, header, short, outname):
     ORD = 'الأولى الثانية الثالثة الرابعة الخامسة السادسة السابعة الثامنة التاسعة'.split()
     w = re.search(r'الوحدة (' + '|'.join(ORD) + ')', header)   # أو «مراجعة الوحدة الثانية»
     if u or w: out = out.replace('الصف السابع · الوحدة الأولى', 'الصف السابع · الوحدة ' + (ORD['١٢٣٤٥٦٧٨٩'.index(u[1])] if u else w[1]))
+    if globals().get('UNIT_LABEL'):   # مراجعةٌ تجمع أكثر من وحدة: يحدّدها المولّد
+        out = out.replace('الصف السابع · الوحدة الأولى', 'الصف السابع · ' + UNIT_LABEL)
     out = out.replace('الدرس ١-٦: القوى والجذور', header).replace('<title>فيديو القوى والجذور</title>', f'<title>فيديو {short}</title>')
     out = re.sub(r'const DURS = \[[^\]]*\]', 'const DURS = ' + json.dumps(DURS), out)
     out = out.replace('hint-placeholder-count="9"', f'hint-placeholder-count="{N}"').replace('const N = 9,', 'const N = DURS.length,')
