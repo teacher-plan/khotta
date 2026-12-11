@@ -5,7 +5,7 @@
 import asyncio, json, os, ssl, sys, subprocess, edge_tts, imageio_ffmpeg
 from mutagen.mp3 import MP3
 if os.environ.get('SSL_CERT_FILE'):  # خلف وكيلٍ بشهادةٍ خاصة
-    edge_tts.communicate._SSL_CTX = ssl.create_default_context(cafile=os.environ['SSL_CERT_FILE'])
+    edge_tts.communicate._SSL_CTX = edge_tts.communicate.SSL_CTX = ssl.create_default_context(cafile=os.environ['SSL_CERT_FILE'])
 HERE = os.path.dirname(os.path.abspath(__file__))
 VOICE = sys.argv[1] if len(sys.argv) > 1 else 'ar-SA-HamedNeural'
 OUT = sys.argv[2] if len(sys.argv) > 2 else os.path.join(HERE, 'صوت')
@@ -32,7 +32,11 @@ async def main():
     for i, t in enumerate(LINES, 1):
         if ONLY and i not in ONLY: continue
         raw, f = os.path.join(OUT, f'raw_{i:02d}.mp3'), os.path.join(OUT, f'powers_{i:02d}.mp3')
-        await edge_tts.Communicate(t, VOICE, rate=RATE, pitch=PITCH).save(raw)
+        for k in range(8):  # الخدمة تقطع الاتصال أحياناً بلا سبب (ديسمبر): إعادة المحاولة
+            try: await edge_tts.Communicate(t, VOICE, rate=RATE, pitch=PITCH).save(raw); break
+            except Exception as ex:
+                if k == 7: raise
+                print('إعادة', i, type(ex).__name__, flush=True); await asyncio.sleep(3 + 2 * k)
         subprocess.run([FF, '-y', '-loglevel', 'error', '-i', raw, '-af', MASTER, '-ac', '2', '-b:a', '192k', f], check=True)
         os.remove(raw); durs.append(round(MP3(f).info.length, 2))
     if not ONLY:
