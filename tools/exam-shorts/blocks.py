@@ -181,3 +181,66 @@ def tone(text, k):
     for pat, tag in _TONE:
         text = re.sub(pat, lambda m: tag + m.group(0), text, count=1)
     return text if text.startswith('[') else '[warmly] ' + text
+
+
+# ── لبنات المراجعات (١١ ديسمبر): أسئلةٌ مكتوبة بأعدادٍ جديدة (لا صور من امتحان)، وأشرطة كسور، ومستطيلٌ بشبكة.
+def REVOPEN(pill, title, items, t0=0.8, dt=0.35):
+    """افتتاح المراجعة: الشارة والعنوان، ثم قائمة المهارات بعلامات ✓."""
+    rows = ''.join(f'<div class="row" data-t="{t0 + i * dt:.2f}" data-fx="up" style="font-size:24px;margin:10px 14px;min-height:50px">'
+                   f'<span>{x}</span><span class="mark" style="margin-inline-start:auto">{i + 1}</span></div>' for i, x in enumerate(items))
+    return STACK(T(0, f'<span class="pill">{pill}</span>', cls='center'),
+                 T(0.2, title, cls='title', style='font-size:50px;line-height:1.15'),
+                 f'<div class="card" data-t="0.5" data-fx="up"><div class="hd" style="font-size:30px">مهارات المراجعة</div>{rows}<div style="height:6px"></div></div>',
+                 T(0.6, 'إعداد: أ. عيسى الحارثي', 'fade', 'center', 'font-weight:800;font-size:19px;color:var(--mut)'), gap=18)
+
+
+def SEC(n, title, t=0):
+    """شارة المهارة في أعلى المشهد."""
+    return T(t, f'<span class="pill w" style="font-size:19px;padding:2px 16px">المهارة {n} من ٤</span> '
+                f'<span class="pill" style="font-size:19px;padding:2px 16px">{title}</span>', cls='center')
+
+
+def LINE(t, html, size=24, fx='up', color=''):
+    """سطر شرحٍ في بطاقة صغيرة."""
+    c = f'color:{color};' if color else ''
+    return (f'<div class="steprow" data-t="{t}" data-fx="{fx}" style="font-size:{size}px;justify-content:center;{c}">'
+            f'<span style="text-align:center;line-height:1.45">{html}</span></div>')
+
+
+def QTEXT(kind, html, t=0, size=26):
+    """سؤالٌ بأسلوب الاختبار مكتوبٌ (لا صورة)."""
+    return (f'<div class="card" data-t="{t}" data-fx="up"><div class="qhd"><b style="font-size:28px">سؤال بأسلوب الاختبار</b><span class="mark">{kind}</span></div>'
+            f'<div class="center" style="padding:12px 14px;font-weight:900;font-size:{size}px;line-height:1.55">{html}</div></div>')
+
+
+def OPTS(opts, t, ok=None, t_ok=None, size=26):
+    """خيارات (أ ب ج د) في شبكة ٢×٢؛ الصحيح يتلوّن أخضر في الثانية t_ok."""
+    L = 'أبجد'
+    cells = ''.join(f'<div class="opt"{f" data-t={chr(34)}{t_ok}{chr(34)} data-fx={chr(34)}dec{chr(34)}" if i == ok else ""} style="font-size:{size}px">'
+                    f'<span class="mark">{L[i]}</span><span style="flex:1;text-align:center">{x}</span></div>' for i, x in enumerate(opts))
+    return f'<div class="opts" data-t="{t}" data-fx="up">{cells}</div>'
+
+
+def FB(den, sh, color='#EC5B4F', t=None, w=300, h=46, lab=True, t_sh=None):
+    """شريط كسرٍ مقسومٌ إلى den جزءاً، يُظلَّل منه sh جزءاً من اليمين (فوراً، أو في الثانية t_sh)، والكسر بجانبه."""
+    cw = w / den
+    cells = ''.join(f'<i style="width:{cw:.1f}px;height:{h}px"' + (f' class="on"' if k < sh and t_sh is None else
+                    (f' data-t="{t_sh}" data-fx="dec"' if k < sh else '')) + '></i>' for k in range(den))
+    bar = f'<span class="fb" style="--c:{color}">{cells}</span>'
+    lbl = f'<span style="color:{color};font-weight:900;font-size:30px">{FR(_ar(sh), _ar(den))}</span>' if lab else ''
+    inner = f'<div style="display:flex;align-items:center;justify-content:center;gap:14px;direction:rtl">{lbl}{bar}</div>'
+    return inner if t is None else f'<div data-t="{t}" data-fx="up">{inner}</div>'
+
+
+def _ar(n):
+    return str(n).translate(str.maketrans('0123456789', '٠١٢٣٤٥٦٧٨٩'))
+
+
+def RECTG(cols, rows, l, w, t=0, cell=30, add=0, t_add=None, color='#F7B8AE', add_color='#FFD84D'):
+    """مستطيلٌ بشبكة مربّعات الوحدة: الطول l أسفله والعرض w بجانبه؛ add صفوفٌ إضافية تظهر في الثانية t_add (تغيّر العرض)."""
+    cells = ''.join(f'<i style="width:{cell}px;height:{cell}px;background:{color}"></i>' for _ in range(cols * rows))
+    extra = ''.join(f'<i data-t="{t_add}" data-fx="fade" style="width:{cell}px;height:{cell}px;background:{add_color}"></i>' for _ in range(cols * add))
+    g = f'<div class="rg" style="grid-template-columns:repeat({cols},{cell}px)">{extra}{cells}</div>'
+    return (f'<div data-t="{t}" data-fx="up" style="display:flex;flex-direction:column;align-items:center;gap:4px">'
+            f'<div style="display:flex;align-items:center;gap:10px;direction:rtl"><b class="rlab">{w}</b>{g}</div>'
+            f'<b class="rlab">{l}</b></div>')
