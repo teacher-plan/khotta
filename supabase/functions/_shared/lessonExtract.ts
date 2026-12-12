@@ -8,6 +8,7 @@
 // جاهزاً بلا تكلفة، وتستعمله دالة exam-khotta نصّاً بدل ٢٠ صورة في كل اختبار.
 // ════════════════════════════════════════════════════════════════
 import { withSubject, subjectRules, isEnglishSubject } from "./subjectProfile.ts";
+import { r2PublicUrl } from "./r2.ts";
 import { orFetch, ensureVision } from "./ai.ts";
 import { parseAiJson } from "./aiJson.ts";
 import { logAiCost } from "./quota.ts";
@@ -186,7 +187,7 @@ async function bookPages(admin: Any, rows: Any[], cur: Any, grade: string | numb
   const off = bs.offset_pages || 1, out: string[] = [];
   for (let p = start; p <= end && out.length < max; p++) {
     const sh = p + off - 1; if (sh < 1 || sh > (bs.page_count || 9999)) continue;
-    out.push(admin.storage.from("library-files").getPublicUrl(`${bs.base_path}/p${sh}.jpg`).data.publicUrl);
+    out.push(r2PublicUrl(`library-files/${bs.base_path}/p${sh}.jpg`));
   }
   return out;
 }
@@ -228,7 +229,7 @@ export async function guidePagesFor(admin: Any, cur: Any, grade: string | number
     const off = guide.offset_pages || 1, images: string[] = [];
     for (let bp = start; bp <= end && images.length < 10; bp++) {
       const sheet = bp + off - 1; if (sheet < 1 || sheet > (guide.page_count || 9999)) continue;
-      images.push(admin.storage.from("library-files").getPublicUrl(`${guide.base_path}/p${sheet}.jpg`).data.publicUrl);
+      images.push(r2PublicUrl(`library-files/${guide.base_path}/p${sheet}.jpg`));
     }
     return images.length ? { id: guide.id, images } : null;
   } catch { return null; }
@@ -261,7 +262,7 @@ export async function guideContextFor(admin: Any, st: Record<string, string>, ap
     const off = guide.offset_pages || 1, images: string[] = [];
     for (let bp = start; bp <= end && images.length < 12; bp++) {
       const sheet = bp + off - 1; if (sheet < 1 || sheet > (guide.page_count || 9999)) continue;
-      images.push(admin.storage.from("library-files").getPublicUrl(`${guide.base_path}/p${sheet}.jpg`).data.publicUrl);
+      images.push(r2PublicUrl(`library-files/${guide.base_path}/p${sheet}.jpg`));
     }
     if (!images.length) return "";
 
