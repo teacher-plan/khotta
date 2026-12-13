@@ -51,6 +51,7 @@ jobs:
           IFS=',' read -ra arr <<< "$PATHS"
           for p in "${arr[@]}"; do
             p=$(echo "$p" | xargs)
+            if [[ "$p" == *"{sid}"* && -f /tmp/sid ]]; then p="${p//\{sid\}/$(cat /tmp/sid)}"; echo "::add-mask::$(cat /tmp/sid)"; fi
             echo "════════ $p"
             body=$(jq -n --arg p "$p" --arg a "$AJAX" '{action:"lab_raw",path:$p,ajax:($a=="true")}')
             curl -s -X POST "https://$REF.supabase.co/functions/v1/c1-noor" \
@@ -70,6 +71,10 @@ jobs:
                       if isinstance(o, dict): return {k: strip(v) for k, v in o.items() if k not in ('full_name', 'name', 'student_full_name')}
                       if isinstance(o, list): return [strip(x) for x in o[:12]]
                       return o if not isinstance(o, str) else o[:160]
+                  try:
+                      sid = jj['data'][0]['StudentDetailsView']['student_user_id']
+                      open('/tmp/sid', 'w').write(sid)
+                  except Exception: pass
                   if os.environ.get('SCHEMA') == 'true':
                       # بنية فقط: أسماء الحقول وأنواعها، ولا قيمة إلا عناوين الأعمدة (فيها «اختبار/قصير/تقويم»)
                       def sch(o, d=0):
@@ -82,7 +87,14 @@ jobs:
               except Exception as e: print('JSONERR', e)
           print('status', j.get('status'), 'url', j.get('url'), 'size', j.get('size'))
           if os.environ.get('SCHEMA') == 'true':
-              print('SCHEMA: not JSON (HTML) — nothing else printed'); sys.exit()
+              # HTML: عناوين الأعمدة فقط، وخلايا رقمية أو فيها كلمات الأعمدة (لا أسماء)
+              KW = r'اختبار|قصير|تقويم|واجب|مشروع|درجة|المجموع|الفصل|عمود|أداء'
+              ths = [re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', ' ', x))).strip() for x in re.findall(r'<th\b[^>]*>(.*?)</th>', t, re.S | re.I)]
+              print('TH', json.dumps([x[:60] for x in ths if x][:80], ensure_ascii=False))
+              tds = [re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', ' ', x))).strip() for x in re.findall(r'<td\b[^>]*>(.*?)</td>', t, re.S | re.I)]
+              print('TD', len(tds), json.dumps([x[:60] for x in tds if re.fullmatch(r'[\d.\s/-]*', x) or re.search(KW, x)][:120], ensure_ascii=False))
+              for m in re.finditer(r'(?:url|href)\s*[:=]\s*["\']([^"\']*master_gradebooks[^"\']*)', t): print('GLINK', m.group(1)[:200])
+              sys.exit()
           for m in re.finditer(r'<form\b[^>]*>', t, re.I):
               print('FORM', re.sub(r'\s+', ' ', m.group(0))[:300])
           seen = set()
