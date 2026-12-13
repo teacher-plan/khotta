@@ -20,6 +20,10 @@ on:
         description: 'طلب AJAX (يعيد JSON)'
         required: false
         default: 'false'
+      schema:
+        description: 'بنية JSON فقط بلا قيم (لصفحات فيها بيانات طلاب)'
+        required: false
+        default: 'false'
       dump:
         description: 'نمطٌ يُطبع حوله HTML خام (اختياري)'
         required: false
@@ -38,6 +42,7 @@ jobs:
           GREP: ${{ inputs.grep }}
           DUMP: ${{ inputs.dump }}
           AJAX: ${{ inputs.ajax }}
+          SCHEMA: ${{ inputs.schema }}
         run: |
           set -uo pipefail
           KEY=$(curl -s "https://api.supabase.com/v1/projects/$REF/api-keys?reveal=true" -H "Authorization: Bearer $TOKEN" \
@@ -52,7 +57,7 @@ jobs:
               -H "Authorization: Bearer $KEY" -H "apikey: $KEY" -H "x-lab-as: $AS" \
               -H "Content-Type: application/json" --data-binary "$body" > /tmp/r.json
             python3 - "$GREP" <<'PY'
-          import json, re, sys, html
+          import json, re, sys, html, os
           g = sys.argv[1]
           j = json.load(open('/tmp/r.json'))
           if 'text' not in j:
@@ -65,6 +70,14 @@ jobs:
                       if isinstance(o, dict): return {k: strip(v) for k, v in o.items() if k not in ('full_name', 'name', 'student_full_name')}
                       if isinstance(o, list): return [strip(x) for x in o[:12]]
                       return o if not isinstance(o, str) else o[:160]
+                  if os.environ.get('SCHEMA') == 'true':
+                      # بنية فقط: أسماء الحقول وأنواعها، ولا قيمة إلا عناوين الأعمدة (فيها «اختبار/قصير/تقويم»)
+                      def sch(o, d=0):
+                          if isinstance(o, dict): return {k: sch(v, d + 1) for k, v in list(o.items())[:60]}
+                          if isinstance(o, list): return [f'list[{len(o)}]'] + ([sch(o[0], d + 1)] if o else [])
+                          if isinstance(o, str): return o[:80] if re.search(r'اختبار|قصير|تقويم|واجب|مشروع|درجة|المجموع|عمود', o) and not re.search(r'\d{6,}', o) else f'str{len(o)}'
+                          return type(o).__name__
+                      print('SCHEMA', json.dumps(sch(jj), ensure_ascii=False)[:8000]); sys.exit()
                   print('JSON', json.dumps(strip(jj), ensure_ascii=False)[:6000]); sys.exit()
               except Exception as e: print('JSONERR', e)
           print('status', j.get('status'), 'url', j.get('url'), 'size', j.get('size'))
