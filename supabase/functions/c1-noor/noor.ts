@@ -533,6 +533,48 @@ export class Noor {
 
   // ══ مختبر نور (حساب المطوّر فقط) — قراءةٌ بحتة، لا تُغيّر شيئاً في نور ══
   // deno-lint-ignore no-explicit-any
+  // «رصد ومتابعة الأداء» — قراءة فقط (GET): درجات كل طالب في استمارة الفصل الحالي لمقرّرٍ واحد.
+  // الصفحات: index (قائمة الاستمارات JSON) ← view_students (الطلاب لكل شعبة JSON) ← view_grades (صفّ درجات الطالب HTML).
+  async gradebook(cid: string, today: string) {
+    const txt = (h: string) => h.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+    const lj = await this.ajaxJson(`/teacher/master_gradebooks/index/cid:${cid}?page=1&page_size=50`);
+    const gbs: any[] = Array.isArray(lj?.data) ? lj.data : [];
+    const gb = gbs.find((g) => String(g.start_date) <= today && today <= String(g.end_date)) || gbs[0];
+    if (!gb) return null;
+    const page = await this.req(`/teacher/master_gradebooks/view_students/${gb.id}/${cid}`);
+    const base = (page.url.match(/\/teacher\/master_gradebooks\/view_students\/[^/?#]+\/[^/?#]+/) || [])[0];
+    const tail = (page.text.match(/view_grades\/%student_user_idx%\/(mgid:[^"'\s<>]+)/) || [])[1];
+    if (!base || !tail) return { title: String(gb.title || ""), cols: [] as string[], students: [] as any[] };
+    const lectures: { id: string; label: string }[] = [];
+    for (const m of page.text.matchAll(/lecture_id:([\w-]+)["'][^>]*>([^<]*)</g)) {
+      if (!lectures.some((l) => l.id === m[1])) lectures.push({ id: m[1], label: txt(m[2]) });
+    }
+    const groups = lectures.length ? lectures.map((l, i) => ({ path: `${base}/lecture_id:${l.id}`, sec: l.label || `شعبة ${i + 1}` })) : [{ path: base, sec: "" }];
+    const list: { sid: string; name: string; num: string; sec: string }[] = [];
+    for (const g of groups) {
+      const j = await this.ajaxJson(`${g.path}?start=0&length=1000&draw=1`);
+      for (const r of (j?.data || [])) {
+        const v = r?.StudentDetailsView || {};
+        const sid = String(v.student_user_id || v.hashed_user_id || "");
+        if (sid && !list.some((x) => x.sid === sid)) list.push({ sid, name: String(v.full_name || ""), num: String(v.number || ""), sec: g.sec });
+      }
+    }
+    let cols: string[] = [];
+    const students: any[] = [];
+    for (let i = 0; i < list.length; i += 8) {
+      const part = list.slice(i, i + 8);
+      const pages = await Promise.all(part.map((s) => this.req(`/teacher/master_gradebooks/view_grades/${s.sid}/${tail}`).catch(() => null)));
+      part.forEach((s, k) => {
+        const t = pages[k]?.text || "";
+        const th = [...t.matchAll(/<th\b[^>]*>([\s\S]*?)<\/th>/gi)].map((m) => txt(m[1]));
+        const td = [...t.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map((m) => txt(m[1]));
+        if (!cols.length && th.length) cols = th;
+        students.push({ name: s.name, num: s.num, sec: s.sec, cells: td.slice(0, th.length || td.length) });
+      });
+    }
+    return { title: String(gb.title || ""), cols, students };
+  }
+
   async ajaxJson(path: string): Promise<any> {
     const r = await this.req(path, { ajax: true });
     try { return JSON.parse(r.text || "{}"); } catch { return {}; }

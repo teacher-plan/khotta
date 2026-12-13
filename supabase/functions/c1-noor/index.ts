@@ -578,6 +578,23 @@ Deno.serve(async (req) => {
         return json(data);
       }
 
+      // كشف «رصد ومتابعة الأداء» لكل المقرّرات والشعب (قراءة فقط) — يُخزَّن ١٥ دقيقة
+      if (action === "lab_grades") {
+        const cache = row.cache || {};
+        if (!b.refresh && cache.lab_grades && Date.now() - (cache.lab_grades.at || 0) < 15 * 60e3) return json(cache.lab_grades.data);
+        const data = await run(async (x) => {
+          const courses: Any[] = [];
+          for (const c of (row.courses || [])) {
+            const g = await x.gradebook(c.cid, today).catch(() => null);
+            if (g) courses.push({ cid: c.cid, course: c.name, ...g });
+          }
+          return { courses, at: new Date().toISOString() };
+        });
+        cache.lab_grades = { at: Date.now(), data };
+        await persist({ cache });
+        return json(data);
+      }
+
       if (action === "lab_raw") {
         const path = String(b.path || "").trim();
         // صفحات عرض «رصد ومتابعة الأداء» قراءةٌ فقط (GET) رغم أن مسارها فيه «grade»
