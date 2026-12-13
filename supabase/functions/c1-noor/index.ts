@@ -580,7 +580,9 @@ Deno.serve(async (req) => {
 
       if (action === "lab_raw") {
         const path = String(b.path || "").trim();
-        if (!/^\/(teacher|schadmin\/nodes)\/[\w\-/:.%?=&]*$/.test(path) || (svcLab ? RAW_BLOCK_SVC : RAW_BLOCK).test(path)) return json({ error: "bad_path", message: "مسارٌ غير مسموح (قراءة فقط، يبدأ بـ /teacher/)." }, 400);
+        // صفحات عرض «رصد ومتابعة الأداء» قراءةٌ فقط (GET) رغم أن مسارها فيه «grade»
+        const gradeView = /^\/teacher\/(master_gradebooks|report_cards)\/(index|view\w*|get\w*|list\w*)\b/i.test(path) && !/save|update|edit|delete|set_|import|approve|lock/i.test(path);
+        if (!/^\/(teacher|schadmin\/nodes)\/[\w\-/:.%?=&]*$/.test(path) || (!gradeView && (svcLab ? RAW_BLOCK_SVC : RAW_BLOCK).test(path))) return json({ error: "bad_path", message: "مسارٌ غير مسموح (قراءة فقط، يبدأ بـ /teacher/)." }, 400);
         const r = await run((x) => x.req(path, { ajax: !!b.ajax }));
         await persist();
         return json({ status: r.status, url: r.url, size: r.text.length, text: r.text.slice(0, 250000) });
