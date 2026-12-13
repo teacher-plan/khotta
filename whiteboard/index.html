@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>السبورة الذكية</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<style>
+@font-face{font-family:'WBDigits';font-weight:100 900;src:url(https://fonts.gstatic.com/s/notonaskharabic/v44/RrQKbpV-9Dd1b1OAGA6M9PkyDuVBeN2DHV20Lg.woff2) format('woff2');unicode-range:U+0660-0669,U+060C;}
+</style>
+<link href="https://fonts.googleapis.com/css2?family=Playpen+Sans+Arabic:wght@400;600;700&family=Noto+Naskh+Arabic:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#f7f5ee; --bar:#0f3d3a; --barText:#f4efe1; --accent:#0f766e; --cap:#ffffff; --ink:#1d2b3a; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); font-family: "Noto Naskh Arabic", serif; color: var(--ink); overflow: hidden; }
+  .app { display: flex; flex-direction: column; height: 100dvh; }
+  header { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--bar); color: var(--barText); }
+  header .logo { width: 34px; height: 34px; border-radius: 10px; background: #f6c344; display: grid; place-items: center; font-weight: 700; color: var(--bar); font-size: 18px; }
+  header .ttl { flex: 1; line-height: 1.25; }
+  header h1 { font-size: 17px; margin: 0; }
+  header .topic { font-size: 12px; opacity: .75; }
+  .stage { position: relative; flex: 1; min-height: 0; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  .controls { display: flex; gap: 6px; }
+  .controls button { width: 36px; height: 36px; border-radius: 50%; border: 0; background: rgba(255,255,255,.12); color: var(--barText); font-size: 15px; cursor: pointer; }
+  .controls button[aria-pressed="true"] { background: var(--accent); }
+  .caption { position: absolute; bottom: 12px; inset-inline: 12px; background: var(--cap); border-radius: 14px; padding: 10px 14px; font-size: 16px; line-height: 1.7; box-shadow: 0 4px 16px rgba(15,61,58,.18); min-height: 50px; display: flex; gap: 10px; align-items: center; transition: opacity .3s; }
+  .caption .who { flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font-size: 14px; font-weight: 700; }
+  .caption.empty { opacity: 0; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="logo">خ</div>
+    <div class="ttl"><h1>السبورة الذكية</h1><div class="topic">رياضيات — الصف السابع</div></div>
+    <div class="controls">
+      <button id="play" aria-label="إيقاف مؤقت">⏸</button>
+      <button id="mute" aria-label="كتم الصوت" aria-pressed="false">🔊</button>
+      <button id="again" aria-label="إعادة الشرح">↻</button>
+    </div>
+  </header>
+  <div class="stage">
+    <canvas id="board"></canvas>
+    <div class="caption empty" id="cap"><span class="who">م</span><span id="capText"></span></div>
+  </div>
+</div>
+<script src="engine.js"></script>
+<script src="lessons.js"></script>
+<script>
+  (async () => {
+    const q = new URLSearchParams(location.search);
+    const capEl = document.getElementById('cap'), capText = document.getElementById('capText');
+    const board = window.wbBoard = new Whiteboard.Board(document.getElementById('board'), {
+      onSay: (t) => { capText.textContent = t; capEl.classList.toggle('empty', !t); },
+    });
+    board.speed = Number(q.get('speed')) || 1;
+    board.muted = q.has('mute');
+    // نحمّل الخطوط بنصّ عربي فعلي حتى تُجلب مقاطعها كلها قبل القياس (وإلا قيست الكلمات بخطّ بديل فقُصّت)
+    const sample = 'أبجد هوز حطي كلمن ← × ÷ + = ٠١٢٣٤٥٦٧٨٩ ، abc';
+    await Promise.all(['400', '600', '700'].flatMap((w) => ['"Playpen Sans Arabic"', '"WBDigits"', '"Noto Naskh Arabic"'].map((f) => document.fonts.load(`${w} 22px ${f}`, sample))));
+    await document.fonts.ready;
+    const lesson = WB_LESSONS[q.get('lesson') || 'add-unlike'];
+    board.load(lesson);
+    const play = document.getElementById('play'), mute = document.getElementById('mute');
+    play.onclick = () => { board.paused = !board.paused; play.textContent = board.paused ? '▶' : '⏸'; board.paused ? speechSynthesis.pause() : speechSynthesis.resume(); };
+    mute.onclick = () => { board.muted = !board.muted; mute.setAttribute('aria-pressed', board.muted); mute.textContent = board.muted ? '🔇' : '🔊'; if (board.muted) speechSynthesis.cancel(); };
+    document.getElementById('again').onclick = () => board.load(lesson);
+    mute.textContent = board.muted ? '🔇' : '🔊';
+  })();
+</script>
+</body>
+</html>
