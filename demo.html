@@ -2641,6 +2641,15 @@ body:has(#page-fahim.active){overflow:hidden}
 .lb-ix.on{background:var(--red);color:#fff}
 .lb-ix.on .c{background:rgba(255,255,255,.22);color:#fff}
 .lb-ix.on .st{border-color:#fff;background:transparent;color:#fff}
+.lb-un{border-bottom:1px solid var(--border)}
+.lb-un:last-child{border-bottom:0}
+.lb-uh{display:flex;align-items:center;gap:10px;width:100%;text-align:start;border:0;background:none;font:inherit;cursor:pointer;padding:12px 8px;min-height:52px;border-radius:11px;color:var(--ink)}
+.lb-uh:hover{background:var(--bg)}
+.lb-uh .ch{flex:none;width:22px;height:22px;display:grid;place-items:center;border-radius:50%;background:var(--bg);color:var(--muted);font-weight:800;transition:transform .2s}
+.lb-un.open .lb-uh .ch{transform:rotate(-90deg);background:var(--red);color:#fff}
+.lb-uh .n{flex:1;min-width:0;font-size:14.5px;font-weight:800;line-height:1.55}
+.lb-uh .m{flex:none;font-size:11.5px;font-weight:700;color:var(--muted)}
+.lb-ul{padding:0 6px 8px;padding-inline-start:18px}
 .lb-pane{min-width:0}
 .lb-ph{background:var(--card);border:1.5px solid var(--border);border-radius:16px;padding:16px 18px;margin-bottom:14px}
 .lb-ph small{color:var(--muted);font-size:12px;font-weight:700}
@@ -7658,7 +7667,7 @@ let _demoBusyGuard=null;
 const ADMIN_WA='96876787595';   // رقم إدارة المنصّة بصيغة دولية بلا +
 // ختم النسخة — تكتبه GitHub Actions عند كل نشر. الصفحة تُخزَّن في عامل الخدمة،
 // فقد تعمل المعلّمة على نسخةٍ قديمة وتُبلّغ عن علّةٍ أُصلحت. الختم يحسم ذلك.
-const KH_BUILD='07d0ee4';
+const KH_BUILD='33bb029';
 let acctRoster={},acctCls=null,acctDelCls=new Set();
 function acctRenderRoster(){
   const grid=document.getElementById('roster-cls-grid');
@@ -23460,7 +23469,7 @@ function lbKindsRender(){
     `<button type="button" role="tab" class="sh-tab ${k===lbKind?'on':''}" aria-selected="${k===lbKind}" onclick="lbSwitch('kind','${k}')">${nm}</button>`).join('');
 }
 function lbSwitch(what,val){
-  if(what==='gs'){lbGS=val;lbOpen={};lbSel=null;lbDet=false;try{localStorage.setItem('c1_lib_gs',val);}catch(_){}libRender();}
+  if(what==='gs'){lbGS=val;lbOpen={};lbSel=null;lbDet=false;lbUnit=null;try{localStorage.setItem('c1_lib_gs',val);}catch(_){}libRender();}
   else{lbKind=val;lbKindsRender();lbList();}
 }
 function libSwitchSubject(s){if(!lbOn())return libSwitchSubjectV1(s);libRender();}
@@ -23503,7 +23512,8 @@ function lbPlanLessons(){
 function lbDone(id){try{return !!planGet(id).done;}catch(_){return false;}}
 // «فهرس الدروس وحقيبة الدرس» (٨ ديسمبر — طلب الأستاذ عيسى): فهرس دروس الخطة بحالتها (درسك القادم، منجز)
 // وبجانبه حقيبة الدرس المختار: كل ملفاته في شبكة واحدة مختلطة، وعلى كل ملف شارة نوعه. في الهاتف: الفهرس ثم الحقيبة.
-let lbSel=null,lbDet=false;
+let lbSel=null,lbDet=false,lbUnit=null,_lbUnits=[];
+function lbUnitTog(i){const n=_lbUnits[i];lbUnit=lbUnit===n?'':n;lbList();}
 function lbList(){
   const box=document.getElementById('lib-items'),empty=document.getElementById('lib-empty');
   const top=document.getElementById('lb-top');if(top)top.innerHTML='';
@@ -23531,10 +23541,20 @@ function lbList(){
   const sel=L.find(l=>l.id===lbSel);
   const row=l=>`<button type="button" class="lb-ix${l.id===lbSel?' on':''}${l.done?' done':''}${l===next?' nx':''}" onclick="lbPick('${escJs(l.id)}')" aria-current="${l.id===lbSel}">
       <span class="st" aria-hidden="true">${l.done?'<i class="ki ki-check"></i>':''}</span><span class="n">${escHtml(l.name)}</span><span class="c">${egArNum(groups[l.id].length)}</span></button>`;
+  // الوحدات أولاً (١٣ ديسمبر — طلب الأستاذ عيسى): قائمة وحدات، ويفتح المعلّم وحدةً فتظهر دروسها.
+  // وحدة واحدة مفتوحة في كل مرة (وحدة الدرس المختار افتراضياً)، وعند البحث تُفتح كلها.
+  const units=[];L.forEach(l=>{let g=units.find(x=>x.name===l.unit);if(!g){g={name:l.unit,ls:[]};units.push(g);}g.ls.push(l);});
+  if(lbUnit==null||!units.some(g=>g.name===lbUnit))lbUnit=sel.unit;
   let idx='';
-  if(next&&!q)idx+=`<div class="lb-idx-t">درسك القادم</div>${row(next)}`;
-  let u=null;
-  L.forEach(l=>{if(l===next&&!q)return;if(l.unit!==u){idx+=`<div class="lb-idx-t">${escHtml(l.unit||'')}</div>`;u=l.unit;}idx+=row(l);});
+  if(next&&!q)idx+=`<div class="lb-idx-t">درسك القادم</div>${row(next)}<div class="lb-idx-t">الوحدات</div>`;
+  units.forEach((g,i)=>{
+    const open=!!q||g.name===lbUnit,files=g.ls.reduce((a,l)=>a+groups[l.id].length,0),done=g.ls.filter(l=>l.done).length;
+    idx+=`<div class="lb-un${open?' open':''}"><button type="button" class="lb-uh" aria-expanded="${open}" onclick="lbUnitTog(${i})">
+      <span class="ch" aria-hidden="true">‹</span><span class="n">${escHtml(g.name||'الوحدة')}</span>
+      <span class="m">${g.ls.length===1?'درس واحد':g.ls.length===2?'درسان':egArNum(g.ls.length)+(g.ls.length<11?' دروس':' درساً')}${done?'، أُنجز '+egArNum(done):''}</span></button>
+      ${open?`<div class="lb-ul">${g.ls.map(row).join('')}</div>`:''}</div>`;
+  });
+  _lbUnits=units.map(g=>g.name);
   const arr=groups[lbSel].slice().sort((a,b)=>(['prep','info','mindmap','game','file'].indexOf(a.kind)-['prep','info','mindmap','game','file'].indexOf(b.kind))||String(b.created_at).localeCompare(String(a.created_at)));
   const cnt={};arr.forEach(x=>cnt[x.kind]=(cnt[x.kind]||0)+1);
   box.className='lb-split'+(lbDet?' det':'');
