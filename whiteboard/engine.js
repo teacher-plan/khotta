@@ -95,19 +95,45 @@
       const u = new StrokeMark({ pts: [{ x: b.x + b.w + 4, y: this.y + 12 }, { x: b.x - 4, y: this.y + 9 }], color: C.blue, width: 3, amp: 1.4 });
       this.y += 34; return [t, u];
     }
-    line(str, o = {}) { this.y += (o.size ?? 22) + 14; const t = this.text(str, { fit: true, ...o }); this.y += 4; return [t]; }
+    line(str, o = {}) {
+      const size = o.size ?? 22, max = W - 2 * MARGIN;
+      let t = this.text(str, { ...o, size, y: 0 });
+      if (t.w <= max) { this.y += size + 14; t.y = this.y; this.y += 4; return [t]; }
+      // أطول من السطر: نصغّر قليلاً ثم نلفّ الكلمات على أسطر
+      const sz = Math.max(18, size - 3), words = AR(str).split(' '), lines = [];
+      let cur = '';
+      for (const w of words) {
+        const tryS = cur ? cur + ' ' + w : w;
+        if (cur && this.text(tryS, { ...o, size: sz }).w > max) { lines.push(cur); cur = w; } else cur = tryS;
+      }
+      if (cur) lines.push(cur);
+      return lines.map((ln) => { this.y += sz + 12; const m = this.text(ln, { ...o, size: sz, fit: true }); this.y += 2; return m; });
+    }
 
     /* معادلة: رموز بترتيب القراءة، تُصفّ من اليمين لليسار.
        رمز = نص ('+', '=', '٣') أو كسر {n, d} أو {box:true} يحيط بما قبله */
     equation(tokens, o = {}) {
-      const size = o.size ?? 24, gap = 9, marks = [];
+      const y0 = this.y;
+      for (let size = o.size ?? 24; ; size -= 2) {
+        this.y = y0;
+        const r = this.equationAt(tokens, { ...o, size });
+        if (r.minX >= MARGIN - 4 || size <= 14) return r.marks;
+      }
+    }
+    equationAt(tokens, o) {
+      const size = o.size, gap = Math.round(size * 0.37), marks = [];
       const hasFrac = tokens.some((k) => typeof k === 'object' && k.n !== undefined);
       this.y += hasFrac ? size * 2.1 : size + 14;
       const mid = this.y - size * 0.32;      // محور المعادلة (خط الكسر)
       let x = o.x ?? this.right();
-      let last = null;
+      // أوّل رمز في الجزء المؤطَّر = ما بعد آخر «=» قبل الإطار (أو الرمز السابق للإطار مباشرة)
+      const bi = tokens.findIndex((k) => k && k.box);
+      let boxFrom = -1;
+      if (bi > 0) { boxFrom = bi - 1; for (let j = bi - 1; j >= 0; j--) { if (typeof tokens[j] === 'string' && /^[=＝]$/.test(tokens[j].trim())) { boxFrom = j + 1; break; } if (j === 0) boxFrom = bi - 1; } }
+      let last = null, seg = null;   // seg: ما بعد آخر «=» — الإطار يحيطه كلّه (مثل العدد الكسري ١ ٥/١٢)
+      const grow = (r) => { seg = seg ? { x: Math.min(seg.x, r.x), y: Math.min(seg.y, r.y), x2: Math.max(seg.x2, r.x + r.w), y2: Math.max(seg.y2, r.y + r.h) } : { x: r.x, y: r.y, x2: r.x + r.w, y2: r.y + r.h }; };
       tokens.forEach((k, i) => {
-        if (tokens[i + 1]?.box) x -= 10;   // فسحة للإطار حول الرمز التالي
+        if (i === boxFrom) x -= 10;   // فسحة قبل الجزء المؤطَّر
         if (typeof k === 'object' && k.n !== undefined) {
           const color = k.color ?? o.color ?? C.ink;
           const n = this.text(k.n, { size, color, align: 'center', x: 0, y: mid - 6 });
@@ -115,19 +141,21 @@
           const w = Math.max(n.w, d.w) + 10, cx = x - w / 2;
           n.x = cx; d.x = cx;
           marks.push(n, new StrokeMark({ pts: [{ x: x - 1, y: mid }, { x: x - w + 1, y: mid }], color, width: 2.2, amp: 0.5 }), d);
-          last = { x: x - w, y: mid - size - 8, w, h: size * 2 + 14 };
+          last = { x: x - w, y: mid - size - 8, w, h: size * 2 + 14 }; grow(last);
           x -= w + gap;
         } else if (typeof k === 'object' && k.box) {
-          const p = 6, r = { x: last.x - p, y: last.y - p, w: last.w + 2 * p, h: last.h + 2 * p };
+          const p = 6, z = seg || { x: last.x, y: last.y, x2: last.x + last.w, y2: last.y + last.h };
+          const r = { x: z.x - p, y: z.y - p, w: z.x2 - z.x + 2 * p, h: z.y2 - z.y + 2 * p };
           marks.push(new StrokeMark({ pts: [{ x: r.x + r.w, y: r.y }, { x: r.x, y: r.y }, { x: r.x, y: r.y + r.h }, { x: r.x + r.w, y: r.y + r.h }, { x: r.x + r.w, y: r.y }], color: C.red, width: 2.6, amp: 1.2 }));
         } else {
           const t = this.text(k, { size, color: o.color ?? C.ink, y: mid + size * 0.36, x });
           marks.push(t); last = { x: x - t.w, y: mid - size * 0.5, w: t.w, h: size };
+          if (/^[=＝]$/.test(String(k).trim())) seg = null; else grow(last);
           x -= t.w + gap;
         }
       });
       this.y += hasFrac ? size * 1.15 : 6;
-      return marks;
+      return { marks, minX: x + gap };
     }
 
     /* شريط كسور: d أجزاء، أول n مظلّلة (من اليمين). o.extra: أجزاء بلون ثانٍ بعدها */
@@ -147,7 +175,9 @@
 
     /* جدول بسيط: صفوف من الخلايا، الصف الأول عنوان */
     table(rows, o = {}) {
-      const cw = o.cw ?? 70, rh = o.rh ?? 32, x1 = o.x ?? this.right(), cols = rows[0].length, marks = [];
+      const rh = o.rh ?? 34, x1 = o.x ?? this.right(), cols = rows[0].length, marks = [];
+      const need = Math.max(...rows.flatMap((row, r) => row.map((c) => this.text(c, { size: r ? 21 : 18, weight: r ? 400 : 700 }).w))) + 22;
+      const cw = o.cw ?? Math.min((W - 2 * MARGIN) / cols, Math.max(64, need));
       const y0 = this.y + 14, x0 = x1 - cols * cw, y1 = y0 + rows.length * rh;
       marks.push(new StrokeMark({ pts: [{ x: x1, y: y0 }, { x: x0, y: y0 }, { x: x0, y: y1 }, { x: x1, y: y1 }, { x: x1, y: y0 }], width: 2 }));
       for (let r = 1; r < rows.length; r++) marks.push(new StrokeMark({ pts: [{ x: x1, y: y0 + r * rh }, { x: x0, y: y0 + r * rh }], width: 1.6, amp: 0.4 }));
@@ -208,9 +238,58 @@
       const r = this.cv.getBoundingClientRect(), dpr = devicePixelRatio || 1;
       this.vw = r.width; this.vh = r.height; this.cv.width = r.width * dpr; this.cv.height = r.height * dpr; this.dpr = dpr;
     }
-    load(lesson) {           // lesson(L) يعيد مصفوفة أحداث
+    reset() {
       this.items = []; this.cur = null; this.wait = 0; this.layout = new Layout(this.ctx); this.cam = new Camera(); this.readLeft = 0; this.finished = false;
-      this.queue = lesson(this.layout); this.ui.onSay?.(''); speechSynthesis?.cancel?.();
+      this.queue = []; this.live = false; this.stopAudio(); this.ui.onSay?.(''); window.speechSynthesis?.cancel?.();
+    }
+    load(lesson) {           // lesson(L) يعيد مصفوفة أحداث
+      this.reset(); this.queue = lesson(this.layout);
+    }
+    /* وضع البثّ: تصل الخطوات تباعاً من الخادم، والسبورة تنتظر التالية بدل أن تنتهي */
+    begin() { this.reset(); this.live = true; }
+    push(ev) { this.queue.push(ev); }
+    end() { this.live = false; }
+    /* خطوة من Claude ({say, do, ...}) ← حدث سبورة {say, draw} مصفوف في مكانه */
+    stepEvent(st) {
+      const L = this.layout, col = (c) => C[{ red: 'red', green: 'green', blue: 'blue' }[c]] ?? undefined;
+      const frac = (k) => (k && typeof k === 'object' && !k.box ? { ...k, color: col(k.color) } : k);
+      let draw = [];
+      try {
+        switch (st.do) {
+          case 'title': draw = L.title(st.text); break;
+          case 'line': draw = L.line(st.text, { color: col(st.color) ?? C.ink }); break;
+          case 'eq': draw = L.equation(st.t.map(frac), { color: col(st.color) }); break;
+          case 'bar': draw = [...L.space(6), ...L.fracBar(st.n, st.d, { extra: st.extra, label: st.label, w: st.d > 6 ? 240 : 170 })]; break;
+          case 'table': draw = L.table(st.rows); break;
+        }
+      } catch (e) { console.warn('خطوة لم تُرسم', st, e); draw = []; }
+      return { say: st.say, draw, audio: st.audio };
+    }
+    stopAudio() { if (this.audio) { this.audio.onended = this.audio.onerror = null; this.audio.pause(); this.audio = null; } this.speaking = false; }
+    say(text, audio) {
+      this.ui.onSay?.(AR(text));
+      this.readLeft = 900 + [...text].length * 55;   // وقت قراءة التعليق قبل الخطوة التالية
+      this.stopAudio(); window.speechSynthesis?.cancel?.();
+      if (this.muted) return;
+      if (audio) {             // صوت مولَّد (وعدٌ برابط mp3)، وإن تعذّر فصوت الجهاز
+        this.speaking = true;
+        const token = (this.sayToken = (this.sayToken || 0) + 1);
+        const giveUp = setTimeout(() => { if (this.sayToken === token) this.speaking = false; }, 30000);
+        Promise.resolve(audio).then((url) => {
+          if (this.sayToken !== token) return;
+          if (!url) { this.speaking = false; clearTimeout(giveUp); return this.deviceSpeak(text); }
+          const a = (this.audio = new Audio(url)); a.playbackRate = this.speed;
+          a.onended = a.onerror = () => { if (this.sayToken === token) { this.speaking = false; clearTimeout(giveUp); } };
+          a.play().catch(() => { this.speaking = false; clearTimeout(giveUp); });
+        });
+        return;
+      }
+      this.deviceSpeak(text);
+    }
+    deviceSpeak(text) {
+      if (this.muted || !('speechSynthesis' in window)) return;
+      const u = new SpeechSynthesisUtterance(text); u.lang = 'ar-SA'; u.rate = 0.95 * this.speed;
+      speechSynthesis.cancel(); speechSynthesis.speak(u);
     }
     say(text) {
       this.ui.onSay?.(AR(text));
@@ -221,8 +300,8 @@
     }
     next() {
       const ev = this.queue.shift();
-      if (!ev) { if (!this.finished) { this.finished = true; this.ui.onDone?.(); } return; }
-      if (ev.say) this.say(ev.say);
+      if (!ev) { if (!this.live && !this.finished) { this.finished = true; this.ui.onDone?.(); } return; }
+      if (ev.say) this.say(ev.say, ev.audio);
       if (ev.wait) this.wait = ev.wait;
       if (ev.draw && ev.draw.length) { this.cur = new Item(ev.draw); this.items.push(this.cur); this.focus = this.cur.bounds; }
     }
@@ -233,7 +312,7 @@
         if (this.readLeft > 0) this.readLeft -= step;
         if (this.cur && !this.cur.done) this.cur.t += step;
         else if (this.wait > 0) this.wait -= step;
-        else if (this.readLeft > 0 || (!this.muted && window.speechSynthesis?.speaking)) { /* ننتظر انتهاء الكلام */ }
+        else if (this.readLeft > 0 || (!this.muted && (this.speaking || window.speechSynthesis?.speaking))) { /* ننتظر انتهاء الكلام */ }
         else this.next();
         this.cam.follow(this.focus, this.vw, this.vh, dt);
       }
