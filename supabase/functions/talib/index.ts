@@ -238,7 +238,7 @@ Deno.serve(async (req) => {
       if (!script) return json({ error: "bad_output", message: "تعذّر إعداد الشرح. حاول مرة أخرى." }, 502);
       const out = {
         id: String(id), grade: cur.grade, subject: cur.subject, semester: cur.semester, unit: cur.unit, lesson: cur.lesson,
-        source: `كتاب الطالب (${AR(imgs.length)} صفحات)` + (ex?.summary ? " ومستخلص الدرس" : ""),
+        source: `كتاب الطالب (${imgs.length === 1 ? "صفحة واحدة" : imgs.length === 2 ? "صفحتان" : AR(imgs.length) + " صفحات"})` + (ex?.summary ? " ومستخلص الدرس" : ""),
         steps: script.steps, model: r.model, at: new Date().toISOString(), v: SCRIPT_V,
       };
       await admin.storage.from("library-files").upload(cacheKey(id), new Blob([JSON.stringify(out)], { type: "application/json" }),
