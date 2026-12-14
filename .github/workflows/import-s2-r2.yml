@@ -5,6 +5,7 @@ on:
     inputs:
       ids: { description: 'معرّفات المواد مفصولة بمسافة، أو ALL', required: true }
       mode: { description: 'books أو guides', required: false, default: 'books' }
+      set: { description: 's2 (الفصل الثاني) أو s1 (الفصل الأول)', required: false, default: 's2' }
 jobs:
   prep:
     runs-on: ubuntu-latest
@@ -16,8 +17,8 @@ jobs:
           python3 - "${{ inputs.ids }}" >> $GITHUB_OUTPUT <<'P'
           import json,sys
           ids=sys.argv[1].split()
-          if ids==['ALL']: ids=[p['id'] for p in json.load(open('tools/curriculum/s2/plan.json')) if p['books']]
-          if '${{ inputs.mode }}'=='guides': g=json.load(open('tools/curriculum/s2/guides.json')); ids=[i for i in ids if i in g]
+          if ids==['ALL']: ids=[p['id'] for p in json.load(open('tools/curriculum/${{ inputs.set }}/plan.json')) if p['books']]
+          if '${{ inputs.mode }}'=='guides': g=json.load(open('tools/curriculum/${{ inputs.set }}/guides.json')); ids=[i for i in ids if i in g]
           print('m='+json.dumps(ids))
           P
   imp:
@@ -35,5 +36,5 @@ jobs:
         run: |
           SVC=$(supabase projects api-keys --project-ref mkdsnnfkkdwdkywnwnjh -o json | jq -r '.[]|select(.name=="service_role")|.api_key')
           echo "::add-mask::$SVC"
-          pip install -q requests gdown
-          MODE="${{ inputs.mode }}" SVC="$SVC" SBT="$SUPABASE_ACCESS_TOKEN" python3 tools/storage/import_pdf_r2.py ${{ matrix.id }}
+          pip install -q requests gdown pymupdf
+          SET="${{ inputs.set }}" MODE="${{ inputs.mode }}" SVC="$SVC" SBT="$SUPABASE_ACCESS_TOKEN" python3 tools/storage/import_pdf_r2.py ${{ matrix.id }}

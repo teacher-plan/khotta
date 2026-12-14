@@ -5,9 +5,10 @@ import os, sys, json, subprocess, tempfile, glob, re, requests
 URL = "https://mkdsnnfkkdwdkywnwnjh.supabase.co"; REF = "mkdsnnfkkdwdkywnwnjh"
 K = os.environ["SVC"]; H = {"Authorization": "Bearer " + K, "apikey": K}
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"}
-plan = {p["id"]: p for p in json.load(open(os.path.join(os.path.dirname(__file__), "../curriculum/s2/plan.json")))}
+SET = os.environ.get("SET", "s2")   # s2 (الفصل الثاني) أو s1 (الفصل الأول)
+plan = {p["id"]: p for p in json.load(open(os.path.join(os.path.dirname(__file__), f"../curriculum/{SET}/plan.json")))}
 ids = list(plan) if sys.argv[1:] == ["ALL"] else sys.argv[1:]
-SEM = "الفصل الثاني"; report = []
+SEM = {"s1": "الفصل الأول", "s2": "الفصل الثاني"}[SET]; report = []
 
 def sql(q):
     r = requests.post(f"https://api.supabase.com/v1/projects/{REF}/database/query", headers={"Authorization": "Bearer " + os.environ["SBT"], "Content-Type": "application/json"}, json={"query": q}, timeout=60)
@@ -33,6 +34,8 @@ def push_pdf(src, base, tag):
             except Exception as e: print("retry", tag, type(e).__name__, flush=True)
         else:
             return None
+        if subprocess.run(["pdfinfo", pdf], capture_output=True).returncode != 0:   # ملفٌّ تالف البنية (كما في Class Book 6A): نصلحه بـ PyMuPDF
+            import fitz; fitz.open(pdf).save(f"{d}/fix.pdf", garbage=1); os.replace(f"{d}/fix.pdf", pdf); print("repaired", tag, flush=True)
         n = int(re.search(r"Pages:\s+(\d+)", subprocess.run(["pdfinfo", pdf], capture_output=True, text=True).stdout).group(1))
         subprocess.run(["pdftoppm", "-jpeg", "-r", "110", pdf, f"{d}/p"], check=True)
         files = sorted(glob.glob(f"{d}/p-*.jpg"), key=lambda x: int(re.search(r"-(\d+)\.jpg$", x).group(1)))
@@ -60,7 +63,7 @@ def index_guide(gid):
         body = {"teacher_guide_id": gid, "scan_from": j.get("next_from"), "best_entries": j.get("best_entries"), "lookahead": j.get("lookahead")}
     return "too_many_steps"
 
-GUIDES = json.load(open(os.path.join(os.path.dirname(__file__), "../curriculum/s2/guides.json")))
+GUIDES = json.load(open(os.path.join(os.path.dirname(__file__), f"../curriculum/{SET}/guides.json")))
 MODE = os.environ.get("MODE", "books")   # books | guides
 
 for sid in ids:
@@ -68,7 +71,7 @@ for sid in ids:
     if MODE == "guides":
         g = GUIDES.get(sid)
         if not g: continue
-        base = "teacher-guides/s2-" + p["books"][0]["base"].split("s2-")[1].split("-")[0] if p["books"] else None
+        base = f"teacher-guides/{SET}-" + p["books"][0]["base"].split(f"{SET}-")[1].split("-")[0] if p["books"] else None
         res = push_pdf(g["url"], base, sid + " guide")
         if not res: report.append((sid + " guide", "download_failed")); continue
         n, up, fail = res
