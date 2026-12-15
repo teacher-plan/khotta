@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>سحب الفائزين</title>
+<link rel="icon" href="img/icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Lalezar&family=Tajawal:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--red:#C8102E;--red-d:#8E0A1F;--ink:#0B1410;--pitch:#0F3D24;--pitch-2:#0A2A19;--chalk:#F7F5EF;--mute:#9DB3A6;--gold:#FFB320;--gk:#FF7A1A;--green:#2E9E4F;--line:rgba(247,245,239,.14)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Tajawal,sans-serif;color:var(--chalk);min-height:100svh;background:repeating-linear-gradient(90deg,var(--pitch) 0 80px,var(--pitch-2) 80px 160px);overflow-x:hidden}
+.wrap{width:min(1100px,100%);margin:0 auto;padding:20px 16px 40px}
+header{display:flex;align-items:center;gap:12px;justify-content:center;text-align:center}
+header img{width:72px;height:72px;border-radius:50%;background:#fff;box-shadow:0 0 0 4px var(--red)}
+h1{font-family:Lalezar;font-weight:400;font-size:clamp(40px,8vw,72px);line-height:1.05}
+.sub{color:#D9E3DD;font-weight:700}
+.res{display:inline-block;margin-top:8px;background:rgba(11,20,16,.75);border:1px solid var(--line);border-radius:999px;padding:6px 16px;font-weight:900}
+.res b{font-family:Lalezar;color:var(--gold);font-size:22px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:22px}
+@media(max-width:760px){.cols{grid-template-columns:1fr}}
+.pan{background:rgba(11,20,16,.86);border:1px solid var(--line);border-radius:20px;padding:20px;text-align:center;position:relative;overflow:hidden}
+.pan h2{font-family:Lalezar;font-weight:400;font-size:38px}
+.pan .n{color:var(--mute);font-weight:700;margin-top:2px}
+.stage{margin:18px 0;min-height:150px;border-radius:14px;background:#05090A;display:grid;place-items:center;padding:16px;box-shadow:inset 0 0 0 2px rgba(255,255,255,.06)}
+.name{font-family:Lalezar;font-size:clamp(34px,6vw,56px);line-height:1.15;color:var(--chalk);text-wrap:balance}
+.name.spin{color:var(--mute);filter:blur(.4px)}
+.name.win{color:var(--gold);animation:pop .6s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
+.det{margin-top:6px;color:#D9E3DD;font-weight:700;min-height:1.4em}
+.btn{font:900 21px Tajawal;border:0;border-radius:14px;padding:16px 22px;cursor:pointer;color:#fff;width:100%;box-shadow:0 6px 0 var(--red-d);background:var(--red)}
+.btn.t{background:var(--green);box-shadow:0 6px 0 #1B6B33}
+.btn:active{transform:translateY(4px);box-shadow:none}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.hist{margin-top:14px;text-align:right;font-size:15px}
+.hist li{list-style:none;padding:8px 0;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:10px}
+.hist li b{color:var(--gold)}
+.opts{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:14px;font-weight:700}
+.opts label{display:flex;align-items:center;gap:8px;background:rgba(11,20,16,.75);border:1px solid var(--line);border-radius:999px;padding:8px 14px;cursor:pointer}
+.opts input{width:18px;height:18px;accent-color:var(--red)}
+.msg{text-align:center;margin-top:30px;font-weight:700;color:#D9E3DD;line-height:1.8}
+.msg a{color:var(--gold)}
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:9}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><img src="img/logo.png" alt="شعار المدرسة"><div><h1>سحب الفائزين</h1><p class="sub" id="match">مسابقة توقّعات النهائي</p></div></header>
+  <p class="msg" id="auth"></p>
+
+  <div id="app" hidden>
+    <div style="text-align:center"><span class="res" id="res"></span></div>
+    <div class="opts">
+      <label><input type="checkbox" id="onlyRight" checked> من أصحاب التوقّع الصحيح فقط</label>
+      <label><input type="checkbox" id="hidePhone" checked> إخفاء أرقام الهواتف على الشاشة</label>
+    </div>
+    <div class="cols">
+      <div class="pan">
+        <h2>🎓 المعلّمون</h2><p class="n" id="nT"></p>
+        <div class="stage"><div><div class="name" id="wT">؟</div><div class="det" id="dT"></div></div></div>
+        <button class="btn t" id="bT">اسحب فائزاً من المعلّمين</button>
+        <ul class="hist" id="hT"></ul>
+      </div>
+      <div class="pan">
+        <h2>👨‍👩‍👦 أولياء الأمور</h2><p class="n" id="nP"></p>
+        <div class="stage"><div><div class="name" id="wP">؟</div><div class="det" id="dP"></div></div></div>
+        <button class="btn" id="bP">اسحب فائزاً من أولياء الأمور</button>
+        <ul class="hist" id="hP"></ul>
+      </div>
+    </div>
+  </div>
+</div>
+<canvas id="confetti"></canvas>
+<script>
+const SB='https://mkdsnnfkkdwdkywnwnjh.supabase.co';
+const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1rZHNubmZra2R3ZGt5d253bmpoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzkwMDk0MDgsImV4cCI6MjA5NDU4NTQwOH0.girscgcDBxUi2O1kWjD5Q_Uc-6bJZEtuAa_tpZlazQo';
+const $=s=>document.querySelector(s);
+const ar=n=>String(n).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
+let tok=null,M=null,P=[];
+try{const k=Object.keys(localStorage).find(k=>/^sb-.*-auth-token$/.test(k));tok=k&&JSON.parse(localStorage.getItem(k)).access_token;}catch(e){}
+const H={apikey:KEY,Authorization:'Bearer '+(tok||KEY),'Content-Type':'application/json'};
+// الفائزون المسحوبون يُحفظون على هذا الجهاز فلا يُسحب الشخص مرتين
+let drawn={T:[],P:[]};try{drawn=JSON.parse(localStorage.getItem('final_drawn'))||drawn;}catch(e){}
+const saveDrawn=()=>{try{localStorage.setItem('final_drawn',JSON.stringify(drawn));}catch(e){}};
+
+async function init(){
+  if(!tok){$('#auth').innerHTML='سجّل الدخول أولاً بحساب المشرف من <a href="/manager.html">لوحة الإدارة</a> في هذا المتصفح، ثم ارجع إلى هذه الصفحة.';return;}
+  try{const r=await fetch(`${SB}/rest/v1/rpc/final_admin_list`,{method:'POST',headers:H,body:'{}'});if(!r.ok)throw 0;P=await r.json();}
+  catch(e){$('#auth').textContent='هذا الحساب ليس حساب المشرف، أو انتهت الجلسة — سجّل الدخول من جديد في لوحة الإدارة.';return;}
+  M=(await (await fetch(`${SB}/rest/v1/final_match?select=*&id=eq.1`,{headers:H})).json())[0];
+  $('#match').textContent=`${M.home} × ${M.away}`;
+  $('#res').innerHTML=M.result_home!=null?`النتيجة النهائية: <b dir="ltr">${ar(M.result_home)} - ${ar(M.result_away)}</b>`:'لم تُدخَل النتيجة بعد — أدخلها من <a style="color:#FFB320" href="admin.html">صفحة الإدارة</a> ليكون السحب من أصحاب التوقّع الصحيح';
+  if(M.result_home==null)$('#onlyRight').checked=false;
+  $('#app').hidden=false;$('#auth').textContent='';refresh();
+}
+const right=p=>M.result_home!=null&&p.home===M.result_home&&p.away===M.result_away;
+const pool=k=>P.filter(p=>(k==='T'?(p.role==='معلّم'||p.role==='موظف'):p.role==='ولي أمر')&&(!$('#onlyRight').checked||right(p))&&!drawn[k].includes(p.id));
+const ph=p=>'<bdi dir="ltr">'+($('#hidePhone').checked?'••••'+p.phone.slice(-4):p.phone)+'</bdi>';
+function refresh(){
+  for(const k of ['T','P']){
+    const all=P.filter(p=>k==='T'?(p.role==='معلّم'||p.role==='موظف'):p.role==='ولي أمر').length, n=pool(k).length;
+    $('#n'+k).textContent=`${ar(all)} مشاركاً · ${ar(n)} في السحب`;
+    $('#b'+k).disabled=!n;
+    $('#h'+k).innerHTML=drawn[k].map((id,i)=>{const p=P.find(x=>x.id===id);return p?`<li><span><b>${ar(i+1)}.</b> ${esc(p.name)}</span><span>${ph(p)}</span></li>`:''}).join('');
+  }
+}
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function rnd(n){const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%n;}
+async function draw(k){
+  const L=pool(k);if(!L.length)return;
+  const btn=$('#b'+k),el=$('#w'+k),det=$('#d'+k);btn.disabled=true;det.textContent='';
+  const win=L[rnd(L.length)];
+  // تشويق: أسماء تتبدّل ثم تبطؤ حتى تقف على الفائز
+  const names=P.filter(p=>k==='T'?(p.role!=='ولي أمر'):p.role==='ولي أمر').map(p=>p.name);
+  el.className='name spin';
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  for(let i=0,d=50;!reduce&&i<28;i++,d*=1.09){el.textContent=names[rnd(names.length)];await new Promise(r=>setTimeout(r,d));}
+  el.textContent=win.name;el.className='name win';
+  det.innerHTML=`توقّع <bdi dir="ltr">${ar(win.home)} - ${ar(win.away)}</bdi> · ${ph(win)}${win.student?' · '+esc(win.student):''}`;
+  drawn[k].push(win.id);saveDrawn();refresh();confetti();
+}
+$('#bT').onclick=()=>draw('T');$('#bP').onclick=()=>draw('P');
+$('#onlyRight').onchange=refresh;$('#hidePhone').onchange=refresh;
+
+function confetti(){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const c=$('#confetti'),x=c.getContext('2d');c.width=innerWidth;c.height=innerHeight;
+  const col=['#C8102E','#F7F5EF','#FFB320','#2E9E4F'];
+  const Q=Array.from({length:220},()=>({x:Math.random()*c.width,y:-20-Math.random()*c.height*.6,w:7+Math.random()*7,h:11+Math.random()*9,vy:2.5+Math.random()*4,vx:-1.5+Math.random()*3,r:Math.random()*6,vr:-.2+Math.random()*.4,c:col[Math.random()*4|0]}));
+  let f=0;(function loop(){x.clearRect(0,0,c.width,c.height);Q.forEach(p=>{p.y+=p.vy;p.x+=p.vx;p.r+=p.vr;x.save();x.translate(p.x,p.y);x.rotate(p.r);x.fillStyle=p.c;x.fillRect(-p.w/2,-p.h/2,p.w,p.h);x.restore();});if(++f<260)requestAnimationFrame(loop);else x.clearRect(0,0,c.width,c.height);})();
+}
+init();
+</script>
+</body>
+</html>
