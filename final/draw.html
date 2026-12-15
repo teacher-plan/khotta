@@ -42,6 +42,14 @@ h1{font-family:Lalezar;font-weight:400;font-size:clamp(40px,8vw,72px);line-heigh
 .opts input{width:18px;height:18px;accent-color:var(--red)}
 .msg{text-align:center;margin-top:30px;font-weight:700;color:#D9E3DD;line-height:1.8}
 .msg a{color:var(--gold)}
+.gate{max-width:420px;margin:40px auto 0;background:rgba(11,20,16,.88);border:1px solid var(--line);border-radius:20px;padding:22px;text-align:center}
+.gate input{width:100%;font:900 24px Tajawal;letter-spacing:.2em;text-align:center;direction:ltr;text-transform:uppercase;color:var(--chalk);background:#05090A;border:1px solid #2E4237;border-radius:12px;padding:14px;margin:14px 0}
+.gate input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.err{color:#FF8A8A;font-weight:700;min-height:1.4em}
+.wa{display:none;margin-top:12px;background:#25D366;box-shadow:0 6px 0 #138a41;text-decoration:none}
+.wa.show{display:flex;align-items:center;justify-content:center;gap:8px}
+.undo{background:none;border:0;color:var(--mute);font:700 13px Tajawal;cursor:pointer;margin-top:8px;text-decoration:underline}
+.hist li a{color:#25D366;font-weight:900;text-decoration:none}
 #confetti{position:fixed;inset:0;pointer-events:none;z-index:9}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
@@ -49,7 +57,13 @@ h1{font-family:Lalezar;font-weight:400;font-size:clamp(40px,8vw,72px);line-heigh
 <body>
 <div class="wrap">
   <header><img src="img/logo.png" alt="شعار المدرسة"><div><h1>سحب الفائزين</h1><p class="sub" id="match">مسابقة توقّعات النهائي</p></div></header>
-  <p class="msg" id="auth"></p>
+
+  <form class="gate" id="gate">
+    <p style="font-weight:900;font-size:18px">أدخل رمز السحب</p>
+    <input id="pin" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" aria-label="رمز السحب" required>
+    <p class="err" id="gErr" role="alert"></p>
+    <button class="btn" type="submit">دخول</button>
+  </form>
 
   <div id="app" hidden>
     <div style="text-align:center"><span class="res" id="res"></span></div>
@@ -62,12 +76,14 @@ h1{font-family:Lalezar;font-weight:400;font-size:clamp(40px,8vw,72px);line-heigh
         <h2>🎓 المعلّمون</h2><p class="n" id="nT"></p>
         <div class="stage"><div><div class="name" id="wT">؟</div><div class="det" id="dT"></div></div></div>
         <button class="btn t" id="bT">اسحب فائزاً من المعلّمين</button>
+        <a class="btn wa" id="waT" target="_blank" rel="noopener">💬 أرسل التهنئة عبر واتساب</a>
         <ul class="hist" id="hT"></ul>
       </div>
       <div class="pan">
         <h2>👨‍👩‍👦 أولياء الأمور</h2><p class="n" id="nP"></p>
         <div class="stage"><div><div class="name" id="wP">؟</div><div class="det" id="dP"></div></div></div>
         <button class="btn" id="bP">اسحب فائزاً من أولياء الأمور</button>
+        <a class="btn wa" id="waP" target="_blank" rel="noopener">💬 أرسل التهنئة عبر واتساب</a>
         <ul class="hist" id="hP"></ul>
       </div>
     </div>
@@ -77,54 +93,56 @@ h1{font-family:Lalezar;font-weight:400;font-size:clamp(40px,8vw,72px);line-heigh
 <script>
 const SB='https://mkdsnnfkkdwdkywnwnjh.supabase.co';
 const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1rZHNubmZra2R3ZGt5d253bmpoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzkwMDk0MDgsImV4cCI6MjA5NDU4NTQwOH0.girscgcDBxUi2O1kWjD5Q_Uc-6bJZEtuAa_tpZlazQo';
+const H={apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json'};
 const $=s=>document.querySelector(s);
 const ar=n=>String(n).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
-let tok=null,M=null,P=[];
-try{const k=Object.keys(localStorage).find(k=>/^sb-.*-auth-token$/.test(k));tok=k&&JSON.parse(localStorage.getItem(k)).access_token;}catch(e){}
-const H={apikey:KEY,Authorization:'Bearer '+(tok||KEY),'Content-Type':'application/json'};
-// الفائزون المسحوبون يُحفظون على هذا الجهاز فلا يُسحب الشخص مرتين
-let drawn={T:[],P:[]};try{drawn=JSON.parse(localStorage.getItem('final_drawn'))||drawn;}catch(e){}
-const saveDrawn=()=>{try{localStorage.setItem('final_drawn',JSON.stringify(drawn));}catch(e){}};
-
-async function init(){
-  if(!tok){$('#auth').innerHTML='سجّل الدخول أولاً بحساب المشرف من <a href="/manager.html">لوحة الإدارة</a> في هذا المتصفح، ثم ارجع إلى هذه الصفحة.';return;}
-  try{const r=await fetch(`${SB}/rest/v1/rpc/final_admin_list`,{method:'POST',headers:H,body:'{}'});if(!r.ok)throw 0;P=await r.json();}
-  catch(e){$('#auth').textContent='هذا الحساب ليس حساب المشرف، أو انتهت الجلسة — سجّل الدخول من جديد في لوحة الإدارة.';return;}
-  M=(await (await fetch(`${SB}/rest/v1/final_match?select=*&id=eq.1`,{headers:H})).json())[0];
-  $('#match').textContent=`${M.home} × ${M.away}`;
-  $('#res').innerHTML=M.result_home!=null?`النتيجة النهائية: <b dir="ltr">${ar(M.result_home)} - ${ar(M.result_away)}</b>`:'لم تُدخَل النتيجة بعد — أدخلها من <a style="color:#FFB320" href="admin.html">صفحة الإدارة</a> ليكون السحب من أصحاب التوقّع الصحيح';
-  if(M.result_home==null)$('#onlyRight').checked=false;
-  $('#app').hidden=false;$('#auth').textContent='';refresh();
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let PIN='',S=null;
+const rpc=async(n,b)=>(await fetch(`${SB}/rest/v1/rpc/${n}`,{method:'POST',headers:H,body:JSON.stringify(b)})).json();
+const ph=p=>'<bdi dir="ltr">'+($('#hidePhone').checked?'••••'+p.slice(-4):p)+'</bdi>';
+// رقم عُماني من ٨ أرقام ← 968 أمامه
+const intl=p=>(p.length===8?'968'+p:p.replace(/^00/,''));
+function waLink(w){
+  const msg=`مبروك ${w.name}! 🎉🏆\nأنت من الفائزين في مسابقة توقّعات نهائي دوري المدارس — ${S.home} × ${S.away}.\nتوقّعك: ${w.home} - ${w.away}\nسنتواصل معك لترتيب استلام الجائزة.\nمدرسة عبد الرحمن بن أبي بكر للتعليم الأساسي`;
+  return `https://wa.me/${intl(w.phone)}?text=${encodeURIComponent(msg)}`;
 }
-const right=p=>M.result_home!=null&&p.home===M.result_home&&p.away===M.result_away;
-const pool=k=>P.filter(p=>(k==='T'?(p.role==='معلّم'||p.role==='موظف'):p.role==='ولي أمر')&&(!$('#onlyRight').checked||right(p))&&!drawn[k].includes(p.id));
-const ph=p=>'<bdi dir="ltr">'+($('#hidePhone').checked?'••••'+p.phone.slice(-4):p.phone)+'</bdi>';
-function refresh(){
+async function enter(pin){
+  const st=await rpc('final_draw_state',{p_pin:pin});
+  if(st.error){$('#gErr').textContent='الرمز غير صحيح.';try{sessionStorage.removeItem('final_pin')}catch(e){};return false;}
+  PIN=pin;try{localStorage.setItem('final_pin',pin)}catch(e){}
+  S=st;$('#gate').hidden=true;$('#app').hidden=false;render();return true;
+}
+function render(){
+  $('#match').textContent=`${S.home} × ${S.away}`;
+  const has=S.rh!=null;
+  $('#res').innerHTML=has?`النتيجة النهائية: <b dir="ltr">${ar(S.rh)} - ${ar(S.ra)}</b>`:'لم تُدخَل النتيجة بعد — السحب الآن من كل المشاركين';
+  if(!has)$('#onlyRight').checked=false;
   for(const k of ['T','P']){
-    const all=P.filter(p=>k==='T'?(p.role==='معلّم'||p.role==='موظف'):p.role==='ولي أمر').length, n=pool(k).length;
-    $('#n'+k).textContent=`${ar(all)} مشاركاً · ${ar(n)} في السحب`;
-    $('#b'+k).disabled=!n;
-    $('#h'+k).innerHTML=drawn[k].map((id,i)=>{const p=P.find(x=>x.id===id);return p?`<li><span><b>${ar(i+1)}.</b> ${esc(p.name)}</span><span>${ph(p)}</span></li>`:''}).join('');
+    const g=(S.groups||{})[k]||{total:0,right:0,left_right:0,left_all:0};
+    const left=$('#onlyRight').checked?g.left_right:g.left_all;
+    $('#n'+k).textContent=`${ar(g.total)} مشاركاً${has?' · '+ar(g.right)+' توقّعاً صحيحاً':''} · ${ar(left)} في السحب`;
+    $('#b'+k).disabled=!left;
+    $('#h'+k).innerHTML=S.winners.filter(w=>w.g===k).map((w,i)=>`<li><span><b>${ar(i+1)}.</b> ${esc(w.name)} · ${ph(w.phone)}</span><a href="${waLink(w)}" target="_blank" rel="noopener">واتساب</a></li>`).join('');
   }
 }
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function rnd(n){const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%n;}
 async function draw(k){
-  const L=pool(k);if(!L.length)return;
-  const btn=$('#b'+k),el=$('#w'+k),det=$('#d'+k);btn.disabled=true;det.textContent='';
-  const win=L[rnd(L.length)];
-  // تشويق: أسماء تتبدّل ثم تبطؤ حتى تقف على الفائز
-  const names=P.filter(p=>k==='T'?(p.role!=='ولي أمر'):p.role==='ولي أمر').map(p=>p.name);
+  const btn=$('#b'+k),el=$('#w'+k),det=$('#d'+k),wa=$('#wa'+k);btn.disabled=true;det.textContent='';wa.classList.remove('show');
+  const w=await rpc('final_draw',{p_pin:PIN,p_group:k,p_only_right:$('#onlyRight').checked});
+  if(w.error){el.textContent=w.error==='empty'?'لا يوجد من يُسحب':'—';btn.disabled=false;return;}
+  const names=(w.names&&w.names.length)?w.names:[w.name];
   el.className='name spin';
-  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  for(let i=0,d=50;!reduce&&i<28;i++,d*=1.09){el.textContent=names[rnd(names.length)];await new Promise(r=>setTimeout(r,d));}
-  el.textContent=win.name;el.className='name win';
-  det.innerHTML=`توقّع <bdi dir="ltr">${ar(win.home)} - ${ar(win.away)}</bdi> · ${ph(win)}${win.student?' · '+esc(win.student):''}`;
-  drawn[k].push(win.id);saveDrawn();refresh();confetti();
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
+    for(let i=0,d=50;i<28;i++,d*=1.09){el.textContent=names[rnd(names.length)];await new Promise(r=>setTimeout(r,d));}
+  el.textContent=w.name;el.className='name win';
+  det.innerHTML=`توقّع <bdi dir="ltr">${ar(w.home)} - ${ar(w.away)}</bdi> · ${ph(w.phone)}${w.student?' · '+esc(w.student):''}`;
+  wa.href=waLink(w);wa.classList.add('show');
+  confetti();
+  S=await rpc('final_draw_state',{p_pin:PIN});render();
 }
+$('#gate').onsubmit=async e=>{e.preventDefault();$('#gErr').textContent='';await enter($('#pin').value.trim().toUpperCase());};
 $('#bT').onclick=()=>draw('T');$('#bP').onclick=()=>draw('P');
-$('#onlyRight').onchange=refresh;$('#hidePhone').onchange=refresh;
-
+$('#onlyRight').onchange=render;$('#hidePhone').onchange=render;
 function confetti(){
   if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
   const c=$('#confetti'),x=c.getContext('2d');c.width=innerWidth;c.height=innerHeight;
@@ -132,7 +150,7 @@ function confetti(){
   const Q=Array.from({length:220},()=>({x:Math.random()*c.width,y:-20-Math.random()*c.height*.6,w:7+Math.random()*7,h:11+Math.random()*9,vy:2.5+Math.random()*4,vx:-1.5+Math.random()*3,r:Math.random()*6,vr:-.2+Math.random()*.4,c:col[Math.random()*4|0]}));
   let f=0;(function loop(){x.clearRect(0,0,c.width,c.height);Q.forEach(p=>{p.y+=p.vy;p.x+=p.vx;p.r+=p.vr;x.save();x.translate(p.x,p.y);x.rotate(p.r);x.fillStyle=p.c;x.fillRect(-p.w/2,-p.h/2,p.w,p.h);x.restore();});if(++f<260)requestAnimationFrame(loop);else x.clearRect(0,0,c.width,c.height);})();
 }
-init();
+try{const p=localStorage.getItem('final_pin');if(p)enter(p);}catch(e){}
 </script>
 </body>
 </html>
