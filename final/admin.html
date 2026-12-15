@@ -70,7 +70,7 @@ tr.win td{background:rgba(47,191,113,.16)}
       <a class="b" href="draw.html">🏆 صفحة سحب الفائزين</a>
     </div>
     <div class="winner" id="winner"></div>
-    <div class="tw"><table><thead><tr><th>#</th><th>الاسم</th><th>الهاتف</th><th>الصفة</th><th>الطالب</th><th>التوقّع</th><th>أول هدف</th><th>الوقت</th></tr></thead><tbody id="rows"></tbody></table></div>
+    <div class="tw"><table><thead><tr><th>#</th><th>الاسم</th><th>كلمة التحفيز</th><th>الصفة</th><th>الطالب</th><th>التوقّع</th><th>أول هدف</th><th>الوقت</th></tr></thead><tbody id="rows"></tbody></table></div>
   </div>
 </div>
 
@@ -98,7 +98,7 @@ const win=p=>M&&M.result_home!=null&&p.home===M.result_home&&p.away===M.result_a
 function render(){
   const n=P.length,w=P.filter(win).length,hw=P.filter(p=>p.home>p.away).length,dr=P.filter(p=>p.home===p.away).length;
   $('#stats').innerHTML=[['المشاركون',n],['يتوقّعون فوزنا',hw],['يتوقّعون التعادل',dr],['يتوقّعون فوز المنافس',n-hw-dr],['توقّعٌ صحيح',M.result_home!=null?w:'—']].map(([t,v])=>`<div class="stat"><b>${v}</b>${t}</div>`).join('');
-  $('#rows').innerHTML=P.filter(p=>!only||win(p)).map((p,i)=>`<tr class="${win(p)?'win':''}"><td>${i+1}</td><td>${esc(p.name)} ${win(p)?'<span class="pill">صحيح</span>':''}</td><td dir="ltr">${esc(p.phone)}</td><td>${esc(p.role)}</td><td>${esc(p.student)}</td><td class="s">${p.home} - ${p.away}</td><td>${esc(p.scorer)}</td><td>${new Date(p.created_at).toLocaleString('ar-OM',{timeZone:'Asia/Muscat',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}</td></tr>`).join('')||'<tr><td colspan="8" class="msg">لا توجد توقّعات بعد.</td></tr>';
+  $('#rows').innerHTML=P.filter(p=>!only||win(p)).map((p,i)=>`<tr class="${win(p)?'win':''}"><td>${i+1}</td><td>${esc(p.name)} ${win(p)?'<span class="pill">صحيح</span>':''}</td><td style="white-space:normal;min-width:180px">${esc(p.message)}</td><td>${esc(p.role)}</td><td>${esc(p.student)}</td><td class="s">${p.home} - ${p.away}</td><td>${esc(p.scorer)}</td><td>${new Date(p.created_at).toLocaleString('ar-OM',{timeZone:'Asia/Muscat',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}</td></tr>`).join('')||'<tr><td colspan="8" class="msg">لا توجد توقّعات بعد.</td></tr>';
 }
 $('#save').onclick=async()=>{
   const n=v=>v===''?null:+v;
@@ -108,8 +108,8 @@ $('#save').onclick=async()=>{
 $('#onlyWin').onclick=()=>{only=!only;$('#onlyWin').textContent=only?'إظهار الكل':'إظهار أصحاب التوقّع الصحيح فقط';render();};
 $('#draw').onclick=()=>{const W=P.filter(win);if(M.result_home==null){$('#winner').textContent='أدخل النتيجة النهائية واحفظ أولاً.';return;}
   if(!W.length){$('#winner').textContent='لا أحد توقّع النتيجة الصحيحة.';return;}
-  const a=new Uint32Array(1);crypto.getRandomValues(a);const p=W[a[0]%W.length];$('#winner').textContent=`🏆 الفائز: ${p.name} — ${p.phone}`;};
-$('#csv').onclick=()=>{const L=[['الاسم','الهاتف','الصفة','الطالب','فريقنا','المنافس','أول هدف','صحيح','الوقت']].concat(P.map(p=>[p.name,p.phone,p.role,p.student||'',p.home,p.away,p.scorer||'',win(p)?'نعم':'',new Date(p.created_at).toLocaleString('ar-OM')]));
+  const a=new Uint32Array(1);crypto.getRandomValues(a);const p=W[a[0]%W.length];$('#winner').textContent=`🏆 الفائز: ${p.name}${p.student?' — ولي أمر '+p.student:''}`;};
+$('#csv').onclick=()=>{const L=[['الاسم','الصفة','الطالب','كلمة التحفيز','فريقنا','المنافس','أول هدف','صحيح','الوقت']].concat(P.map(p=>[p.name,p.role,p.student||'',p.message||'',p.home,p.away,p.scorer||'',win(p)?'نعم':'',new Date(p.created_at).toLocaleString('ar-OM')]));
   const csv='﻿'+L.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='توقعات-النهائي.csv';a.click();};
 $('#reload').onclick=init;
