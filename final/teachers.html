@@ -53,11 +53,12 @@ img,video{display:block;max-width:100%}
 .hero-cta{display:flex;flex-direction:column;gap:14px;padding:22px 0 calc(28px + env(safe-area-inset-bottom))}
 
 /* countdown */
-.cd{display:flex;gap:8px;direction:ltr;justify-content:flex-end}
-.cd div{background:rgba(11,20,16,.72);border:1px solid var(--line);backdrop-filter:blur(6px);border-radius:10px;min-width:64px;padding:8px 6px 6px;text-align:center}
-.cd b{display:block;font-family:Lalezar;font-size:32px;line-height:1;font-variant-numeric:tabular-nums}
-.cd small{font-size:11px;color:var(--mute);direction:rtl;display:block}
-.cd.live div{border-color:var(--red)}
+.cd{display:grid;gap:6px;background:rgba(11,20,16,.78);border:1px solid var(--line);border-inline-start:4px solid var(--gold);backdrop-filter:blur(6px);border-radius:12px;padding:12px 14px}
+.cd p{display:flex;align-items:baseline;gap:8px;font-size:17px;font-weight:700;color:#E6ECE8;line-height:1.4}
+.cd p span{width:1.4em;flex:none;text-align:center}
+.cd b{font-weight:900;color:#fff}
+.cd .lock{font-size:14px;color:var(--gold)}
+.cd.live{border-inline-start-color:var(--red)}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;border:0;cursor:pointer;font:900 19px Tajawal,sans-serif;color:#fff;background:var(--red);padding:16px 26px;border-radius:12px;box-shadow:0 6px 0 var(--red-d),0 14px 30px rgba(200,16,46,.45);transition:transform .12s,box-shadow .12s;text-decoration:none}
 .btn:active{transform:translateY(4px);box-shadow:0 2px 0 var(--red-d)}
 .btn:focus-visible,input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
@@ -166,13 +167,13 @@ footer{padding:34px 0 calc(34px + env(safe-area-inset-bottom));text-align:center
     <span class="eyebrow"><span>🏆 المباراة النهائية</span></span>
     <h1 class="disp"><em>توقّع</em>النهائي</h1>
     <div class="vs"><span data-f="home">فريقنا</span><i>×</i><span data-f="away">الفريق المنافس</span></div>
-    <p class="meta" id="meta"></p>
+    <p class="meta" id="meta" hidden></p>
     <div class="hero-cta">
-      <div class="cd" id="cd" aria-live="polite">
-        <div><b id="cD">٠</b><small>يوم</small></div>
-        <div><b id="cH">٠٠</b><small>ساعة</small></div>
-        <div><b id="cM">٠٠</b><small>دقيقة</small></div>
-        <div><b id="cS">٠٠</b><small>ثانية</small></div>
+      <div class="cd" id="cd">
+        <p><span>📅</span><b id="iDay">—</b></p>
+        <p><span>⏰</span>صافرة البداية:&nbsp;<b id="iTime">—</b></p>
+        <p><span>📍</span><b id="iVenue">—</b></p>
+        <p class="lock"><span>🔒</span>يُغلق باب التوقّع عند صافرة البداية</p>
       </div>
       <a class="btn big pulse" href="#predict">توقّع النتيجة الآن ⚽</a>
       <p class="count" id="count"></p>
@@ -303,19 +304,18 @@ async function load() {
     $('#result').classList.add('show');
     $('#resScore').textContent = `${ar(M.result_home)} - ${ar(M.result_away)}`;
   }
-  verdict(); tick(); setInterval(tick, 1000);
+  const tz = {timeZone: 'Asia/Muscat'};
+  $('#iDay').textContent = k.toLocaleDateString('ar-OM', {...tz, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'});
+  $('#iTime').textContent = 'الساعة ' + k.toLocaleTimeString('ar-OM', {...tz, hour: 'numeric', minute: '2-digit'}).replace('ص', 'صباحاً').replace('م', 'مساءً');
+  $('#iVenue').textContent = M.venue || '—';
+  verdict(); tick(); setInterval(tick, 15000);
 }
 function tick() {
   if (!M) return;
-  let s = Math.max(0, (new Date(M.kickoff) - Date.now()) / 1000 | 0);
-  if (s === 0) { closed(); return; }
-  $('#cD').textContent = ar(s / 86400 | 0); s %= 86400;
-  $('#cH').textContent = ar(String(s / 3600 | 0).padStart(2, '0')); s %= 3600;
-  $('#cM').textContent = ar(String(s / 60 | 0).padStart(2, '0'));
-  $('#cS').textContent = ar(String(s % 60).padStart(2, '0'));
+  if (Date.now() >= new Date(M.kickoff)) closed();
 }
 function closed() {
-  $('#cd').innerHTML = '<div style="padding:10px 16px"><b style="font-size:22px">انطلقت المباراة</b><small>أُغلق باب التوقّعات</small></div>';
+  $('#cd').innerHTML = '<p><span>⚽</span><b>انطلقت المباراة</b></p><p class="lock"><span>🔒</span>أُغلق باب التوقّعات — شكراً لكل من شارك</p>';
   $('#cd').classList.add('live');
   $('#form').style.display = 'none';
   document.querySelectorAll('.hero .btn').forEach(b => b.style.display = 'none');
