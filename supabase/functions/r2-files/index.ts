@@ -33,7 +33,7 @@ Deno.serve(async (req) => {
   if (!ACC || !KEY || !SEC || !BUCKET) return json({ error: "not_configured" }, 503);
 
   // فحصٌ ذاتي للإدارة فقط (مفتاح الخدمة): رفعٌ ثم قراءةٌ عامة ثم حذف لملفٍّ تجريبي.
-  if (isServiceRoleRequest(req) && new URL(req.url).searchParams.get("selftest") === "1") {
+  if ((await isServiceRoleRequest(req)) && new URL(req.url).searchParams.get("selftest") === "1") {
     const r2t = new AwsClient({ accessKeyId: KEY, secretAccessKey: SEC, service: "s3", region: "auto" });
     const key = `user-files/_selftest/${crypto.randomUUID()}.txt`;
     const url = `https://${ACC}.r2.cloudflarestorage.com/${BUCKET}/${key}`;
@@ -45,7 +45,7 @@ Deno.serve(async (req) => {
 
   // نسخ ملفات Supabase إلى R2 (للإدارة بمفتاح الخدمة): يعيد روابط رفعٍ موقّعة لما ينقص R2 فقط
   // (أو حجمه مختلف)، فينزّل المشغّل الملف من Supabase ويرفعه مباشرةً — بلا ذاكرةٍ في الدالة.
-  if (isServiceRoleRequest(req) && new URL(req.url).searchParams.get("mirror") === "1") {
+  if ((await isServiceRoleRequest(req)) && new URL(req.url).searchParams.get("mirror") === "1") {
     const r2m = new AwsClient({ accessKeyId: KEY, secretAccessKey: SEC, service: "s3", region: "auto" });
     const bm = await req.json().catch(() => ({}));
     const items: { key: string; size: number; type?: string }[] = Array.isArray(bm.items) ? bm.items.slice(0, 50) : [];
