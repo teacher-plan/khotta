@@ -21,7 +21,7 @@ Deno.serve(async (req) => {
     const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
     let user: Any = null;
     const labAs = (req.headers.get("x-lab-as") || "").trim().toLowerCase();
-    if (labAs && isServiceRoleRequest(req)) {
+    if (labAs && (await isServiceRoleRequest(req))) {
       if (!LAB_EMAILS.includes(labAs)) return json({ error: "forbidden" }, 403);
       const { data } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
       user = (data?.users || []).find((u: Any) => String(u.email || "").toLowerCase() === labAs) || null;

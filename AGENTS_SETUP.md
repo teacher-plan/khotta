@@ -7,8 +7,8 @@
 أضف السريات التالية:
 
 ```
-TELEGRAM_BOT_TOKEN = 8699789334:AAFxJ0o9YmUOpFBDEvkq00BwYz-bYlBHeEw
-TELEGRAM_CHAT_ID = 863476544
+TELEGRAM_BOT_TOKEN = <يُضبط في أسرار Supabase — لا يُكتب هنا>
+TELEGRAM_CHAT_ID = <في أسرار Supabase>
 ```
 
 ## ٢. تطبيق ملف المهاجرة (Migration)

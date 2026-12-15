@@ -121,7 +121,7 @@ async function placer(admin: Any, s: { subject: string; grade: number; semester:
 }
 
 Deno.serve(async (req) => {
-  if (!isServiceRoleRequest(req)) return json({ error: "unauthorized" }, 401);
+  if (!(await isServiceRoleRequest(req))) return json({ error: "unauthorized" }, 401);
   try {
     const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
     const apiKey = Deno.env.get("OPENROUTER_API_KEY");
