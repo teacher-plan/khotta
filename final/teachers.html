@@ -78,9 +78,12 @@ section{padding:56px 0}
 .lead{color:var(--mute);font-size:16px;max-width:60ch;line-height:1.7}
 
 /* videos */
-.reels{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-top:22px}
+.reels{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;margin-top:22px}
 .reel{position:relative;border-radius:14px;overflow:hidden;background:#000;aspect-ratio:9/16;border:1px solid var(--line)}
 .reel video{width:100%;height:100%;object-fit:cover}
+.reel.wide{aspect-ratio:16/9;grid-column:1/-1}
+.reel .cap{position:absolute;top:10px;inset-inline-start:10px;z-index:2;background:var(--red);color:#fff;font-weight:900;font-size:14px;padding:4px 10px;border-radius:6px}
+.reel.on .cap{display:none}
 .reel .play{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(180deg,transparent 50%,rgba(0,0,0,.6));border:0;cursor:pointer;color:#fff}
 .reel .play svg{width:66px;height:66px;filter:drop-shadow(0 4px 14px rgba(0,0,0,.5))}
 .reel.on .play{display:none}
@@ -252,7 +255,7 @@ footer{padding:34px 0 calc(34px + env(safe-area-inset-bottom));text-align:center
 
 <script>
 // ── إعداد ── الفيديوهات تُضاف هنا (ملفات في final/video/)
-const VIDEOS = [ /* {src:'video/1.mp4', poster:'img/team.jpg'} */ ];
+const VIDEOS = [{src: 'video/goal.mp4', poster: 'img/goal.jpg', t: 'هدفٌ واحتفال 🔥'}, {src: 'video/hero.mp4', poster: 'img/hero.jpg', t: 'هجمةٌ على المرمى ⚡', wide: true}];
 const HERO_VIDEO = null; // مثال: 'video/hero.mp4'
 const SB = 'https://mkdsnnfkkdwdkywnwnjh.supabase.co';
 const KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1rZHNubmZra2R3ZGt5d253bmpoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzkwMDk0MDgsImV4cCI6MjA5NDU4NTQwOH0.girscgcDBxUi2O1kWjD5Q_Uc-6bJZEtuAa_tpZlazQo';
@@ -275,8 +278,8 @@ if (HERO_VIDEO) $('#heroMedia').innerHTML = `<video src="${HERO_VIDEO}" poster="
 // مقاطع
 if (VIDEOS.length) {
   $('#reelsSec').hidden = false;
-  $('#reels').innerHTML = VIDEOS.map((v, i) => `<div class="reel"><video src="${v.src}" ${v.poster ? `poster="${v.poster}"` : ''} preload="metadata" playsinline controls></video><button class="play" aria-label="تشغيل المقطع ${i + 1}"><svg viewBox="0 0 24 24" fill="#fff"><circle cx="12" cy="12" r="11" fill="rgba(200,16,46,.9)"/><path d="M10 8l6 4-6 4z"/></svg></button></div>`).join('');
-  document.querySelectorAll('.reel').forEach(r => r.querySelector('.play').onclick = () => { r.classList.add('on'); r.querySelector('video').play(); });
+  $('#reels').innerHTML = VIDEOS.map((v, i) => `<div class="reel${v.wide ? ' wide' : ''}"><span class="cap">${v.t || ''}</span><video src="${v.src}" ${v.poster ? `poster="${v.poster}"` : ''} preload="metadata" playsinline></video><button class="play" aria-label="تشغيل المقطع ${i + 1}"><svg viewBox="0 0 24 24" fill="#fff"><circle cx="12" cy="12" r="11" fill="rgba(200,16,46,.9)"/><path d="M10 8l6 4-6 4z"/></svg></button></div>`).join('');
+  document.querySelectorAll('.reel').forEach(r => r.querySelector('.play').onclick = () => { const v = r.querySelector('video'); r.classList.add('on'); v.controls = true; v.play(); });
 }
 
 // بيانات المباراة
