@@ -120,8 +120,9 @@ section{padding:56px 0}
 .fields{display:grid;gap:14px;margin-top:22px}
 .fields label{display:grid;gap:6px;font-weight:700;font-size:15px}
 .fields label span small{color:var(--mute);font-weight:500}
-input,select{width:100%;font:500 17px Tajawal;color:var(--chalk);background:#0B1410;border:1px solid #2E4237;border-radius:10px;padding:13px 14px}
-input::placeholder{color:#62756B}
+input,select,textarea{width:100%;font:500 17px Tajawal;color:var(--chalk);background:#0B1410;border:1px solid #2E4237;border-radius:10px;padding:13px 14px}
+textarea{resize:vertical;line-height:1.6}
+input::placeholder,textarea::placeholder{color:#62756B}
 .roles{display:flex;gap:8px;flex-wrap:wrap}
 .roles input{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px;padding:0;border:0}
 .roles label{position:relative}
@@ -204,7 +205,7 @@ footer{padding:34px 0 calc(34px + env(safe-area-inset-bottom));text-align:center
 <section class="predict" id="predict">
   <div class="wrap rv">
     <h2 class="h2 disp">كم ستنتهي المباراة؟</h2>
-    <p class="lead">اختر عدد أهداف كل فريق، واكتب بياناتك. توقّعٌ واحد لكل رقم هاتف، ويُغلق باب التوقّع مع صافرة البداية.</p>
+    <p class="lead">اختر عدد أهداف كل فريق، واكتب بياناتك. توقّعٌ واحد لكل مشارك، ويُغلق باب التوقّع مع صافرة البداية.</p>
 
     <div class="result" id="result">
       <p style="font-weight:900">النتيجة النهائية</p>
@@ -226,7 +227,6 @@ footer{padding:34px 0 calc(34px + env(safe-area-inset-bottom));text-align:center
 
       <div class="fields">
         <label><span>الاسم الكامل</span><input id="fName" autocomplete="name" placeholder="مثال: سالم بن خلفان" maxlength="60" required></label>
-        <label><span>رقم الهاتف <small>(للتواصل مع الفائز فقط، لا يظهر لأحد)</small></span><input id="fPhone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="9XXXXXXX" maxlength="12" required></label>
         <div id="roleBox"><span style="font-weight:700;font-size:15px;display:block;margin-bottom:8px">أنت</span>
           <div class="roles" role="radiogroup">
             <label><input type="radio" name="role" value="ولي أمر" checked><span>ولي أمر</span></label>
@@ -234,12 +234,13 @@ footer{padding:34px 0 calc(34px + env(safe-area-inset-bottom));text-align:center
             <label><input type="radio" name="role" value="موظف"><span>موظف</span></label>
           </div>
         </div>
-        <label id="stuWrap"><span>اسم الطالب وصفّه <small>(اختياري)</small></span><input id="fStudent" placeholder="مثال: أحمد — الصف السابع" maxlength="80"></label>
+        <label id="stuWrap"><span>اسم ابنك وصفّه</span><input id="fStudent" placeholder="مثال: أحمد سالم الحارثي — الصف السابع" maxlength="80"></label>
+        <label id="msgWrap"><span>كلمة تحفيز للطلاب 💪</span><textarea id="fMsg" rows="3" maxlength="200" placeholder="مثال: أنتم فخرنا، العبوا بروح الفريق والكأس لكم بإذن الله!"></textarea></label>
         <label><span>من يسجّل أول هدف؟ <small>(اختياري)</small></span><input id="fScorer" placeholder="اسم اللاعب أو رقم قميصه" maxlength="40"></label>
       </div>
       <p class="err" id="err" role="alert"></p>
       <button class="btn big" id="send" type="submit">أرسل توقّعي</button>
-      <p class="note" style="margin-top:10px">بياناتك تصل إلى إدارة المسابقة في المدرسة فقط.</p>
+      <p class="note" style="margin-top:10px">لا نطلب رقم هاتف — يُعلَن الفائزون بالاسم من المدرسة.</p>
     </form>
 
     <div class="card done" id="done">
@@ -268,10 +269,11 @@ const FIX = document.documentElement.dataset.role || null;
 if (FIX) {
   $('#roleBox').style.display = 'none';
   const r = document.querySelector(`[name=role][value="${FIX}"]`); if (r) r.checked = true;
-  if (FIX !== 'ولي أمر') $('#stuWrap').style.display = 'none';
-  else $('#stuWrap').querySelector('span').innerHTML = 'اسم ابنك وصفّه <small>(اختياري)</small>';
   document.querySelector('.eyebrow span').textContent = FIX === 'ولي أمر' ? '🏆 مسابقة أولياء الأمور' : '🏆 مسابقة المعلّمين';
 }
+const roleNow = () => document.querySelector('[name=role]:checked').value;
+function roleFields() { const p = roleNow() === 'ولي أمر'; $('#stuWrap').style.display = p ? '' : 'none'; $('#msgWrap').style.display = p ? 'none' : ''; }
+document.querySelectorAll('[name=role]').forEach(r => r.onchange = roleFields); roleFields();
 const ar = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
 let M = null, sc = {h: 0, a: 0};
 
@@ -339,14 +341,14 @@ function verdict() {
 // الإرسال
 $('#form').onsubmit = async e => {
   e.preventDefault(); $('#err').textContent = '';
-  const name = $('#fName').value.trim(), phone = $('#fPhone').value.replace(/[^\d٠-٩]/g, '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+  const name = $('#fName').value.trim(), role = roleNow(), stu = $('#fStudent').value.trim(), msg = $('#fMsg').value.trim();
   if (name.length < 2) { $('#err').textContent = 'اكتب اسمك الكامل.'; $('#fName').focus(); return; }
-  if (!/^\d{8,12}$/.test(phone)) { $('#err').textContent = 'رقم الهاتف من ٨ أرقام على الأقل.'; $('#fPhone').focus(); return; }
+  if (role === 'ولي أمر' && stu.length < 2) { $('#err').textContent = 'اكتب اسم ابنك وصفّه.'; $('#fStudent').focus(); return; }
+  if (role !== 'ولي أمر' && msg.length < 2) { $('#err').textContent = 'اكتب كلمة تحفيز للطلاب.'; $('#fMsg').focus(); return; }
   const btn = $('#send'); btn.disabled = true; btn.textContent = 'جارٍ الإرسال…';
   try {
     const r = await fetch(`${SB}/rest/v1/rpc/final_predict`, {method: 'POST', headers: H, body: JSON.stringify({
-      p_name: name, p_phone: phone, p_role: document.querySelector('[name=role]:checked').value,
-      p_student: $('#fStudent').value, p_home: sc.h, p_away: sc.a, p_scorer: $('#fScorer').value})});
+      p_name: name, p_role: role, p_student: stu, p_message: msg, p_home: sc.h, p_away: sc.a, p_scorer: $('#fScorer').value})});
     const res = await r.json();
     if (res === 'ok') {
       $('#form').style.display = 'none'; $('#done').classList.add('show');
@@ -355,7 +357,9 @@ $('#form').onsubmit = async e => {
       $('#share').href = 'https://wa.me/?text=' + encodeURIComponent(msg);
       confetti(); count(); try { localStorage.setItem('final_done', JSON.stringify(sc)); } catch (e) {}
       $('#done').scrollIntoView({behavior: 'smooth', block: 'center'});
-    } else if (res === 'duplicate') { $('#err').textContent = 'هذا الرقم سجّل توقّعاً من قبل — توقّعٌ واحد لكل رقم.'; }
+    } else if (res === 'duplicate') { $('#err').textContent = 'سُجّل توقّعٌ بهذا الاسم من قبل — توقّعٌ واحد لكل مشارك.'; }
+    else if (res === 'need_student') { $('#err').textContent = 'اكتب اسم ابنك وصفّه.'; }
+    else if (res === 'need_message') { $('#err').textContent = 'اكتب كلمة تحفيز للطلاب.'; }
     else if (res === 'closed') { $('#err').textContent = 'أُغلق باب التوقّعات مع بداية المباراة.'; closed(); }
     else { $('#err').textContent = 'تحقّق من البيانات وحاول مرّة أخرى.'; }
   } catch (e) { $('#err').textContent = 'تعذّر الاتصال — تحقّق من الإنترنت وحاول مرّة أخرى.'; }
