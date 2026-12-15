@@ -1,0 +1,62 @@
+# بناء «مصدر الدرس» (النسخة الأمّ + نسخ الاختبار/الألعاب/التحضير/الملخّص) لدروسٍ محدّدة — تجربة من GitHub بحساب المختبر.
+# كل درس بطلبين (حدّ زمن الدالة): القراءة ثم النسخ. النتائج كلها ملفٌّ مرفق.
+name: lesson-source run (manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      body:
+        description: 'JSON: {"grade":7,"subject":"الرياضيات","semester":"الفصل الأول","lessons":[{"unit":"…","lesson":"…"}]}'
+        required: true
+      force:
+        description: 'all = إعادة قراءة الصفحات، versions = إعادة النسخ فقط، فارغ = من المخزن'
+        required: false
+        default: ''
+      as:
+        description: 'بريد حساب المختبر'
+        required: true
+        default: 'xx@y.com'
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Build
+        env:
+          TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          REF: mkdsnnfkkdwdkywnwnjh
+          BODY: ${{ inputs.body }}
+          FORCE: ${{ inputs.force }}
+          AS: ${{ inputs.as }}
+        run: |
+          set -uo pipefail
+          KEY=$(curl -s "https://api.supabase.com/v1/projects/$REF/api-keys?reveal=true" -H "Authorization: Bearer $TOKEN" \
+            | jq -r '[.[] | select(.name=="service_role")][0].api_key')
+          echo "::add-mask::$KEY"
+          mkdir -p out
+          n=$(echo "$BODY" | jq '.lessons | length')
+          for i in $(seq 0 $((n-1))); do
+            for stage in master versions; do
+              REQ=$(echo "$BODY" | jq -c --argjson i $i --arg st $stage --arg f "$FORCE" \
+                '{grade,subject,semester} + .lessons[$i] + {stage:$st} + (if $f=="" then {} elif $st=="master" then (if $f=="all" then {force:"all"} else {} end) else {force:"versions"} end)')
+              curl -s -m 400 -X POST "https://$REF.supabase.co/functions/v1/lesson-source" \
+                -H "Authorization: Bearer $KEY" -H "apikey: $KEY" -H "x-lab-as: $AS" -H "Content-Type: application/json" \
+                --data-binary "$REQ" > out/$i-$stage.json
+              python3 - "$i" "$stage" <<'PY'
+          import json,sys
+          i,st=sys.argv[1],sys.argv[2]
+          d=json.load(open(f'out/{i}-{st}.json'))
+          if 'error' in d: print('ERROR',i,st,json.dumps(d,ensure_ascii=False)[:600]); raise SystemExit
+          m=d.get('master') or {}
+          md=m.get('data') or {}
+          print(f"[{i}] {d['cur']['lesson']} | {st} | ms={d.get('ms')} | master: ex={len(md.get('worked_examples') or [])} exr={len(md.get('exercises') or [])} fig={len(md.get('figures') or [])} guide={'yes' if m.get('guide') else 'no'}")
+          for k,v in (d.get('versions') or {}).items():
+              if not v: print('   ',k,'FAILED'); continue
+              dd=v.get('data') or {}
+              extra=f" seeds={len(dd.get('seeds') or [])} dropped={len(v.get('dropped') or [])}" if k=='exam' else ''
+              print('   ',k,'size',len(json.dumps(dd,ensure_ascii=False)),extra)
+          PY
+            done
+          done
+      - uses: actions/upload-artifact@v4
+        with: { name: lesson-source-out, path: out }

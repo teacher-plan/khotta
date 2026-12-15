@@ -61,7 +61,9 @@ Deno.serve(async (req) => {
     // تُستدعى من حساب المعلّمة وترفع حتى أربع صور إلى أغلى نموذجٍ في المنصة:
     // رفعٌ متكرّر واحد كان يستنزف بلا أن يُحسب على أحد. تُحسَب على حصة الصور
     // لأن مدخلها صورٌ لا نصّ.
-    const quota = await takeQuota(admin, user.id, user.email || "", "img", st);
+    const quota = await takeQuota(admin, user.id, user.email || "", "img", st, { feature: "roster" });
+    // حدّ الميزة في الباقة (٤ ديسمبر): الرمز يحمل الميزة والحدّ لتسمّيهما رسالة المعلّم
+    if (!quota.ok && quota.error === "feature_limit") return json({ error: `feature_limit:${quota.feature}:${quota.limit}` }, 429);
     // تمييزٌ لازم: fail-closed يعني أنّ عطلاً في القاعدة يمنع التوليد أيضاً —
     // فلو قلنا «نفد رصيدك» لكذبنا على المعلّمة وأرسلناها تشكو رصيداً سليماً.
     if (!quota.ok) return quota.error === "quota_unavailable"
@@ -76,7 +78,7 @@ Deno.serve(async (req) => {
     // اليد، والحجّة لا تصمد — الكشف يأتي المعلّمة من المدرسة مطبوعاً أو ملفَّ
     // Word، وملفّات Word وExcel تصل نصّاً مفكوكاً فلا رؤية فيها أصلاً. وما
     // بقي كشفٌ مطبوع، وهو أسهل من صفحة كتابٍ بجداولها وأشكالها.
-    const model = pickVisionModel(st, "roster", "google/gemini-2.5-flash");
+    const model = pickVisionModel(st, "roster", "google/gemini-3.5-flash-lite");
 
     const b = await req.json().catch(() => ({}));
     const files: { name?: string; data?: string; text?: string }[] =

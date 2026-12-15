@@ -111,13 +111,15 @@ async function labAi(admin: Any, user: Any, b: Any) {
   const rules = "قواعد نقاط نور: سؤال واجب/اختبار ٥ نقاط (+٢ إن كان عامّاً في البنك) وحدّه ٢٠ سؤالاً لكل تاريخ نشر؛ ملف مرفق ١٥ نقطة (+١٠٪ مشاركة مع المدرسة، +٣٠٪ في المكتبة العامة) وحدّ الملفات ١٠ يومياً؛ درس تفاعلي سكورم ٤٠ نقطة؛ فيديو يوتيوب ١٠؛ موضوع نقاش ٢٠ بحسب نسبة ردود الطلاب؛ فصل افتراضي ١٠٠ بحسب الحضور؛ رسالة ١ (حدّ ٥ يومياً) عند قراءتها. كل نشاط يُضرب في نسبة تفاعل الطلاب، والمكرّر والفارغ لا يُحتسب وقد يُصفّر النقاط، وحذف المحتوى يحذف نقاطه. البطاقات: أفضل ٥٪ في المدرسة ماسية، ٤٠٪ ذهبية، ٥٥٪ خضراء.";
   let system = "", user_ = "", jsonOut = false, maxT = 1500;
   if (task === "coach") {
-    system = [base, rules, "أمامك بيانات المعلّم الحالية من نور (النقاط اليومية، ما نُشر اليوم مقابل الحدود، تغطية تحضير حصص الأسبوع، تفاعل الطلاب مع الواجبات).",
-      "اكتب «خطة اليوم لرفع النقاط» بعناوين Markdown (##) وقوائم قصيرة:",
-      "## أين تقف (٣ نقاط بالأرقام: الاتجاه، الفجوة مع أنشط معلّمي المدرسة، ما تبقّى من حدود اليوم)",
-      "## افعل اليوم (٣–٥ خطوات مرتّبة بالأثر، لكل خطوةٍ النقاط المتوقّعة تقريباً وكيف تُنفّذ من خُطّة)",
-      "## ارفع تفاعل الطلاب (لأنه المضاعِف: ٢–٣ أفكار عملية مرتبطة بالأرقام)",
-      "## تجنّب (ما يُسقط النقاط)",
-      "لا تخترع أرقاماً غير الموجودة. ٢٠٠–٣٥٠ كلمة."].join("\n");
+    // المدرّب يُرجع أوامر قابلة للتنفيذ لا نصّاً: كل فعلٍ من نوعٍ معروف وبدرسٍ منسوخٍ
+    // من قوائم candidates (ما هو ممكنٌ فعلاً الآن)، فتعرضه المنصّة بزرّ تنفيذٍ مباشر.
+    jsonOut = true; maxT = 1800;
+    system = [base, rules,
+      "أمامك بيانات المعلّم الحيّة من نور، وفيها candidates: قوائم بما يمكن تنفيذه فعلاً الآن (دروس بلا واجب، دروس تفاعلية جاهزة للرفع، أحدث التحاضير لإرفاق الملفات، دروس بلا تحضير، الدروس الأخيرة، والمتّسع لكل يومٍ في حدود الأسئلة والملفات)، وplan: خطةٌ محسوبةٌ آلياً.",
+      "رتّب أفضل ٣–٦ أفعال لرفع النقاط اليوم والأيام القريبة، وأعد JSON فقط بهذا الشكل:",
+      '{"summary":"سطران أو ثلاثة: أين يقف بالأرقام وما أهمّ فرصةٍ اليوم","actions":[{"type":"hw|attach|scorm|room|prep|message","lesson":"اسم الدرس منسوخاً حرفياً من القائمة","n":12,"date":"YYYY-MM-DD","points":84,"why":"سطرٌ واحد: لماذا هذا الفعل الآن"}],"tips":["نصيحة قصيرة لرفع تفاعل الطلاب"]}',
+      "القواعد: hw يختار lesson من lessons_without_homework أو recent_lessons، وn ≤ q_left في التاريخ المختار (حدّ ٢٠). attach من recent_preps، وn ≤ files_left في التاريخ (حدّ ١٠). scorm من scorm_ready. prep من lessons_without_prep. room من recent_lessons (موضوع نقاش ٢٠ نقطة، مفيدٌ إن مضى أسبوع على آخر غرفة). message رسالةٌ للطلاب (نقطة لكل قارئ، حدّ ٥ يومياً) بلا lesson. date من capacity فقط. points تقدير قبل ضرب نسبة التفاعل: السؤال ٧، الملف ١٥، التفاعلي ٤٠، الموضوع ٢٠.",
+      "لا تخترع درساً ولا تاريخاً ولا رقماً غير موجود. خاطب المعلّم بالمذكّر. tips من ١ إلى ٣."].join("\n");
     user_ = "البيانات:\n" + data;
   } else if (task === "students") {
     system = [base, "أمامك تحليلٌ مجمّع لتفاعل طلاب المعلّم مع واجبات نور (بلا أسماء: معرّفات رقمية وفئات).",
@@ -147,9 +149,11 @@ async function labAi(admin: Any, user: Any, b: Any) {
     user_ = `الصف: ${String(b.grade || "")}\nالمادة: ${String(b.subject || "")}\nالدرس: ${String(b.lesson || "")}\nالوحدة: ${String(b.unit || "")}\nالحالة: ${b.when === "next" ? "درسٌ قادم لم يُدرَّس بعد — اجعل السؤال تمهيدياً يستثير الفضول ويستدعي معرفةً سابقة" : "آخر درسٍ دُرِّس — اجعل السؤال يعمّق الفهم ويطبّقه"}${b.hint ? "\nملاحظة المعلّم: " + String(b.hint).slice(0, 300) : ""}`;
   } else return json({ error: "bad_task" }, 400);
 
-  const quota = await takeQuota(admin, user.id, user.email || "", "text", st);
+  const quota = await takeQuota(admin, user.id, user.email || "", "text", st, { feature: "noor" });
+  // حدّ الميزة في الباقة (٤ ديسمبر): الرمز يحمل الميزة والحدّ لتسمّيهما رسالة المعلّم
+  if (!quota.ok && quota.error === "feature_limit") return json({ error: `feature_limit:${quota.feature}:${quota.limit}` }, 429);
   if (!quota.ok) return json({ error: "quota_exceeded", message: "نفدت حصّة الذكاء الاصطناعي." }, 429);
-  const model = st.model_insights || st.model_chat || st.chat_model || st.ai_model || "google/gemini-2.5-flash";
+  const model = st.model_insights || st.model_chat || st.chat_model || st.ai_model || "google/gemini-3.5-flash-lite";
   const orResp = await orFetch("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",
     headers: { "Authorization": "Bearer " + apiKey, "Content-Type": "application/json", "HTTP-Referer": "https://khotati.com", "X-Title": "Khotta Noor Lab" },
@@ -162,6 +166,15 @@ async function labAi(admin: Any, user: Any, b: Any) {
   if (!jsonOut) return text ? json({ text }) : json({ error: "bad_output", message: "لم يُرجع النموذج نصاً." }, 502);
   const p = parseAiJson<Any>(text);
   if (!p.ok) return json({ error: "bad_output", message: "تعذّر قراءة ردّ النموذج، أعد المحاولة." }, 502);
+  if (task === "coach") {
+    const T = ["hw", "attach", "scorm", "room", "prep", "message"];
+    const v = p.value || {};
+    const actions = (Array.isArray(v.actions) ? v.actions : []).filter((x: Any) => x && T.includes(String(x.type))).slice(0, 8)
+      .map((x: Any) => ({ type: String(x.type), lesson: String(x.lesson || "").slice(0, 160), n: Math.max(0, Math.min(20, Math.round(+x.n || 0))),
+        date: /^\d{4}-\d{2}-\d{2}$/.test(String(x.date || "")) ? String(x.date) : "", points: Math.max(0, Math.round(+x.points || 0)), why: String(x.why || "").slice(0, 300) }));
+    if (!actions.length && !v.summary) return json({ error: "bad_output", message: "لم يُرجع المدرّب خطةً صالحة، أعد المحاولة." }, 502);
+    return json({ summary: String(v.summary || "").slice(0, 600), actions, tips: (Array.isArray(v.tips) ? v.tips : []).slice(0, 3).map((t: Any) => String(t).slice(0, 240)) });
+  }
   if (task === "hw") {
     const items = (Array.isArray(p.value?.items) ? p.value.items : []).filter((q: Any) => q && q.text && Array.isArray(q.choices) && q.choices.length >= 2)
       .map((q: Any) => ({ text: String(q.text), choices: q.choices.slice(0, 6).map(String), answer: Math.max(1, Math.min(q.choices.length, +q.answer || 1)) }));
@@ -183,7 +196,7 @@ Deno.serve(async (req) => {
     // deno-lint-ignore no-explicit-any
     let user: any = null;
     const labAs = (req.headers.get("x-lab-as") || "").trim().toLowerCase();
-    if (labAs && isServiceRoleRequest(req)) {
+    if (labAs && (await isServiceRoleRequest(req))) {
       // مفتاح الخدمة صلاحيته كاملة أصلاً؛ نسمح بالتشخيص (lab_raw، قراءة GET فقط) لأي حساب مربوط
       // لتشخيص مشكلات ربط المعلمين بنور دون كلمات مرورهم.
       const { data } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
@@ -565,9 +578,28 @@ Deno.serve(async (req) => {
         return json(data);
       }
 
+      // كشف «رصد ومتابعة الأداء» لكل المقرّرات والشعب (قراءة فقط) — يُخزَّن ١٥ دقيقة
+      if (action === "lab_grades") {
+        const cache = row.cache || {};
+        if (!b.refresh && cache.lab_grades && Date.now() - (cache.lab_grades.at || 0) < 15 * 60e3) return json(cache.lab_grades.data);
+        const data = await run(async (x) => {
+          const courses: Any[] = [];
+          for (const c of (row.courses || [])) {
+            const g = await x.gradebook(c.cid, today).catch(() => null);
+            if (g) courses.push({ cid: c.cid, course: c.name, ...g });
+          }
+          return { courses, at: new Date().toISOString() };
+        });
+        cache.lab_grades = { at: Date.now(), data };
+        await persist({ cache });
+        return json(data);
+      }
+
       if (action === "lab_raw") {
         const path = String(b.path || "").trim();
-        if (!/^\/(teacher|schadmin\/nodes)\/[\w\-/:.%?=&]*$/.test(path) || (svcLab ? RAW_BLOCK_SVC : RAW_BLOCK).test(path)) return json({ error: "bad_path", message: "مسارٌ غير مسموح (قراءة فقط، يبدأ بـ /teacher/)." }, 400);
+        // صفحات عرض «رصد ومتابعة الأداء» قراءةٌ فقط (GET) رغم أن مسارها فيه «grade»
+        const gradeView = /^\/teacher\/(master_gradebooks|report_cards)\/(index|view\w*|get\w*|list\w*)\b/i.test(path) && !/save|update|edit|delete|set_|import|approve|lock/i.test(path);
+        if (!/^\/(teacher|schadmin\/nodes)\/[\w\-/:.%?=&]*$/.test(path) || (!gradeView && (svcLab ? RAW_BLOCK_SVC : RAW_BLOCK).test(path))) return json({ error: "bad_path", message: "مسارٌ غير مسموح (قراءة فقط، يبدأ بـ /teacher/)." }, 400);
         const r = await run((x) => x.req(path, { ajax: !!b.ajax }));
         await persist();
         return json({ status: r.status, url: r.url, size: r.text.length, text: r.text.slice(0, 250000) });

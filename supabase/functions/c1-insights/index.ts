@@ -246,12 +246,14 @@ Deno.serve(async (req) => {
       userMsg = question;
     }
 
-    const quota = await takeQuota(admin, user.id, user.email || "", "text", st);
+    const quota = await takeQuota(admin, user.id, user.email || "", "text", st, { feature: "insights" });
+    // حدّ الميزة في الباقة (٤ ديسمبر): الرمز يحمل الميزة والحدّ لتسمّيهما رسالة المعلّم
+    if (!quota.ok && quota.error === "feature_limit") return json({ error: `feature_limit:${quota.feature}:${quota.limit}` }, 429);
     if (!quota.ok) return quota.error === "quota_unavailable"
       ? json({ error: "quota_unavailable" }, 503)
       : json({ error: "quota_exceeded", used: quota.used, limit: quota.limit }, 429);
 
-    const model = st.model_insights || st.model_chat || st.chat_model || st.ai_model || "google/gemini-2.5-flash";
+    const model = st.model_insights || st.model_chat || st.chat_model || st.ai_model || "google/gemini-3.5-flash-lite";
     const orResp = await orFetch("https://openrouter.ai/api/v1/chat/completions", {
       method: "POST",
       headers: { "Authorization": "Bearer " + apiKey, "Content-Type": "application/json", "HTTP-Referer": "https://khotati.com", "X-Title": "Khotta C1 Insights" },

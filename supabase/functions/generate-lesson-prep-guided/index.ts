@@ -95,7 +95,7 @@ Deno.serve(async (req) => {
     const st: Record<string, string> = {};
     (rows || []).forEach((r: { key: string; value: string }) => { st[r.key] = r.value; });
 
-    const model = ensureVision(st.model_guided_prep || st.vision_model || "google/gemini-2.5-flash", "google/gemini-2.5-flash");
+    const model = ensureVision(st.model_guided_prep || st.vision_model || "google/gemini-3.5-flash-lite", "google/gemini-3.5-flash-lite");
 
     const gradeNum = parseInt(String(cur.grade)) || 0;
     const age = gradeNum ? gradeNum + 6 : 0;

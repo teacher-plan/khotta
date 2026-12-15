@@ -30,6 +30,17 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: '20' }
       - run: node tools/check-html.mjs
+      # الفحص الآلي في متصفّح حقيقي (٤ ديسمبر): يفتح نسخة التجربة مولّدةً من
+      # cycle1.html الحالي على مقاس الهاتف والآيباد والحاسوب ويتنقّل بين الصفحات،
+      # ويوقف النشر عند خطأ JavaScript أو تمرّرٍ أفقي أو أيقونةٍ ضخمة أو علامة
+      # تعارض. هو ما كان سيمنع «السهم الضخم» و«علامات التعارض» من الوصول للمعلّمين.
+      - name: توليد نسخة التجربة للفحص
+        run: node tools/build-demo.mjs
+      - name: تثبيت المتصفّح
+        run: npm i --no-save --no-package-lock playwright@1.63.0 && npx playwright install --with-deps chromium
+      - name: الفحص الآلي (هاتف، آيباد، حاسوب)
+        timeout-minutes: 5
+        run: node tools/smoke.cjs
 
   deploy:
     needs: check
@@ -59,8 +70,18 @@ jobs:
           fi
       # مجلد مهارات Claude (.claude) للعمل داخل المستودع فقط — بعضها مهاراتٌ من حسابٍ مسجَّل
       # (Skillry) لا يجوز نشرها للعامّة، فلا يُرفع إلى الموقع
+      # ١٥ ديسمبر (تقرير الفحص): كان الموقع ينشر المستودع كله تقريباً، فصار مصدر دوال الخادم
+      # وبرومبتاتها والهجرات والأدوات والتوثيق (وفيه رمز تلغرام) قابلاً للتنزيل من khotati.com.
+      # لا صفحة تحمّل شيئاً من هذه (فحصتُ مراجع الصفحات وsw.js)، فتُحذف من نسخة الموقع وحدها.
       - name: Exclude private folders from the site
-        run: rm -rf .claude preview/.claude
+        run: |
+          for r in . preview; do
+            [ -d "$r" ] || continue
+            ( cd "$r" && rm -rf .claude .github .gstack supabase tools drafts khotah-skill exam-khotta-skill \
+                test-agents.sh skills-lock.json loop-budget.md loop-constraints.md && \
+              find . -maxdepth 1 -type f \( -name '*.md' -o -name '*.sql' -o -name '*.sh' -o -name '*.py' \) -delete )
+          done
+          echo "site: $(ls | wc -l) entries"; ls
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact

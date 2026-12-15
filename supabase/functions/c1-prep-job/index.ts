@@ -123,7 +123,7 @@ Deno.serve(async (req) => {
 
   // ── المرحلة الثانية: الخطة نفسها (مفتاح الخدمة فقط — يستدعيها هذا الملف) ──
   if (action === "plan") {
-    if (!isServiceRoleRequest(req)) return json({ error: "unauthorized" }, 401);
+    if (!(await isServiceRoleRequest(req))) return json({ error: "unauthorized" }, 401);
     const { job_id, jwt, payload } = b;
     const { data: job } = await admin.from("c1_prep_jobs").select("*").eq("id", String(job_id || "")).maybeSingle();
     if (!job || job.status !== "running") return json({ ok: true, skipped: true });
@@ -142,7 +142,7 @@ Deno.serve(async (req) => {
   }
 
   if (action === "run") {
-    if (!isServiceRoleRequest(req)) return json({ error: "unauthorized" }, 401);
+    if (!(await isServiceRoleRequest(req))) return json({ error: "unauthorized" }, 401);
     const batchId = String(b.batch_id || ""), jwt = String(b.jwt || "");
     const { data: busy } = await admin.from("c1_prep_jobs").select("id").eq("batch_id", batchId).eq("status", "running").limit(1);
     if (busy && busy.length) return json({ ok: true, busy: true });
@@ -157,8 +157,9 @@ Deno.serve(async (req) => {
     const cj = claimed[0], p: Any = { ...(cj.payload || {}) };
     bg((async () => {
       try {
-        if (!p.bookContext && Array.isArray(p.images) && p.images.length && !cj.summary) {
-          const s = await callFn("summarize-lesson-pages", jwt, { grade: p.grade, subject: p.subject, unit: p.unit, lesson: p.lesson, images: p.images });
+        // مستخلص الدرس الشامل أولاً دائماً (يُبنى مرّة للمنصّة، ويعود فوراً إن كان محفوظاً) — ٦ ديسمبر
+        if (!cj.summary) {
+          const s = await callFn("summarize-lesson-pages", jwt, { grade: p.grade, subject: p.subject, unit: p.unit, lesson: p.lesson, images: [] });
           if (s.ok && s.j && s.j.summary) {
             p.bookContext = String(s.j.summary).slice(0, 4000);
             await admin.from("c1_prep_jobs").update({ summary: s.j.summary }).eq("id", cj.id);
@@ -256,8 +257,8 @@ Deno.serve(async (req) => {
 
   bg((async () => {
     try {
-      // ملخّص صفحات الكتاب أولاً إن لم يكن محفوظاً عند المتصفح (يُحفظ مع المهمة ليُخزَّن هناك)
-      if (!payload.bookContext && images.length) {
+      // مستخلص الدرس الشامل أولاً دائماً: الخادم يقرأ الكتابين والدليل بالنموذج القوي مرّة للمنصّة (٦ ديسمبر)
+      {
         const s = await callFn("summarize-lesson-pages", jwt, { grade: meta.grade, subject: meta.subject, unit: meta.unit, lesson: lessonName, images });
         if (s.ok && s.j && s.j.summary) {
           payload.bookContext = String(s.j.summary).slice(0, 4000);

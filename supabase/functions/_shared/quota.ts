@@ -17,7 +17,26 @@
 
 const ADMIN_EMAIL = "teacherplane2026project@gmail.com";
 
-export interface QuotaResult { ok: boolean; used: number; limit: number; error?: string }
+export interface QuotaResult { ok: boolean; used: number; limit: number; error?: string; feature?: string }
+
+// ميزات الذكاء الاصطناعي التي يحدّ المشرف عدد استدعاءاتها لكل باقة (٤ ديسمبر).
+// كل ميزة ← أسماء الدوالّ في ai_cost_log (+ نوعٌ اختياري). العدّ من السجلّ نفسه
+// الذي يُكتب بعد نجاح النداء فقط، فالمحاولة الفاشلة لا تُحتسب. القائمة نفسها في
+// manager.html (AI_FEATURES) — أيّ ميزة جديدة تُضاف في الموضعين.
+export const AI_FEATURES: Record<string, { fns: string[]; kind?: string }> = {
+  chat:        { fns: ["generate-chat"], kind: "text" },
+  chat_img:    { fns: ["generate-chat"], kind: "img" },
+  infographic: { fns: ["generate-infographic"] },
+  mindmap:     { fns: ["generate-mindmap"] },
+  game:        { fns: ["generate-game-content"] },
+  plan:        { fns: ["generate-lesson-plan"] },
+  exam:        { fns: ["generate-exam", "generate-exam-vision"] },
+  exam_khotta: { fns: ["exam-khotta"] },
+  summary:     { fns: ["summarize-lesson-pages"] },
+  insights:    { fns: ["c1-insights"] },
+  noor:        { fns: ["c1-noor-lab"] },
+  roster:      { fns: ["extract-roster"] },
+};
 
 // دفاعٌ إضافي فوق الحصة الشهرية: نداءان من المستخدمة نفسها أقرب من هذه
 // المهلة يُرفض ثانيهما بصرف النظر عن الحصة المتبقية — يمنع ذروةً لحظية
@@ -37,7 +56,8 @@ export async function takeQuota(
   // يحتاج أكثر من فحص حصّةٍ داخلياً. بلا هذا الخيار كانت أي رسالة تطلب
   // صورةً أو بحثاً تُرفض بخطأ "نفد رصيدك" الكاذب لأن الفحص الثاني يقع
   // خلال أقلّ من RATE_LIMIT_MS من الأول.
-  opts?: { skipRateLimit?: boolean },
+  // feature: مفتاح الميزة في AI_FEATURES لفرض حدّ الباقة على عدد استدعاءاتها
+  opts?: { skipRateLimit?: boolean; feature?: string },
 ): Promise<QuotaResult> {
   if ((email || "").toLowerCase() === ADMIN_EMAIL) return { ok: true, used: 0, limit: 0 };
 
@@ -54,9 +74,9 @@ export async function takeQuota(
     } catch (_e) { /* طبقةٌ إضافية: تجاهل عطلها ولا نمنع التوليد بسببه */ }
   }
 
-  const budgetOmr = parseFloat(st["budget_omr"] || "") || 13;
+  let budgetOmr = parseFloat(st["budget_omr"] || "") || 13;
   const rate = parseFloat(st["usd_omr_rate"] || "") || 0.3845;
-  const budgetUsd = budgetOmr / rate;
+  let budgetUsd = budgetOmr / rate;
 
   try {
     // الحصّة تُقاس منذ تفعيل حساب هذه المعلّمة تحديداً (allowed_emails.
@@ -64,7 +84,7 @@ export async function takeQuota(
     // لكل المعلّمات (انظر 20260819_p30_budget_per_account_period.sql).
     const { data: acc } = await admin
       .from("allowed_emails")
-      .select("added_at, expires_at, ai_blocked")
+      .select("added_at, expires_at, ai_blocked, plan")
       .ilike("email", email)
       .maybeSingle();
 
@@ -77,10 +97,39 @@ export async function takeQuota(
     if (acc?.ai_blocked) {
       return { ok: false, used: 0, limit: 0, error: "ai_blocked" };
     }
+    // باقة المعلّم المتدرّب (٣ ديسمبر): حدٌّ أقلّ يُضبط من لوحة الإدارة (budget_omr_trainee)
+    if (acc?.plan === "trainee") {
+      budgetOmr = parseFloat(st["budget_omr_trainee"] || "") || 6;
+      budgetUsd = budgetOmr / rate;
+    }
 
     const periodStart = acc?.added_at
       ? String(acc.added_at).slice(0, 10)
       : (st["budget_period_start"] || "2026-01-01");
+
+    // حدّ الميزة في باقة المعلّم (طوال مدّة الاشتراك). NULL أو غيابُ الصفّ = بلا حدّ.
+    const feat = opts?.feature && AI_FEATURES[opts.feature];
+    if (feat) {
+      const { data: lim, error: limErr } = await admin
+        .from("plan_feature_limits")
+        .select("max_calls")
+        .eq("plan", acc?.plan === "trainee" ? "trainee" : "full")
+        .eq("feature", opts!.feature)
+        .maybeSingle();
+      if (limErr) throw limErr;
+      const max = lim?.max_calls;
+      if (typeof max === "number") {
+        let q = admin.from("ai_cost_log").select("id", { count: "exact", head: true })
+          .eq("user_id", userId).in("function_name", feat.fns)
+          .gte("created_at", periodStart + "T00:00:00Z");
+        if (feat.kind) q = q.eq("kind", feat.kind);
+        const { count, error: cErr } = await q;
+        if (cErr) throw cErr;
+        if ((count || 0) >= max) {
+          return { ok: false, used: count || 0, limit: max, error: "feature_limit", feature: opts!.feature };
+        }
+      }
+    }
 
     const { data, error } = await admin
       .from("ai_cost_log")

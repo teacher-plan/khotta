@@ -13,13 +13,13 @@ export const band = (g: number, map: Record<string, unknown>) => {
 };
 
 // ── الفحص: قواعد الوثيقة كما في exam_lib.py (ما يخصّ الرياضيات) ──
-export function validate(ex: Any, kind: string, grade: number, lessons: string[], gridRows: Any[] | null, ranges: Record<string, [number, number]> = {}): string[] {
+export function validate(ex: Any, kind: string, grade: number, lessons: string[], gridRows: Any[] | null, ranges: Record<string, [number, number]> = {}, plan: { lesson: string; type: string }[] | null = null): string[] {
   const E: string[] = [];
   const tool = SPEC_MATH.tools[kind];
   const forms = ex?.forms || {};
   const A: Any[] = Array.isArray(forms["أ"]) ? forms["أ"] : [];
   const B: Any[] = Array.isArray(forms["ب"]) ? forms["ب"] : [];
-  if (!A.length || !B.length) return ["يجب أن يحتوي الناتج على forms.أ و forms.ب."];
+  if (!A.length) return ["يجب أن يحتوي الناتج على forms.أ."];
   const checkForm = (name: string, items: Any[]) => {
     const n = items.length;
     if (n < tool.items[0] || n > tool.items[1]) E.push(`النموذج (${name}): عدد المفردات ${n}، والمطلوب ${tool.items[0]}–${tool.items[1]}.`);
@@ -80,6 +80,12 @@ export function validate(ex: Any, kind: string, grade: number, lessons: string[]
           E.push(`النموذج (${name}) المفردة ${i + 1}: الشبكة تطلب (${r[0]}، ${r[1]}، ${r[2]}، ${r[3]} درجة) ووجدتُ (${cat(it.type)}، ${it.ao}، ${it.level}، ${it.marks}).`);
       });
     }
+    // اختيار المعلّم (درس المفردة ونوعها) ملزِم كالشبكة
+    if (plan && items.length === plan.length) plan.forEach((x, i) => {
+      const it = items[i];
+      if (x.lesson && String(it?.lesson) !== x.lesson) E.push(`النموذج (${name}) المفردة ${i + 1}: المعلّم اختار لها الدرس ${x.lesson} ووجدتُ ${it?.lesson}.`);
+      if (x.type && it?.type !== x.type) E.push(`النموذج (${name}) المفردة ${i + 1}: المعلّم اختار لها النوع ${x.type} ووجدتُ ${it?.type}.`);
+    });
     if (kind === "quiz") {
       const pat = items.map((x) => x?.marks).sort().join("+");
       if (!["1+2+2", "1+1+3", "2+3"].includes(pat)) E.push(`النموذج (${name}): توزيع درجات السؤال القصير ${pat}؛ المسموح فقط: ١+٢+٢ أو ١+١+٣ (ثلاث مفردات) أو ٢+٣ (مفردتان).`);
@@ -108,8 +114,8 @@ export function validate(ex: Any, kind: string, grade: number, lessons: string[]
       if (used.size < Math.min(minL, lessons.length)) E.push(`النموذج (${name}): يغطّي ${used.size} دروس فقط؛ وزّع المفردات على الدروس المحدّدة.`);
     }
   };
-  checkForm("أ", A); checkForm("ب", B);
-  if (A.length === B.length) A.forEach((a, i) => {
+  checkForm("أ", A); if (B.length) checkForm("ب", B);
+  if (B.length && A.length === B.length) A.forEach((a, i) => {
     const b = B[i];
     if (cat(a.type) !== cat(b?.type) || a.marks !== b?.marks || a.lesson !== b?.lesson || (a.ao !== b?.ao || a.level !== b?.level))
       E.push(`المفردة ${i + 1}: النموذج (ب) يجب أن يطابق (أ) في النوع والدرجة والدرس والهدف والصعوبة.`);
@@ -118,7 +124,7 @@ export function validate(ex: Any, kind: string, grade: number, lessons: string[]
     if (a.type === "mcq" && b?.type === "mcq" && JSON.stringify(a.choices?.[a.answer]) === JSON.stringify(b.choices?.[b.answer]))
       E.push(`المفردة ${i + 1}: الإجابة الصحيحة نفسها في النموذجين؛ غيّر الأعداد في (ب).`);
   });
-  else E.push("عدد مفردات النموذجين يجب أن يتساوى.");
+  else if (B.length) E.push("عدد مفردات النموذجين يجب أن يتساوى.");
   return E;
 }
 

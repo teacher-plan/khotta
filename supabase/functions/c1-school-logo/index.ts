@@ -73,7 +73,7 @@ Deno.serve(async (req) => {
       const { data: rows } = await admin.from("ai_settings").select("key,value");
       const st: Record<string, string> = {};
       (rows || []).forEach((r: { key: string; value: string }) => { st[r.key] = r.value; });
-      const model = pickVisionModel(st, "roster", "google/gemini-2.5-flash");
+      const model = pickVisionModel(st, "roster", "google/gemini-3.5-flash-lite");
       const system = [
         `أنت أداة تحديد مواقع دقيقة. في الصورة شعار مدرسة «${school.name}» (قد تكون الصورة الشعار وحده، أو ورقة رسمية أو لافتة أو شاشة فيها الشعار مع نصوصٍ أخرى).`,
         "مهمّتك الوحيدة: تحديد المستطيل الذي يحيط بالشعار نفسه بإحكام — الرمز/الختم/الرسم، ومعه اسم المدرسة فقط إن كان جزءاً مرسوماً من الشعار ملتصقاً به.",

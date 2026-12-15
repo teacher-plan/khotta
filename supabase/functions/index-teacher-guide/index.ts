@@ -8,6 +8,8 @@
 // الأسرار: OPENROUTER_API_KEY
 // ════════════════════════════════════════════════════════════════
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { isServiceRoleRequest } from "../_shared/adminGuard.ts";
+import { r2PublicUrl } from "../_shared/r2.ts";
 import { parseAiJson } from "../_shared/aiJson.ts";
 import { orFetch, ensureVision, orErrCode } from "../_shared/ai.ts";
 
@@ -49,10 +51,14 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
-    const jwt = authHeader.replace("Bearer ", "");
-    const { data: { user }, error: userErr } = await admin.auth.getUser(jwt);
-    if (userErr || !user) return json({ error: "unauthorized" }, 401);
-    if ((user.email || "").toLowerCase() !== ADMIN_EMAIL) return json({ error: "forbidden" }, 403);
+    // المشرف، أو سير عمل الاستيراد بمفتاح الخدمة (فهرسة أدلة الفصل الثاني آلياً)
+    // مفتاح الخدمة لم يعد يكفي (٧ ديسمبر): الفهرسة تستهلك رصيد الذكاء فلا تُشغَّل إلا من لوحة الإدارة بيد المشرف
+    {
+      const jwt = authHeader.replace("Bearer ", "");
+      const { data: { user }, error: userErr } = await admin.auth.getUser(jwt);
+      if (userErr || !user) return json({ error: "unauthorized" }, 401);
+      if ((user.email || "").toLowerCase() !== ADMIN_EMAIL) return json({ error: "forbidden" }, 403);
+    }
 
     const apiKey = Deno.env.get("OPENROUTER_API_KEY");
     if (!apiKey) return json({ error: "server_not_configured" }, 500);
@@ -72,6 +78,7 @@ Deno.serve(async (req) => {
       .select("id,unit,lesson,sort,page")
       .eq("semester", guide.semester)
       .eq("grade", guide.grade)
+      .lt("sort", 1000)   // صفوف كتاب النشاط (sort ١٠٠٠+) تكرّر الدروس نفسها: تُطابَق دروس كتاب الطالب وحدها
       .eq("subject", guide.subject)
       .order("sort", { ascending: true });
     if (cErr || !curRows || !curRows.length) {
@@ -82,9 +89,9 @@ Deno.serve(async (req) => {
     const { data: rows } = await admin.from("ai_settings").select("key,value");
     const st: Record<string, string> = {};
     (rows || []).forEach((r: { key: string; value: string }) => { st[r.key] = r.value; });
-    const model = ensureVision(st.model_guide_index || st.vision_model || "google/gemini-2.5-flash", "google/gemini-2.5-flash");
+    const model = ensureVision(st.model_guide_index || st.vision_model || "google/gemini-3.5-flash-lite", "google/gemini-3.5-flash-lite");
 
-    const pub = (sheet: number) => admin.storage.from("library-files").getPublicUrl(`${guide.base_path}/p${sheet}.jpg`).data.publicUrl;
+    const pub = (sheet: number) => r2PublicUrl(`library-files/${guide.base_path}/p${sheet}.jpg`);
 
     const curListText = curRows.map((r: { id: number; unit: string; lesson: string }) => `${r.id}: ${r.unit} — ${r.lesson}`).join("\n");
 

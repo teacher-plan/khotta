@@ -13,6 +13,9 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { takeQuota, refundQuota, logAiCost } from "../_shared/quota.ts";
 import { parseAiJson, requireArray } from "../_shared/aiJson.ts";
 import { orFetch, ensureVision, orErrCode } from "../_shared/ai.ts";
+// deno-lint-ignore no-explicit-any
+type Any = any;
+import { curFor, ensureExtract } from "../_shared/lessonExtract.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -24,6 +27,20 @@ function json(body: unknown, status = 200) {
     status,
     headers: { ...cors, "Content-Type": "application/json" },
   });
+}
+
+// ما تحتاجه اللعبة من المستخلص فقط: الملخّص والمصطلحات والقواعد والأمثلة والتمارين (بلا وصف الأشكال والدليل)
+function gameText(ex: Any, max: number): string {
+  const e = ex.exam || {}, out: string[] = [`ملخّص الدرس:\n${ex.summary || ""}`];
+  const vocab = (e.vocabulary || []).map((v: Any) => `${v.ar || ""}${v.def ? ": " + v.def : ""}`).filter(Boolean);
+  if (vocab.length) out.push("المصطلحات:\n" + vocab.join("\n"));
+  if ((e.rules || []).length) out.push("القواعد:\n" + e.rules.join("\n"));
+  const we = (e.worked_examples || []).map((w: Any) => `${w.problem || ""} ← ${w.answer || ""}`);
+  if (we.length) out.push("أمثلة محلولة:\n" + we.join("\n"));
+  const exs = (e.exercises || []).map((x: Any) => [x.text, ...(x.parts || [])].filter(Boolean).join(" ") + (x.answer ? ` (الإجابة: ${x.answer})` : ""));
+  if (exs.length) out.push("تمارين الكتاب:\n" + exs.join("\n"));
+  if ((e.pitfalls || []).length) out.push("أخطاء شائعة:\n" + e.pitfalls.join("\n"));
+  return out.join("\n\n").slice(0, max);
 }
 
 Deno.serve(async (req) => {
@@ -48,7 +65,9 @@ Deno.serve(async (req) => {
     if (st.generator_enabled === "0") return json({ error: "disabled" }, 403);
 
     // ⛔ حصة الاستخدام الشهرية — تُفرض على الخادم
-    const quota = await takeQuota(admin, user.id, user.email || "", "text", st);
+    const quota = await takeQuota(admin, user.id, user.email || "", "text", st, { feature: "game" });
+    // حدّ الميزة في الباقة (٤ ديسمبر): الرمز يحمل الميزة والحدّ لتسمّيهما رسالة المعلّم
+    if (!quota.ok && quota.error === "feature_limit") return json({ error: `feature_limit:${quota.feature}:${quota.limit}` }, 429);
     // تمييزٌ لازم: fail-closed يعني أنّ عطلاً في القاعدة يمنع التوليد أيضاً —
     // فلو قلنا «نفد رصيدك» لكذبنا على المعلّمة وأرسلناها تشكو رصيداً سليماً.
     if (!quota.ok) return quota.error === "quota_unavailable"
@@ -76,14 +95,29 @@ Deno.serve(async (req) => {
       "متقدم": "مستوى الأسئلة: متقدّم — تحدٍّ للمتفوّقين: تحليل وربط واستنتاج وخطوات مركّبة.",
     };
     const levelNote = LEVELS[String(b.level || "").trim()] || LEVELS["متوسط"];
-    const images: string[] = Array.isArray(b.images) ? b.images.slice(0, 12) : [];
-    const bookContext = String(b.bookContext || "").slice(0, 4000);
+    // لا صور أبداً (قرار ٦ ديسمبر): المرجع «مستخلص الدرس» وحده، والصور تُقرأ مرّة واحدة عند بنائه
+    const images: string[] = [];
+    let bookContext = String(b.bookContext || "").slice(0, 4000);
     if (!lessonNames.length) return json({ error: "no_lessons" }, 400);
+    {
+      const exs = await Promise.all(lessonNames.slice(0, 3).map(async (ln: string) => {
+        const cur = await curFor(admin, grade, subject, String(b.unit || ""), ln, b.semester ? String(b.semester) : undefined).catch(() => null);
+        if (!cur) return "";
+        // السرعة (٧ ديسمبر): إن لم يُبنَ المستخلص بعد وأرسلت الواجهة ملخّص الدرس، لا ننتظر بناءه أكثر
+        // من ١٢ ثانية — يكمل في الخلفية للمرّة القادمة — ونُرسل للنموذج نسخة مختصرة تكفي اللعبة
+        const build = ensureExtract(admin, st, apiKey, cur, { grade, subject, userId: user.id }).catch(() => null);
+        (globalThis as Any).EdgeRuntime?.waitUntil?.(build);
+        const ex = await Promise.race([build, new Promise<null>((res) => setTimeout(() => res(null), bookContext ? 12_000 : 75_000))]);
+        return ex ? `══ ${ln}\n` + gameText(ex, Math.floor(9000 / Math.min(3, lessonNames.length))) : "";
+      }));
+      const t = exs.filter(Boolean).join("\n\n");
+      if (t) bookContext = t;
+    }
 
     // مع صفحات الكتاب: نموذج رؤية مضمون دائماً (ai_model قد يكون نصياً فيُسقط الصور بصمت)
     const model = images.length
-      ? ensureVision(st.model_game_vision || st.vision_model || "google/gemini-2.5-flash", "google/gemini-2.5-flash")
-      : (st.model_game || st.ai_model || "google/gemini-2.5-flash");
+      ? ensureVision(st.model_game_vision || st.vision_model || "google/gemini-3.5-flash-lite", "google/gemini-3.5-flash-lite")
+      : (st.model_game || st.ai_model || "google/gemini-3.5-flash-lite");
 
     const gradeNum = parseInt(grade) || 0;
     const age = gradeNum ? gradeNum + 6 : 0;
@@ -118,7 +152,7 @@ Deno.serve(async (req) => {
       "أنت معلم خبير في سلطنة عُمان (منهج كامبردج) تعدّ محتوى لعبة صفية تعليمية ممتعة.",
       age ? `أعمار الطلاب: ${age} سنوات تقريباً (الصف ${grade}) — لغة وأمثلة تناسب هذا العمر تماماً.` : "",
       bookContext
-        ? `ملخص فعلي لمحتوى هذا الدرس من كتاب الطالب المعتمد — ابنِ المحتوى منه حصراً (لا من معرفة عامة):\n${bookContext}`
+        ? `مستخلص هذا الدرس من كتاب الطالب وكتاب النشاط ودليل المعلم المعتمدة — ابنِ المحتوى منه حصراً (لا من معرفة عامة):\n${bookContext}`
         : images.length
         ? "الصور المرفقة صفحات هذا الدرس من كتاب الطالب المعتمد — ابنِ المحتوى من مفاهيمها وأمثلتها الفعلية حصراً."
         : "لا صور مرفقة من الكتاب — بناءً على خبرتك بمنهج كامبردج المعتمد في سلطنة عُمان لهذا الصف والمادة، توقّع المحتوى الفعلي المرجّح لهذا الدرس تحديداً (لا محتوى عام) واستخدمه مباشرة بثقة.",

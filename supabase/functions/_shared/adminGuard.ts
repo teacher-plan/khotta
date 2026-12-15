@@ -9,18 +9,38 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-export function isServiceRoleRequest(req: Request): boolean {
+// ١٥ ديسمبر (تقرير الفحص): كان فرع الادعاء يقبل أي رمزٍ مكتوبٍ فيه role=service_role
+// دون التحقّق من توقيعه — فرمزٌ مزوَّر يكفي إن كان تحقّق JWT مطفأً على الدالة. الآن:
+// المطابقة الحرفية لمفتاح الخدمة أولاً، وإلا نتحقّق من توقيع الرمز عند Supabase نفسها
+// (PostgREST يرفض التوقيع المزوَّر بـ401) مرّةً واحدة لكل رمز، مع ذاكرةٍ قصيرة.
+const _verified = new Map<string, number>();
+export async function isServiceRoleRequest(req: Request): Promise<boolean> {
   const svc = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
   const auth = (req.headers.get("Authorization") || "").replace("Bearer ", "").trim();
   if (!auth) return false;
   if (svc && auth === svc) return true;
+  let role = "";
   try {
     const [, payload] = auth.split(".");
     if (!payload) return false;
     const claims = JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/")));
-    // التحقّق من أنه كائنٌ فعلاً: JSON.parse("null") و‎parse("5")‎ يمرّان
-    // ثم يرمي الوصولُ إلى الخاصية — والرمي داخل حارسٍ يعني ٥٠٠ لا ٤٠١.
-    return !!claims && typeof claims === "object" && claims.role === "service_role";
+    if (!claims || typeof claims !== "object") return false;
+    role = claims.role;
+  } catch {
+    return false;
+  }
+  if (role !== "service_role") return false;
+  const now = Date.now(), exp = _verified.get(auth);
+  if (exp && exp > now) return true;
+  try {
+    const base = Deno.env.get("SUPABASE_URL") || "";
+    const r = await fetch(`${base}/rest/v1/`, { headers: { apikey: auth, Authorization: `Bearer ${auth}` } });
+    await r.body?.cancel();
+    if (r.status === 401 || r.status === 403) return false;
+    if (!r.ok) return false;
+    if (_verified.size > 50) _verified.clear();
+    _verified.set(auth, now + 10 * 60 * 1000);
+    return true;
   } catch {
     return false;
   }
@@ -47,7 +67,7 @@ export function unauthorized(cors: Record<string, string>): Response {
 export interface OpsAuth { ok: boolean; isService: boolean; userId?: string; email?: string }
 
 export async function authorizeOps(req: Request): Promise<OpsAuth> {
-  if (isServiceRoleRequest(req)) return { ok: true, isService: true };
+  if (await isServiceRoleRequest(req)) return { ok: true, isService: true };
   const authHeader = req.headers.get("Authorization");
   if (!authHeader) return { ok: false, isService: false };
   try {
