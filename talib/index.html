@@ -367,7 +367,8 @@ function ready(L){
   $('p-title').textContent=ar(L.lesson);
   P.i=-1;renderProg();
   $('start').classList.remove('hidden');
-  $('start-sub').textContent=VOICE||!('speechSynthesis' in window)?'شغّل الصوت لتسمع الشرح':'لا يوجد صوت عربي في جهازك، فستظهر الكلمات مكتوبة';
+  $('start-sub').textContent='شغّل الصوت لتسمع الشرح';
+  voiceUrl(0);voiceUrl(1);
   updCtl();
 }
 async function startLesson(id){
@@ -407,25 +408,49 @@ function updCtl(){
   $('c-mute').setAttribute('aria-pressed',P.mute);$('c-wave').style.display=P.mute?'none':'';
   $('c-speed').textContent=P.rate===1?'١×':P.rate===1.25?'١٫٢٥×':'٠٫٨×';
 }
-function stopAll(){P.tok++;P.playing=false;P.waiting=false;try{speechSynthesis.cancel();}catch(_){} $('pen').classList.remove('on');}
+function stopAll(){P.tok++;P.playing=false;P.waiting=false;try{speechSynthesis.cancel();}catch(_){} try{AUD.pause();}catch(_){} $('pen').classList.remove('on');}
 
-function speak(text,tok){
-  return new Promise(res=>{
+// صوت ElevenLabs («أحمد»): رابط تسجيل كل خطوة من الخادم (يُولَّد مرة ويُحفظ)، والخطوة التالية تُجلب مسبقاً.
+// إن تعذّر (لا رصيد، لا اتصال) يعود الشرح إلى صوت الجهاز تلقائياً.
+const AUD=new Audio();AUD.preload='auto';
+const VC=new Map();
+function voiceUrl(i){
+  const L=P.L;if(!L||!L.steps[i]||!L.steps[i].say)return Promise.resolve(null);
+  const k=(L.id||('q'+L.lesson))+':'+i;
+  if(!VC.has(k))VC.set(k,api(L.id?{action:'tts',id:+L.id,i}:{action:'tts',text:L.steps[i].say}).then(j=>j.url||null).catch(()=>null));
+  return VC.get(k);
+}
+function speakDevice(text,tok,res){
+  const est=estMs(text);
+  if(!VOICE){const t0=Date.now();const iv=setInterval(()=>{if(tok!==P.tok||Date.now()-t0>=est){clearInterval(iv);res();}},120);return;}
+  try{speechSynthesis.cancel();}catch(_){}
+  const u=new SpeechSynthesisUtterance(text);u.voice=VOICE;u.lang=VOICE.lang;u.rate=0.95*P.rate;
+  let done=false;const fin=()=>{if(!done){done=true;res();}};
+  u.onend=fin;u.onerror=fin;
+  setTimeout(fin,est*1.9+1500);   // احتياط: بعض المتصفّحات لا تُطلق onend
+  speechSynthesis.speak(u);
+}
+function speak(text,tok,i){
+  return new Promise(async res=>{
     const est=estMs(text);
-    if(P.mute||!VOICE){const t0=Date.now();const iv=setInterval(()=>{if(tok!==P.tok||Date.now()-t0>=est){clearInterval(iv);res();}},120);return;}
-    try{speechSynthesis.cancel();}catch(_){}
-    const u=new SpeechSynthesisUtterance(text);u.voice=VOICE;u.lang=VOICE.lang;u.rate=0.95*P.rate;
-    let done=false;const fin=()=>{if(!done){done=true;res();}};
-    u.onend=fin;u.onerror=fin;
-    setTimeout(fin,est*1.9+1500);   // احتياط: بعض المتصفّحات لا تُطلق onend
-    speechSynthesis.speak(u);
+    if(P.mute){const t0=Date.now();const iv=setInterval(()=>{if(tok!==P.tok||Date.now()-t0>=est){clearInterval(iv);res();}},120);return;}
+    const url=await Promise.race([voiceUrl(i),sleep(25000).then(()=>null)]);
+    if(tok!==P.tok)return res();
+    voiceUrl(i+1);   // جلبٌ مسبق للخطوة التالية
+    if(!url)return speakDevice(text,tok,res);
+    let done=false;const fin=()=>{if(!done){done=true;AUD.onended=AUD.onerror=null;res();}};
+    AUD.onended=fin;AUD.onerror=()=>{if(!done){done=true;speakDevice(text,tok,res);}};
+    AUD.src=url;AUD.playbackRate=P.rate;
+    AUD.play().catch(()=>{if(!done){done=true;speakDevice(text,tok,res);}});
+    const guard=setInterval(()=>{if(tok!==P.tok){clearInterval(guard);fin();}else if(done)clearInterval(guard);},200);
+    setTimeout(fin,Math.max(est*3,20000));
   });
 }
 
 async function runStep(i,tok){
   const st=P.L.steps[i];P.i=i;renderProg(0);updCtl();setCap(st.say);
   const total=estMs(st.say);
-  const spoken=speak(st.say,tok);
+  const spoken=speak(st.say,tok,i);
   const slot=total/Math.max(1,st.ops.length);
   const t0=Date.now();
   const pt=setInterval(()=>{if(tok!==P.tok)return clearInterval(pt);renderProg(Math.min(1,(Date.now()-t0)/total));},150);
@@ -590,12 +615,12 @@ function drawOp(op,anim,dur){
 }
 
 /* ── الأزرار ── */
-$('start-btn').onclick=()=>{try{speechSynthesis&&speechSynthesis.getVoices();}catch(_){} play(0);};
+$('start-btn').onclick=()=>{try{speechSynthesis&&speechSynthesis.getVoices();}catch(_){} try{AUD.src='data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU4Ljc2LjEwMAAAAAAAAAAAAAAA//tQAAAAAAAAAAAAAAAAAAAAAAAASW5mbwAAAA8AAAACAAABhgC7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7//////////////////////////////////////////////////////////////////8AAAAATGF2YzU4LjEzAAAAAAAAAAAAAAAAJAAAAAAAAAAAAYYoRBqpAAAAAAD/+xBkAA/wAABpAAAACAAADSAAAAEAAAGkAAAAIAAANIAAAARMQU1FMy4xMDBVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV';AUD.play().catch(()=>{});}catch(_){} play(0);};
 $('c-play').onclick=togglePlay;
 $('c-next').onclick=()=>{if(P.L&&P.i<P.L.steps.length-1)play(P.i+1);};
 $('c-prev').onclick=()=>{if(P.i>0)play(P.i-1);};
-$('c-mute').onclick=()=>{P.mute=!P.mute;if(P.mute){try{speechSynthesis.cancel();}catch(_){}}updCtl();};
-$('c-speed').onclick=()=>{P.rate=P.rate===1?1.25:P.rate===1.25?0.8:1;updCtl();};
+$('c-mute').onclick=()=>{P.mute=!P.mute;if(P.mute){try{speechSynthesis.cancel();}catch(_){} try{AUD.pause();}catch(_){}}updCtl();};
+$('c-speed').onclick=()=>{P.rate=P.rate===1?1.25:P.rate===1.25?0.8:1;try{AUD.playbackRate=P.rate;}catch(_){}updCtl();};
 $('p-back').onclick=()=>{location.hash='';};
 $('p-ask').onclick=openSheet;
 addEventListener('keydown',e=>{
