@@ -85,6 +85,13 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--marker);outline-off
 .w{animation:wr var(--d,900ms) linear both}
 @keyframes wr{from{clip-path:inset(0 0 0 100%)}to{clip-path:inset(0 0 0 0)}}
 .w-ltr{animation:wrl var(--d,900ms) linear both}
+/* الكتابة بالقلم: كل كلمة تُكتب من اليمين بسرعة يدٍ ثابتة، سطراً بعد سطر */
+.wd{display:inline-block}
+.writing{animation:fin .25s ease-out both}
+@keyframes fin{from{opacity:0}to{opacity:1}}
+.writing .wd{clip-path:inset(-20% -4% -30% 104%)}
+.b-title::after{transition:clip-path .55s ease-out}
+.writing .b-title::after{clip-path:inset(0 0 0 100%)}
 @keyframes wrl{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
 .b-title{font-family:'IBM Plex Sans Arabic',sans-serif;font-weight:700;font-size:clamp(30px,8vw,46px);line-height:1.45;color:var(--ink);display:inline-block}
 .b-title::after{content:"";display:block;height:6px;margin-top:2px;border-radius:6px;background:var(--marker);opacity:.75;transform:skewX(-14deg)}
@@ -167,7 +174,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--marker);outline-off
   .stage{padding:16px 16px 0}.board{inset:16px 16px 0}
   .b-text{font-size:22px}.b-math{font-size:30px}
 }
-@media (prefers-reduced-motion:reduce){.w,.w-ltr{animation-duration:1ms!important}.board{scroll-behavior:auto}.pen{display:none}}
+@media (prefers-reduced-motion:reduce){.w,.w-ltr{animation-duration:1ms!important}.writing .wd,.writing .b-title::after{clip-path:none!important}.board{scroll-behavior:auto}.pen{display:none}}
 </style>
 </head>
 <body>
@@ -424,8 +431,9 @@ async function runStep(i,tok){
   const pt=setInterval(()=>{if(tok!==P.tok)return clearInterval(pt);renderProg(Math.min(1,(Date.now()-t0)/total));},150);
   for(const op of st.ops){
     if(tok!==P.tok){clearInterval(pt);return;}
-    const el=drawOp(op,true,Math.min(slot*.75,2600));
-    if(el)await writeIn(el,Math.min(slot*.75,2600),tok);
+    const wd=Math.min(slot*.85,4200);
+    const el=drawOp(op,true,wd);
+    if(el)await writeIn(el,wd,tok);
     await sleep(Math.max(150,slot*.25));
   }
   await spoken;clearInterval(pt);
@@ -469,6 +477,7 @@ function togglePlay(){
 function camera(el){const b=$('board');const top=el.offsetTop-b.clientHeight*.32;b.scrollTo({top:Math.max(0,top),behavior:reduce?'auto':'smooth'});}
 async function writeIn(el,dur,tok){
   camera(el);
+  if(el.classList.contains('writing'))return penWrite(el,dur,tok);
   if(reduce)return;
   const pen=$('pen'),c=$('content');
   const r=el.getBoundingClientRect(),cr=c.getBoundingClientRect();
@@ -482,16 +491,71 @@ async function writeIn(el,dur,tok){
   if(tok===P.tok)pen.classList.remove('on');
 }
 
+
+// يقسم نصّ العنصر إلى كلمات (الكسر والرقم الدوري وحدة واحدة) ليكتبها القلم واحدةً واحدة
+function wordify(root){
+  root.querySelectorAll('.fr,.rec').forEach(a=>a.classList.add('wd'));
+  const tw=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),nodes=[];
+  while(tw.nextNode())nodes.push(tw.currentNode);
+  nodes.forEach(n=>{
+    if(n.parentElement.closest('.wd'))return;
+    const parts=n.data.split(/(\s+)/);if(!n.data.trim())return;
+    const f=document.createDocumentFragment();
+    parts.forEach(t=>{if(!t)return;if(/^\s+$/.test(t))f.appendChild(document.createTextNode(t));else{const sp=document.createElement('span');sp.className='wd';sp.textContent=t;f.appendChild(sp);}});
+    n.replaceWith(f);
+  });
+  return [...root.querySelectorAll('.wd')].filter(w=>!w.parentElement.closest('.wd'));
+}
+// القلم يكتب الكلمات بالترتيب: سرعة ثابتة، اهتزاز خفيف، رفعٌ قصير بين الكلمات وانتقالٌ إلى أول السطر التالي
+async function penWrite(el,dur,tok){
+  const words=wordify(el);
+  const done=()=>{el.classList.remove('writing');};
+  if(reduce||!words.length){done();return;}
+  await sleep(120);if(tok!==P.tok){done();return;}
+  const pen=$('pen'),c=$('content'),cr=c.getBoundingClientRect();
+  const R=words.map(w=>{const r=w.getBoundingClientRect();return{w,x1:r.right-cr.right,x0:r.left-cr.right,top:r.top-cr.top,h:r.height,wd:Math.max(4,r.width)};});
+  const GAP=70,LINE=190;
+  let lines=0;R.forEach((r,i)=>{r.nl=i>0&&Math.abs(r.top-R[i-1].top)>r.h*.5;if(r.nl)lines++;});
+  const totalW=R.reduce((a,r)=>a+r.wd,0);
+  const pauses=(R.length-1)*GAP+lines*(LINE-GAP);
+  const writeT=Math.max(350,Math.min(dur-pauses,totalW/0.22));   // لا أسرع من يدٍ حقيقية ولا أبطأ ممّا يلزم
+  const v=totalW/writeT;
+  // الجدول الزمني وإطارات القلم (رأس القلم عند ‎(5,29)‎ من مربعه 34×34، ومربعه ملتصق بيمين المحتوى)
+  const TX=x=>x+29,TY=y=>y-29;
+  let t=0;const kf=[];const push=(x,y,rot)=>kf.push({t,transform:`translate(${TX(x)}px,${TY(y)}px) rotate(${rot||0}deg)`});
+  R.forEach((r,i)=>{
+    const base=r.top+r.h*.74;
+    if(i>0){
+      const p=R[i-1],pb=p.top+p.h*.74;
+      if(r.nl){t+=LINE*.45;push((p.x0+r.x1)/2,Math.min(pb,base)-14,-6);t+=LINE*.55;}
+      else{t+=GAP*.5;push((p.x0+r.x1)/2,base-7,-3);t+=GAP*.5;}
+    }
+    r.t0=t;r.d=r.wd/v;
+    const n=Math.max(2,Math.round(r.wd/12));
+    for(let k=0;k<=n;k++){const q=k/n;t=r.t0+r.d*q;push(r.x1-r.wd*q,base+Math.sin(q*Math.PI*n*.9)*2.2,Math.sin(q*7)*3);}
+    t=r.t0+r.d;
+  });
+  const T=Math.max(1,t);
+  const frames=kf.map(f=>({transform:f.transform,offset:Math.min(1,f.t/T)}));
+  for(let i=1;i<frames.length;i++)if(frames[i].offset<frames[i-1].offset)frames[i].offset=frames[i-1].offset;
+  pen.getAnimations().forEach(a=>a.cancel());
+  pen.style.transform=kf[0].transform;pen.classList.add('on');
+  pen.animate(frames,{duration:T,easing:'linear',fill:'forwards'});
+  R.forEach(r=>r.w.animate([{clipPath:'inset(-20% -4% -30% 104%)'},{clipPath:'inset(-20% -4% -30% -4%)'}],{duration:r.d,delay:r.t0,easing:'cubic-bezier(.35,.05,.6,1)',fill:'forwards'}));
+  await sleep(T+60);
+  done();
+  if(tok===P.tok)pen.classList.remove('on');
+}
 /* ── رسم العناصر ── */
 // «[3/4]» كسرٌ مكدّس، و«{6}» رقمٌ دوريّ بنقطة فوقه؛ والأرقام كلها تُكتب بالهندية كما في الكتاب
 function rich(t){
   return esc(t).replace(/\[([^\]\/]+)\/([^\]]+)\]/g,(_,a,b)=>`<span class="fr"><span>${ar(a)}</span><span>${ar(b)}</span></span>`)
-    .replace(/\{(\d)\}/g,(_,d)=>`<span class="rec">${ar(d)}</span>`).replace(/(\d)\.(?=\d|<span class="rec")/g,'$1٫').replace(/(?<![\w"=-])\d+/g,m=>ar(m));
+    .replace(/\{(\d)\}/g,(_,d)=>`<span class="rec">${ar(d)}</span>`).replace(/(\d)\.(?=\d|<span class="rec")/g,'$1٫').replace(/(?<![\w"=])\d+/g,m=>ar(m));
 }
 function mathRow(t){return t.split(/\s+/).filter(Boolean).map(tok=>/^[=<>÷×+−-]$/.test(tok)?`<span class="op">${tok==='<'?'&lt;':tok==='>'?'&gt;':tok}</span>`:`<span>${rich(tok)}</span>`).join('');}
 function drawOp(op,anim,dur){
   const c=$('content');const el=document.createElement('div');el.className='el';
-  const W=(cls)=>{if(anim){el.classList.add(cls||'w');el.style.setProperty('--d',Math.round(dur)+'ms');}};
+  const W=(cls)=>{if(anim){if(!cls){el.classList.add('writing');return;}el.classList.add(cls);el.style.setProperty('--d',Math.round(dur)+'ms');}};
   switch(op.t){
     case 'title':el.innerHTML=`<span class="b-title${op.small?' small':''}">${rich(op.text)}</span>`;W();break;
     case 'text':el.innerHTML=`<div class="b-text${op.muted?' muted':''}">${rich(op.text)}</div>`;W();break;
@@ -507,7 +571,7 @@ function drawOp(op,anim,dur){
       const parts=Array.from({length:n},(_,j)=>`<rect class="p${n-1-j<k?' f':''}" x="${j*w+1}" y="4" width="${w-2}" height="44" rx="3" data-s="${n-1-j<k?1:0}" data-o="${n-1-j}"></rect>`).join('');
       el.innerHTML=`<div class="b-bar"><span class="lab${op.color==='blue'?' c-blue':''}">${rich(op.label)}</span><svg viewBox="0 0 400 52" preserveAspectRatio="none" role="img" aria-label="شريط مقسوم ${ar(n)} أجزاء مظلّل منها ${ar(k)}">${parts}</svg></div>`;
       const rs=[...el.querySelectorAll('rect')];
-      if(anim){W();rs.filter(r=>r.dataset.s==='1').forEach(r=>{const o=+r.dataset.o;setTimeout(()=>{r.style.fill=col;},dur*.55+o*Math.min(160,dur*.4/k));});}
+      if(anim){W('w');rs.filter(r=>r.dataset.s==='1').forEach(r=>{const o=+r.dataset.o;setTimeout(()=>{r.style.fill=col;},dur*.55+o*Math.min(160,dur*.4/k));});}
       else rs.filter(r=>r.dataset.s==='1').forEach(r=>r.style.fill=col);
       break;}
     case 'line':{
