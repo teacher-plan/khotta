@@ -11,7 +11,12 @@ await p.evaluate(() => window.__fit || null);   // ترقيم صفحات الم�
 const pages = await p.$$('.page');
 const base = path.basename(file, '.html');
 for (let i = 0; i < pages.length; i++) {
-  const over = await pages[i].evaluate(e => e.scrollHeight > e.clientHeight + 1);
+  const over = await pages[i].evaluate(e => {
+    if (e.scrollHeight > e.clientHeight + 1) return true;
+    const f = e.querySelector(':scope > footer'); if (!f) return false;   // محتوى يتداخل مع التذييل
+    const top = f.getBoundingClientRect().top;
+    return [...e.querySelectorAll('.body > *')].some(c => c.getBoundingClientRect().bottom > top + 1);
+  });
   if (over) console.log('OVERFLOW page', i + 1);
   if (PNG) await pages[i].screenshot({ path: path.join(out, `${base}_${i + 1}.png`) });
 }

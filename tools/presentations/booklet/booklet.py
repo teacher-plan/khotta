@@ -139,7 +139,7 @@ def bankt(x, n, q, steps=None, ans=None):
     return re.sub(r'<div class="bqi">.*?</div>', f'<div class="bqt">{q}</div>', h, count=1, flags=re.S)
 
 # ── رموز الأسس والجذور ──
-def P(b, e): return f'{a(b)}<sup class="ex">{a(e)}</sup>'
+def P(b, e): return f'{a(b)}<sup class="pw">{a(e)}</sup>'
 def SQ(x, i=''):
     """الجذر بإشارته المقلوبة كما في الكتاب (من اليمين)؛ i دليل الجذر (٣ للتكعيبي)"""
     return f'<span class="rt">{f"<sup class=ri>{a(i)}</sup>" if i else ""}<span class="rs">√</span><span class="ov">{a(x)}</span></span>'
