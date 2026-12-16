@@ -261,3 +261,94 @@ def chain(units, factors, title=''):
     for f, u in zip(factors, units[1:]):
         cells += f'<div class="ch-a"><span class="dv">÷ {a(f)} ←</span><span class="ml">→ × {a(f)}</span></div><div class="ch-u">{u}</div>'
     return f'<div class="chain">{f"<b>{title}</b>" if title else ""}<div class="ch-r">{cells}</div></div>'
+
+# ── رسوم الوحدة الخامسة: الزوايا ──
+import math as _m
+def AN(p, v, q, ref=False):
+    """اسم الزاوية بثلاثة أحرف كما في الكتاب: (ب أ̂ ج)، والرأس في الوسط تعلوه علامة"""
+    return f'<span class="an">({p} <span class="hat">{v}</span> {q}){" المنعكسة" if ref else ""}</span>'
+def AV(v): return f'<span class="an">(<span class="hat">{v}</span>)</span>'
+DEG = lambda x: f'{a(x)}°'
+def _pt(r, t): return r * _m.cos(_m.radians(t)), -r * _m.sin(_m.radians(t))
+def _txt(x, y, t, sz=13, col='#1E1B18', w=700):
+    return (f'<foreignObject x="{x-30:.1f}" y="{y-sz*0.85:.1f}" width="60" height="{sz*1.7:.1f}"><div xmlns="http://www.w3.org/1999/xhtml" '
+            f'style="font:{w} {sz}px Cairo,sans-serif;color:{col};text-align:center;line-height:{sz*1.7:.1f}px;direction:rtl;white-space:nowrap">{t}</div></foreignObject>')
+def ang(deg, base=0, w=150, lab='', pts=None, R=54):
+    """زاوية رأسها في المركز: ضلع عند الاتجاه base وآخر عند base+deg (عكس عقارب الساعة).
+    lab: النص داخل القوس (مثل قياسها)، pts: (رأس، طرف الضلع الأول، طرف الضلع الثاني) أسماء نقاط."""
+    x1, y1 = _pt(R, base); x2, y2 = _pt(R, base + deg)
+    s = f'<line x1="0" y1="0" x2="{x1:.1f}" y2="{y1:.1f}"/><line x1="0" y1="0" x2="{x2:.1f}" y2="{y2:.1f}"/>'
+    if deg == 90:
+        c = 9; ax, ay = _pt(c, base); bx, by = _pt(c, base + 90); cx, cy = ax + bx, ay + by
+        s += f'<path d="M{ax:.1f} {ay:.1f} L{cx:.1f} {cy:.1f} L{bx:.1f} {by:.1f}" fill="none" stroke-width="1.6"/>'
+    else:
+        r = 13 if deg > 180 else 16
+        ax, ay = _pt(r, base); bx, by = _pt(r, base + deg)
+        s += f'<path d="M{ax:.1f} {ay:.1f} A{r} {r} 0 {1 if deg > 180 else 0} 0 {bx:.1f} {by:.1f}" fill="none" stroke="#EC5B4F" stroke-width="2.2"/>'
+    if lab:
+        lx, ly = _pt(28 if deg > 180 else 33 if deg >= 50 else 42, base + deg / 2)
+        s += _txt(lx, ly, lab, 12)
+    if pts:
+        for nm, (px, py) in zip(pts, [(0, 0), _pt(R + 9, base), _pt(R + 9, base + deg)]):
+            if nm:
+                if (px, py) == (0, 0): px, py = _pt(11, base + deg / 2 + 180)
+                s += _txt(px, py, nm, 13, '#26408B')
+    return f'<svg class="geo" viewBox="-62 -62 124 124" width="{w}" height="{w}"><g stroke="#1E1B18" stroke-width="2.4" stroke-linecap="round">{s}</g></svg>'
+def parl(labs='أبجدهوزح', vals=None, w=300, tilt=62, hl=()):
+    """خطّان متوازيان أفقيان يقطعهما قاطع مائل. labs ثمانية أسماء: عند التقاطع العلوي (فوق‑يمين، فوق‑يسار، تحت‑يسار، تحت‑يمين)
+    ثم السفلي بالترتيب نفسه. vals قاموس {فهرس: نص} يحلّ محلّ الاسم، hl فهارس تُلوَّن."""
+    W, H = 260, 170; y1, y2 = 50, 120; cx = 130
+    dx = (y2 - y1) / _m.tan(_m.radians(tilt))
+    X1, X2 = cx + dx / 2, cx - dx / 2
+    arrow = lambda y: f'<path d="M{W-28} {y-5} L{W-20} {y} L{W-28} {y+5}" fill="none"/>'
+    s = f'<line x1="14" y1="{y1}" x2="{W-14}" y2="{y1}"/><line x1="14" y1="{y2}" x2="{W-14}" y2="{y2}"/>{arrow(y1)}{arrow(y2)}'
+    e = dx * 40 / (y2 - y1); s += f'<line x1="{X1 + e:.1f}" y1="{y1 - 40}" x2="{X2 - e:.1f}" y2="{y2 + 40}"/>'
+    d = _m.radians(tilt); ux, uy = _m.cos(d), -_m.sin(d)   # اتجاه القاطع نحو الأعلى
+    out = ''
+    for k, (X, Y) in enumerate([(X1, y1), (X2, y2)]):
+        # منصّفات الزوايا الأربع: فوق‑يمين، فوق‑يسار، تحت‑يسار، تحت‑يمين
+        dirs = [tilt / 2, (180 + tilt) / 2, 180 + tilt / 2, (360 + 180 + tilt) / 2]
+        for j, th in enumerate(dirs):
+            i = k * 4 + j; px, py = _pt(21, th)
+            txt = (vals or {}).get(i, labs[i])
+            col = '#EC5B4F' if i in hl else '#26408B'
+            out += _txt(X + px, Y + py, txt, 13 if len(txt) > 2 else 15, col)
+    return f'<svg class="geo" viewBox="0 0 {W} {H}" width="{w}" height="{w*H/W:.0f}"><g stroke="#1E1B18" stroke-width="2.4" stroke-linecap="round" fill="none">{s}</g>{out}</svg>'
+def cross(deg=40, labs=('أ', 'ب', 'ج', 'د'), w=170, right=False):
+    """خطّان متقاطعان بزاوية deg؛ labs بالترتيب: يمين، أعلى، يسار، أسفل (الزاوية الأولى بين الخطين من اليمين)."""
+    R = 58; base = -deg / 2
+    s = ''
+    for t in (base, base + deg):
+        x1, y1 = _pt(R, t); x2, y2 = _pt(R, t + 180)
+        s += f'<line x1="{x1:.1f}" y1="{y1:.1f}" x2="{x2:.1f}" y2="{y2:.1f}"/>'
+    if right:
+        ax, ay = _pt(10, base); bx, by = _pt(10, base + 90)
+        s += f'<path d="M{ax:.1f} {ay:.1f} L{ax+bx:.1f} {ay+by:.1f} L{bx:.1f} {by:.1f}" fill="none" stroke-width="1.6"/>'
+    out = ''
+    mids = [0, 90, 180, 270]
+    for lab, m in zip(labs, mids):
+        r = 22 if m in (0, 180) and deg < 60 else 20
+        x, y = _pt(r + (8 if m in (0, 180) and deg < 50 else 0), m)
+        if lab: out += _txt(x, y, lab, 12, '#26408B')
+    return f'<svg class="geo" viewBox="-62 -50 124 100" width="{w}" height="{w*100/124:.0f}"><g stroke="#1E1B18" stroke-width="2.4" stroke-linecap="round" fill="none">{s}</g>{out}</svg>'
+
+def tri(A, B, C, labs=('', '', ''), w=200, names=None):
+    """مثلث بزواياه: يُرسم من القياسات A (يسار القاعدة) وB (يمينها) وC (الرأس العلوي)، والتسميات بالترتيب نفسه."""
+    import math
+    L = 180; ax, ay = 10, 100; bx, by = ax + L, 100
+    t = math.tan(math.radians(A)); u = math.tan(math.radians(B))
+    cx = ax + L * u / (t + u); cy = ay - (cx - ax) * t
+    pts = [(ax, ay), (bx, by), (cx, cy)]
+    s = f'<path d="M{ax} {ay} L{bx} {by} L{cx:.1f} {cy:.1f} Z" fill="#fff" stroke="#1E1B18" stroke-width="2.4" stroke-linejoin="round"/>'
+    gx, gy = (ax + bx + cx) / 3, (ay + by + cy) / 3
+    for (px, py), lab in zip(pts, labs):
+        if lab:
+            k = 0.36 if (px, py) != (cx, cy) else 0.42
+            s += _txt(px + (gx - px) * k, py + (gy - py) * k, lab, 12)
+    for (px, py), nm in zip(pts, names or ()):
+        if nm: s += _txt(px + (px - gx) * 0.12, py + (py - gy) * 0.16, nm, 13, '#26408B')
+    top = min(cy, 0) - 14
+    return f'<svg class="geo" viewBox="0 {top:.0f} 200 {112 - top:.0f}" width="{w}" height="{w * (112 - top) / 200:.0f}">{s}</svg>'
+def RAYS(n, w=58, R=52):
+    s = ''.join(f'<line x1="0" y1="0" x2="{_pt(R, 90 + k * 360 / n)[0]:.1f}" y2="{_pt(R, 90 + k * 360 / n)[1]:.1f}"/>' for k in range(n))
+    return f'<svg class="geo" viewBox="-60 -60 120 120" width="{w}" height="{w}"><g stroke="#1E1B18" stroke-width="2.6" stroke-linecap="round">{s}</g><circle r="14" fill="none" stroke="#EC5B4F" stroke-width="2.2"/></svg>'
