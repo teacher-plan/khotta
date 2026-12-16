@@ -11,6 +11,7 @@ import re as _re
 def a(s):
     s = _re.sub(r'(?<=\d)\.(?=\d|$)', '٫', str(s))   # الفاصلة العشرية «٫»
     s = ''.join(AR[int(c)] if c.isdigit() else c for c in s)
+    s = _re.sub(r'[٠-٩][٠-٩٫]*(?: [٠-٩٫]+)+', lambda m: f'<span dir="ltr" style="unicode-bidi:isolate">{m.group(0)}</span>', s)   # الأعداد الكبيرة بمسافات الآلاف
     return s.replace('~', '<sup class="ng">−</sup>')   # العدد السالب كما يكتبه الكتاب: ⁻٣
 
 # ── الرياضيات (من اليمين لليسار، كقالب الملخّص) ──
@@ -21,7 +22,9 @@ def FR(n, d): return f'<span class="fr"><span>{a(n)}</span><span>{a(d)}</span></
 def REC(s, rec):
     """عدد عشري دوري: s الجزء الثابت، rec الرقم المتكرر (تُوضع فوقه نقطة)"""
     return f'<span dir="ltr" style="unicode-bidi:isolate">{a(s)}<span class="rec">{a(rec)}</span></span>'
-def M(*p): return '<span class="m">' + ' '.join(FR(*x) if isinstance(x, tuple) else (f'<span class="mp">{a(x)}</span>' if '~' in str(x) else a(x)) for x in p) + '</span>'
+def M(*p):
+    p = ['&lt;' if x == '<' else '&gt;' if x == '>' else x for x in p]
+    return '<span class="m">' + ' '.join(FR(*x) if isinstance(x, tuple) else (f'<span class="mp">{a(x)}</span>' if '~' in str(x) else a(x)) for x in p) + '</span>'
 def V(t): return f'<b class="v">{t}</b>'
 
 # ── رسوم ──
@@ -204,3 +207,49 @@ def area(k, terms, prods):
     head = ''.join(f'<th>{M(t)}</th>' for t in terms)
     cells = ''.join(f'<td>{M(p)}</td>' for p in prods)
     return f'<table class="area"><tr><th class="c">×</th>{head}</tr><tr><th>{M(k)}</th>{cells}</tr></table>'
+
+# ── الوحدة الثالثة: العمليات الرأسية على الأعداد العشرية ──
+def col(nums, op, res, carry=None, zeros=False):
+    """عملية رأسية بفاصلة عشرية على خط واحد (كالكتاب): nums أعداد نصّية بنقطة عشرية، op العملية، res الناتج.
+       carry نصّ بطول عرض الناتج (حرف لكل خانة، والمسافة خانة فارغة، والفاصلة لا تُعدّ)؛ zeros يُظهر الأصفار المضافة باهتة."""
+    allv = [str(x) for x in nums] + [str(res)]
+    ip = max(len(v.split('.')[0]) for v in allv); fp = max((len(v.split('.')[1]) if '.' in v else 0) for v in allv)
+    def cells(v, cls=''):
+        i, f = (v.split('.') + [''])[:2]
+        out = ['<td></td>'] * (ip - len(i)) + [f'<td class="{cls}">{a(c)}</td>' for c in i]
+        if fp: out += [f'<td class="dp">{"٫" if "." in v or zeros else ""}</td>'] + [f'<td class="{cls}">{a(c)}</td>' for c in f] + [f'<td class="z">{"٠" if zeros else ""}</td>' for _ in range(fp - len(f))]
+        return out
+    rows = ''
+    if carry:
+        cs = list(carry.ljust(ip + fp)); cr = [f'<td>{a(c.strip())}</td>' for c in cs[:ip]] + (['<td class="dp"></td>'] + [f'<td>{a(c.strip())}</td>' for c in cs[ip:]] if fp else [])
+        rows += '<tr class="cr"><td class="op"></td>' + ''.join(cr) + '</tr>'
+    for k, v in enumerate(allv[:-1]):
+        rows += '<tr>' + ''.join(cells(v)) + f'<td class="op">{op if k == len(allv) - 2 else ""}</td></tr>'
+    rows = rows.replace('<tr class="cr"><td class="op"></td>', '<tr class="cr">', 1).replace('</tr>', '<td class="op"></td></tr>', 1) if carry else rows
+    rows += '<tr class="res">' + ''.join(cells(allv[-1], 'd')) + '<td class="op"></td></tr>'
+    return f'<table class="col" dir="ltr">{rows}</table>'
+def sdiv(d, n, q, rem=None):
+    """القسمة المختصرة كالكتاب: d المقسوم عليه، n المقسوم، q الناتج (نصوص بنقطة عشرية).
+       rem قاموس {موضع الحرف في n: الباقي الصغير المكتوب يسار الرقم}."""
+    rem = rem or {}
+    w = max(len(n), len(q))
+    nn = n.rjust(w); qq = q.rjust(w)
+    top = ''.join(f'<td class="{"dp" if c == "." else "d"}">{"٫" if c == "." else a(c.strip())}</td>' for c in qq)
+    off = w - len(n)
+    bot = ''.join(f'<td class="{"dp" if c == "." else ""}">{"٫" if c == "." else (f"<sup class=rm>{a(rem[k - off])}</sup>" if (k - off) in rem else "") + a(c.strip())}</td>' for k, c in enumerate(nn))
+    return f'<table class="sdiv" dir="ltr"><tr><td></td>{top}</tr><tr><td class="dv">{a(d)}</td>{bot}</tr></table>'
+def figs(*items, cap=None):
+    """صفّ رسوم متجاورة مع تسميات اختيارية"""
+    cap = cap or [''] * len(items)
+    return '<div class="figs">' + ''.join(f'<div>{x}{f"<small>{c}</small>" if c else ""}</div>' for x, c in zip(items, cap)) + '</div>'
+def pvt(nums, ni=1, nf=3, hi=(), zeros=False):
+    """جدول القيمة المكانية (يُقرأ من اليسار كالأعداد): ni خانات صحيحة، nf خانات عشرية؛ hi أزواج (صف، عمود) تُلوَّن."""
+    IH = ['آحاد', 'عشرات', 'مئات', 'آلاف'][:ni][::-1]; FH = ['أجزاء من عشرة', 'أجزاء من مئة', 'أجزاء من ألف'][:nf]
+    head = ''.join(f'<th>{h}</th>' for h in IH) + '<th class="dp">٫</th>' + ''.join(f'<th>{h}</th>' for h in FH)
+    body = ''
+    for r, v in enumerate(nums):
+        i, f = (str(v).split('.') + [''])[:2]
+        ci = [''] * (ni - len(i)) + list(i); cf = list(f) + [('٠' if zeros else '')] * (nf - len(f))
+        cs = ci + ['٫'] + cf
+        body += '<tr>' + ''.join(f'<td class="{"hl" if (r, k) in hi else ("dp" if k == ni else "")}{" z" if (k > ni and k - ni - 1 >= len(f) and zeros) else ""}">{a(c)}</td>' for k, c in enumerate(cs)) + '</tr>'
+    return f'<table class="pvt" dir="ltr"><tr>{head}</tr>{body}</table>'
