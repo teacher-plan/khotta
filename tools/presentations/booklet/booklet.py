@@ -96,3 +96,26 @@ class book:
         css = ''.join(open(os.path.join(HERE, f), encoding='utf-8').read() for f in ('fonts4040.css', 'booklet.css', 'theme4040.css'))
         open(out, 'w', encoding='utf-8').write(f'<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>{title}</title><style>{css}</style></head><body>{html}</body></html>')
         print(out)
+
+# ── بنك أسئلة الوزارة، خطوات الحل، الباركود ──
+import base64 as _b64, json as _json
+def IMG(path, cls=''):
+    d = _b64.b64encode(open(os.path.join(HERE, path), 'rb').read()).decode()
+    return f'<img class="{cls}" src="data:image/jpeg;base64,{d}" alt="">'
+GOV = lambda x: '، '.join(t for t in [f"امتحان الفصل الأول {a(x['year'].replace('-', '/'))}", x.get('governorate'), x.get('session')] if t)
+def EB(cid): return {x['id']: x for x in _json.load(open(os.path.join(HERE, f'eb_{cid}.json'), encoding='utf-8'))}
+def bankq(x, n, steps=None, ans=None):
+    """سؤال من امتحان وزاري بصورته الأصلية؛ steps = خطوات الحل [(تعبير، سبب)] للأسئلة المحلولة."""
+    head = f'<div class="bqh"><b>{a(n)}</b><span>{GOV(x)}</span><em>{a(x["marks"])} {"درجة" if str(x["marks"]) in ("1", "1.0") else "درجتان" if str(x["marks"]) in ("2", "2.0") else "درجات"}</em></div>'
+    sol = ''
+    if steps:
+        rows = ''.join(f'<tr><td class="n">{a(i + 1)}</td><td class="e">{e}</td><td class="r">{r}</td></tr>' for i, (e, r) in enumerate(steps))
+        sol = f'<div class="bqs"><b>الحل</b><table>{rows}</table>' + (f'<div class="ans">الإجابة: {ans}</div>' if ans else '') + '</div>'
+    return f'<div class="bq{" solved" if steps else ""}">{head}<div class="bqi">{IMG("img/eb/%s.jpg" % x["id"])}</div>{sol}</div>'
+def howto(title, items):
+    """بطاقة «خطوات حل» نوعٍ من الأسئلة"""
+    return f'<div class="how"><b>{title}</b><ol>' + ''.join(f'<li>{t}</li>' for t in items) + '</ol></div>'
+def qr(url, cap):
+    import segno, io
+    b = io.BytesIO(); segno.make(url, error='m').save(b, kind='svg', scale=4, border=1, dark='#1E1B18', light='#FFFFFF', xmldecl=False, svgns=True)
+    return f'<div class="qr">{b.getvalue().decode()}<div><b>{cap}</b><span>امسح الباركود بكاميرا الجوال لمشاهدة الشرح على قناة «أ. عيسى الحارثي»</span><small dir="ltr">{url.replace("https://", "")}</small></div></div>'

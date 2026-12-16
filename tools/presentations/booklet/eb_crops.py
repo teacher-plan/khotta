@@ -1,0 +1,26 @@
+"""أسئلة امتحانات الوزارة لدرسٍ من «مستودع أسئلة الدروس» (exam_bank_items) مقصوصةً من ملفات الوزارة العامّة نفسها.
+   python3 eb_crops.py <curriculum_id> [<مجلد>]  ← img/eb/<id>.jpg لكل مفردة، وeb_<curriculum_id>.json بالنصّ والإجابة والمصدر.
+القصّ بإحداثيات q_box (مقياس ٠–١٠٠٠) كما في tools/exam-bank/ingest.py، بدقّة ٢٢٠ للطباعة."""
+import os, sys, json, subprocess, tempfile, requests
+from PIL import Image
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
+cid = int(sys.argv[1]); out = sys.argv[2] if len(sys.argv) > 2 else os.path.join(HERE, 'img', 'eb'); os.makedirs(out, exist_ok=True)
+sql = f"""select i.id,i.item_no,i.stem,i.parts,i.choices,i.figure,i.answer,i.guidance,i.marks,i.type,i.q_page,i.q_box,
+ s.pdf_url,s.year,s.governorate,s.session from exam_bank_items i join exam_bank_sources s on s.id=i.source_id
+ where i.curriculum_id={cid} and i.status<>'rejected' order by s.year,i.id"""
+r = subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'extracts', 'q.py'), sql], capture_output=True, text=True).stdout
+rows = [json.loads(l) for l in r.splitlines() if l.strip().startswith('{')]
+tmp = tempfile.mkdtemp(); pdfs = {}
+for x in rows:
+    u = x['pdf_url']
+    if u not in pdfs:
+        p = os.path.join(tmp, f'{len(pdfs)}.pdf'); open(p, 'wb').write(requests.get(u, headers={'User-Agent': 'Mozilla/5.0'}, timeout=180).content); pdfs[u] = p
+    pg = os.path.join(tmp, f"{x['id']}")
+    subprocess.run(['pdftoppm', '-r', '220', '-png', '-f', str(x['q_page']), '-l', str(x['q_page']), '-singlefile', pdfs[u], pg], check=True)
+    im = Image.open(pg + '.png').convert('RGB'); W, H = im.size; y0, x0, y1, x1 = x['q_box']; pad = 14
+    c = im.crop((max(0, x0 * W / 1000 - pad), max(0, y0 * H / 1000 - pad), min(W, (x1 + 45) * W / 1000 + pad), min(H, y1 * H / 1000 + pad)))
+    if c.width > 1400: c = c.resize((1400, round(c.height * 1400 / c.width)))
+    c.save(os.path.join(out, f"{x['id']}.jpg"), 'JPEG', quality=82)
+    x.pop('q_box'); x.pop('pdf_url')
+json.dump(rows, open(os.path.join(HERE, f'eb_{cid}.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+print(len(rows), 'مفردة ←', out)
