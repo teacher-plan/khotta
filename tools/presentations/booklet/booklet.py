@@ -358,3 +358,7 @@ def eqv(n1, d1, n2, d2, op):
     """كسران متكافئان مع العملية فوق البسطين وتحت المقامين (الأصلي يميناً كالكتاب): op مثل '÷ 2' أو '× 3'"""
     o = f'<small class="eqo">{a(op)} ←</small>'
     return f'<span class="eqv">{o}{M((n1, d1), EQ, (n2, d2))}{o}</span>'
+
+def MX(w, n, d):
+    """عدد كسري كما في الكتاب: العدد الكامل يسار الكسر"""
+    return f'<span class="mxn" dir="ltr" style="unicode-bidi:isolate">{a(w)}{FR(n, d)}</span>'
