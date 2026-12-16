@@ -1,0 +1,97 @@
+# «مذكّرة الرياضيات» للصف السابع: كتيّب طباعة كامل باسم الأستاذ عيسى الحارثي (تجربة ١٦ ديسمبر).
+# مبنيّ على قواعد الملخّص (GUIDELINES.md §٧): لا شَرطة فاصلة، دقّة، مثال محلول بخطوات وسبب كل خطوة،
+# وتذييل كل صفحة بالاسمين فقط. رقم الصفحة في شريط الرأس (لا في التذييل).
+# الشكل رسمي هادئ صالح للطباعة: حبر كحلي ولون واحد مساعد، ويبقى مقروءاً بالأبيض والأسود.
+# الاستخدام: exec(open('booklet.py').read()) ثم book([...صفحات...]).write(out)
+import os, re
+HERE = os.path.dirname(os.path.abspath(__file__))
+KIT = os.path.dirname(HERE)
+AR = '٠١٢٣٤٥٦٧٨٩'
+import re as _re
+def a(s):
+    s = _re.sub(r'(?<=\d)\.(?=\d|$)', '٫', str(s))   # الفاصلة العشرية «٫»
+    return ''.join(AR[int(c)] if c.isdigit() else c for c in s)
+
+# ── الرياضيات (من اليمين لليسار، كقالب الملخّص) ──
+OP = lambda s: f'<span class="op">{s}</span>'
+MI, PL, X, DV, EQ = OP('−'), OP('+'), OP('×'), OP('÷'), OP('=')
+LT, GT = OP('&lt;'), OP('&gt;')
+def FR(n, d): return f'<span class="fr"><span>{a(n)}</span><span>{a(d)}</span></span>'
+def REC(s, rec):
+    """عدد عشري دوري: s الجزء الثابت، rec الرقم المتكرر (تُوضع فوقه نقطة)"""
+    return f'<span dir="ltr" style="unicode-bidi:isolate">{a(s)}<span class="rec">{a(rec)}</span></span>'
+def M(*p): return '<span class="m">' + ' '.join(FR(*x) if isinstance(x, tuple) else a(x) for x in p) + '</span>'
+def V(t): return f'<b class="v">{t}</b>'
+
+# ── رسوم ──
+def bar(den, num, label=None, w=300, shade='var(--acc)'):
+    """شريط كسور: den أجزاء، يُظلَّل منها num من اليمين"""
+    cw = w / den
+    rects = ''.join(f'<rect x="{i*cw+1:.1f}" y="2" width="{cw-2:.1f}" height="30" rx="2" fill="{shade if den-1-i < num else "#fff"}" stroke="#14315C" stroke-width="1.6"/>' for i in range(den))
+    lab = f'<span class="bl">{M((num, den)) if label is None else label}</span>'
+    return f'<div class="bar">{lab}<svg viewBox="0 0 {w} 34" width="{w}" height="34">{rects}</svg></div>'
+
+def numline(den, marks, w=430):
+    """خط أعداد من ٠ إلى ١ مقسوم den أجزاء (يُقرأ من اليسار كما في الكتاب). marks: [(at, لون)]"""
+    pad = 16; L = w - 2 * pad
+    x = lambda j: pad + L * j / den
+    ticks = ''.join(f'<line x1="{x(j):.1f}" x2="{x(j):.1f}" y1="{30 if j % den else 24}" y2="{50 if j % den else 56}" stroke="#14315C" stroke-width="{2.4 if j % den == 0 else 1.6}"/>' for j in range(den + 1))
+    lbl = ''.join(f'<foreignObject x="{x(j)-16:.1f}" y="58" width="32" height="40"><div class="nl-t">{a(0) if j == 0 else a(1) if j == den else FR(j, den)}</div></foreignObject>' for j in range(den + 1))
+    mk = ''
+    for at, col in marks:
+        mk += f'<circle cx="{x(at):.1f}" cy="40" r="6" fill="{col}" stroke="#fff" stroke-width="1.5"/>'
+    return f'<div class="nl" dir="ltr"><svg viewBox="0 0 {w} 100" width="{w}" height="100"><line x1="{pad}" x2="{w-pad}" y1="40" y2="40" stroke="#14315C" stroke-width="2.4"/>{ticks}{mk}{lbl}</svg></div>'
+
+# ── عناصر الصفحة ──
+def sec(n, title, *body): return f'<section class="sec"><h2><i>{a(n)}</i>{title}</h2>{"".join(body)}</section>'
+def p(t): return f'<p class="tx">{t}</p>'
+def rule(t, title='القاعدة'): return f'<div class="rule"><b>{title}</b><div>{t}</div></div>'
+def note(t, title='معلومة'): return f'<div class="note"><b>{title}</b><div>{t}</div></div>'
+def example(q, steps, ans, title='مثال محلول', fig=''):
+    rows = ''.join(f'<tr><td class="n">{a(i + 1)}</td><td class="e">{e}</td><td class="r">{r}</td></tr>' for i, (e, r) in enumerate(steps))
+    return f'<div class="ex"><div class="exh"><b>{title}</b><span>{q}</span></div>{fig}<table>{rows}</table><div class="ans">الإجابة: {ans}</div></div>'
+def warn(items):
+    return '<div class="warn"><b class="wt">انتبه: أخطاء شائعة</b>' + ''.join(
+        f'<div class="wr"><span class="bad"><i>✘</i>{b}</span><span class="good"><i>✔</i>{g}</span><small>{w}</small></div>' for b, g, w in items) + '</div>'
+def table(head, rows, cls=''):
+    return f'<table class="tb {cls}"><tr>' + ''.join(f'<th>{h}</th>' for h in head) + '</tr>' + ''.join('<tr>' + ''.join(f'<td>{c}</td>' for c in r) + '</tr>' for r in rows) + '</table>'
+def goals(items): return '<div class="goals"><b>في هذا الدرس سأتعلّم أن</b><ul>' + ''.join(f'<li>{x}</li>' for x in items) + '</ul></div>'
+def recall(t): return f'<div class="recall"><b>تذكّر</b><div>{t}</div></div>'
+LINES = lambda n=2: '<div class="lines">' + '<i></i>' * n + '</div>'
+def exercises(level, title, qs):
+    """qs: [(نصّ، عدد أسطر الإجابة، أجزاء اختيارية)]"""
+    out = ''
+    for i, q in enumerate(qs):
+        txt, nl, parts = q[0], q[1], (q[2] if len(q) > 2 else None)
+        pp = ''
+        if parts:
+            pp = '<div class="parts">' + ''.join(f'<span><em>({ch})</em> {pt}</span>' for ch, pt in zip('أبجدهـو', parts)) + '</div>'
+        out += f'<li><div class="q">{txt}</div>{pp}{LINES(nl) if nl else ""}</li>'
+    start = exercises.n; exercises.n += len(qs)
+    return f'<div class="exs lv{level}"><div class="exs-h"><b>{title}</b></div><ol start="{start}">{out}</ol></div>'
+exercises.n = 1
+def selfcheck(items):
+    return '<div class="self"><b>أقيّم نفسي</b><table>' + ''.join(f'<tr><td>{x}</td><td class="c">☐ أتقنته</td><td class="c">☐ أحتاج مراجعة</td></tr>' for x in items) + '</table></div>'
+
+FOOT = '<footer><span>عمل: أ. عيسى الحارثي</span><span>تحت إشراف: أ. أحمد الحارثي (معلّم أول رياضيات)</span></footer>'
+
+def lesson_head(code, title, unit, pages):
+    return f'''<div class="lh"><div class="lc"><small>الدرس</small><b>{a(code)}</b></div><div class="lt"><h1>{title}</h1><span>{unit}</span></div><div class="lp">كتاب الطالب<br>ص {a(pages)}</div></div>'''
+
+class book:
+    def __init__(self, pages): self.pages = pages
+    def write(self, out, title='مذكّرة الرياضيات للصف السابع'):
+        html = ''
+        for n, pg in enumerate(self.pages, 1):
+            kind, body = pg
+            if kind == 'cover':
+                html += f'<section class="page cover">{body}</section>'
+            else:
+                strip = f'<div class="strip"><span>مذكّرة الرياضيات · الصف السابع · الفصل الدراسي الأول</span><span class="pn">{a(n)}</span></div>'
+                html += f'<section class="page {kind}">{strip}<div class="body">{body}</div>{FOOT}</section>'
+        text = re.sub(r'<[^>]+>', ' ', html)
+        bad = [m.group(0) for m in re.finditer(r'(?<![٠-٩0-9])\s[—–-]\s(?![٠-٩0-9])', text)]
+        assert not bad, f'شَرطة فاصلة: {bad[:3]}'
+        css = open(os.path.join(KIT, 'fonts.css'), encoding='utf-8').read() + open(os.path.join(HERE, 'booklet.css'), encoding='utf-8').read()
+        open(out, 'w', encoding='utf-8').write(f'<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>{title}</title><style>{css}</style></head><body>{html}</body></html>')
+        print(out)
