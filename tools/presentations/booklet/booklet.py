@@ -362,3 +362,9 @@ def eqv(n1, d1, n2, d2, op):
 def MX(w, n, d):
     """عدد كسري كما في الكتاب: العدد الكامل يسار الكسر"""
     return f'<span class="mxn" dir="ltr" style="unicode-bidi:isolate">{a(w)}{FR(n, d)}</span>'
+
+def RECS(s, rep):
+    """عدد عشري دوري بأكثر من رقم متكرر: نقطة فوق أول رقم متكرر وآخره كما في الكتاب"""
+    d = [a(c) for c in rep]
+    mid = ''.join(d[1:-1])
+    return f'<span dir="ltr" style="unicode-bidi:isolate">{a(s)}<span class="rec">{d[0]}</span>{mid}<span class="rec">{d[-1]}</span></span>'
