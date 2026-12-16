@@ -14,7 +14,13 @@ tmp = tempfile.mkdtemp(); pdfs = {}
 for x in rows:
     u = x['pdf_url']
     if u not in pdfs:
-        p = os.path.join(tmp, f'{len(pdfs)}.pdf'); open(p, 'wb').write(requests.get(u, headers={'User-Agent': 'Mozilla/5.0'}, timeout=180).content); pdfs[u] = p
+        p = os.path.join(tmp, f'{len(pdfs)}.pdf')
+        for k in range(6):   # موقع الوزارة يقطع الاتصال أحياناً
+            try: open(p, 'wb').write(requests.get(u, headers={'User-Agent': 'Mozilla/5.0'}, timeout=180).content); break
+            except requests.RequestException:
+                if k == 5: raise
+                import time; time.sleep(5 * (k + 1))
+        pdfs[u] = p
     pg = os.path.join(tmp, f"{x['id']}")
     subprocess.run(['pdftoppm', '-r', '220', '-png', '-f', str(x['q_page']), '-l', str(x['q_page']), '-singlefile', pdfs[u], pg], check=True)
     im = Image.open(pg + '.png').convert('RGB'); W, H = im.size; y0, x0, y1, x1 = x['q_box']; pad = 14

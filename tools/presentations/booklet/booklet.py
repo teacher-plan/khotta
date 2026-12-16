@@ -180,3 +180,27 @@ def numgrid(n, cols=10, hi=(), cross=(), w=None):
     """شبكة أعداد ١..n (غربال إراتوستينس): hi أعداد مظلّلة، cross أعداد مشطوبة"""
     cells = ''.join(f'<i class="{"h" if v in hi else "x" if v in cross else ""}">{a(v)}</i>' for v in range(1, n + 1))
     return f'<div class="ngrid" dir="ltr" style="grid-template-columns:repeat({cols},1fr)">{cells}</div>'
+
+# ── رسوم الوحدة الثانية (الجبر) ──
+def strips(segs, total=None, unit=9):
+    """شريط أطوال كما في الكتاب (يُقرأ من اليسار): segs = [(النص, عدد الوحدات, 'y'|'g'|'b'|'r'|'w'), …]"""
+    cells = ''.join(f'<span class="s-{c}" style="width:{u * unit}mm">{a(t)}</span>' for t, u, c in segs)
+    tot = f'<div class="stot"><i></i><b>{a(total)}</b><i></i></div>' if total else ''
+    return f'<div class="strips" dir="ltr"><div class="srow">{cells}</div>{tot}</div>'
+def wall(rows, w=24):
+    """جدار الحدود: rows من الأعلى، وكل خانة = مجموع الخانتين تحتها. '' خانة فارغة، وخانة تبدأ بـ * تُلوَّن (إجابة)."""
+    out = ''
+    for r in rows:
+        out += '<div class="wlr">' + ''.join(f'<span class="{"hl" if t.startswith("*") else ("e" if not t else "")}" style="width:{w}mm">{a(t.lstrip("*"))}</span>' for t in r) + '</div>'
+    return f'<div class="wall" dir="rtl">{out}</div>'
+def balance(l, r, cap=''):
+    """ميزان المعادلة: الطرف الأيمن l والأيسر r"""
+    return (f'<div class="bal"><div class="pans"><span>{l}</span><span>{r}</span></div>'
+            f'<svg viewBox="0 0 300 60" width="70mm"><line x1="20" y1="10" x2="280" y2="10" stroke="var(--ink)" stroke-width="5" stroke-linecap="round"/>'
+            f'<polygon points="150,12 128,56 172,56" fill="var(--coral)" stroke="var(--ink)" stroke-width="3"/></svg>'
+            + (f'<small>{cap}</small>' if cap else '') + '</div>')
+def area(k, terms, prods):
+    """نموذج المساحة لفك الأقواس: k خارج القوس، terms حدود القوس، prods نواتج الضرب"""
+    head = ''.join(f'<th>{M(t)}</th>' for t in terms)
+    cells = ''.join(f'<td>{M(p)}</td>' for p in prods)
+    return f'<table class="area"><tr><th class="c">×</th>{head}</tr><tr><th>{M(k)}</th>{cells}</tr></table>'
