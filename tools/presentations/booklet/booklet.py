@@ -74,7 +74,7 @@ exercises.n = 1
 def selfcheck(items):
     return '<div class="self"><b>أقيّم نفسي</b><table>' + ''.join(f'<tr><td>{x}</td><td class="c">☐ أتقنته</td><td class="c">☐ أحتاج مراجعة</td></tr>' for x in items) + '</table></div>'
 
-FOOT = '<footer><span>عمل: أ. عيسى الحارثي</span><span>تحت إشراف: أ. أحمد الحارثي (معلّم أول رياضيات)</span></footer>'
+FOOT = '<footer><span>عمل: أ. عيسى الحارثي</span></footer>'
 
 def lesson_head(code, title, unit, pages):
     return f'''<div class="lh"><div class="lc"><small>الدرس</small><b>{a(code)}</b></div><div class="lt"><h1>{title}</h1><span>{unit}</span></div><div class="lp">كتاب الطالب<br>ص {a(pages)}</div></div>'''
@@ -88,7 +88,7 @@ class book:
             if kind == 'cover':
                 html += f'<section class="page cover">{body}</section>'
             else:
-                strip = f'<div class="strip"><span class="brand">عيسى <i>•</i> رياضيات</span><span>مذكّرة الرياضيات · الصف السابع · الفصل الدراسي الأول</span><span class="pn">{a(n)}</span></div>'
+                strip = f'<div class="strip"><span class="brand">أ. عيسى الحارثي</span><span>مذكّرة الرياضيات · الصف السابع · الفصل الدراسي الأول</span><span class="pn">{a(n)}</span></div>'
                 html += f'<section class="page {kind}">{strip}<div class="body">{body}</div>{FOOT}</section>'
         text = re.sub(r'<[^>]+>', ' ', html)
         bad = [m.group(0) for m in re.finditer(r'(?<![٠-٩0-9])\s[—–-]\s(?![٠-٩0-9])', text)]

@@ -20,12 +20,12 @@ DECO = (NB.format('left:-6mm;top:10mm;width:46mm;transform:rotate(-8deg)') + PEN
         + '<i class="blob" style="width:20mm;height:20mm;left:-6mm;top:120mm"></i><i class="blob" style="width:12mm;height:12mm;right:10mm;top:150mm"></i>'
         + '<i class="ring" style="width:8mm;height:8mm;left:14mm;top:170mm"></i><i class="ring" style="width:6mm;height:6mm;right:22mm;top:72mm"></i>')
 COVER = ('cover', f'''<div class="cv">{DECO}
-<div class="logo">عيسى <i>•</i> رياضيات</div>
+<div class="logo">أ. عيسى الحارثي</div>
 <h1>مذكّرة<br><span>الرياضيات</span></h1>
 <div class="pill">الصف السابع · الفصل الدراسي الأول</div>
 <div class="pill w">العام الدراسي {a("2026")} / {a("2027")} · وفق المنهج المعتمد في سلطنة عُمان</div>
 <div class="card"><div class="hd">بيانات الطالب</div><div class="fields"><div>اسم الطالب: <span></span></div><div>الصف والشعبة: <span></span></div><div>المدرسة: <span></span></div></div></div>
-<div class="by"><div>إعداد<b>أ. عيسى الحارثي</b></div><div>إشراف<b>أ. أحمد الحارثي</b>معلّم أول رياضيات</div></div>
+<div class="by"><div>إعداد<b>أ. عيسى الحارثي</b></div></div>
 </div>''')
 
 TOC_CSS = '''<style>.toc2{columns:2;column-gap:8mm;font-size:9.3pt}.toc2 .tu{break-after:avoid;margin:1.6mm 0 .8mm;padding:.8mm 2.5mm;background:var(--tint);border-radius:1.5mm;font-weight:800;color:var(--nav)}
