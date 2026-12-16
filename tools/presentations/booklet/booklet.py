@@ -352,3 +352,9 @@ def tri(A, B, C, labs=('', '', ''), w=200, names=None):
 def RAYS(n, w=58, R=52):
     s = ''.join(f'<line x1="0" y1="0" x2="{_pt(R, 90 + k * 360 / n)[0]:.1f}" y2="{_pt(R, 90 + k * 360 / n)[1]:.1f}"/>' for k in range(n))
     return f'<svg class="geo" viewBox="-60 -60 120 120" width="{w}" height="{w}"><g stroke="#1E1B18" stroke-width="2.6" stroke-linecap="round">{s}</g><circle r="14" fill="none" stroke="#EC5B4F" stroke-width="2.2"/></svg>'
+
+# ── رسوم الوحدة السادسة ──
+def eqv(n1, d1, n2, d2, op):
+    """كسران متكافئان مع العملية فوق البسطين وتحت المقامين (الأصلي يميناً كالكتاب): op مثل '÷ 2' أو '× 3'"""
+    o = f'<small class="eqo">{a(op)} ←</small>'
+    return f'<span class="eqv">{o}{M((n1, d1), EQ, (n2, d2))}{o}</span>'
