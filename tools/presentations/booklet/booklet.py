@@ -10,7 +10,8 @@ AR = '٠١٢٣٤٥٦٧٨٩'
 import re as _re
 def a(s):
     s = _re.sub(r'(?<=\d)\.(?=\d|$)', '٫', str(s))   # الفاصلة العشرية «٫»
-    return ''.join(AR[int(c)] if c.isdigit() else c for c in s)
+    s = ''.join(AR[int(c)] if c.isdigit() else c for c in s)
+    return s.replace('~', '<sup class="ng">−</sup>')   # العدد السالب كما يكتبه الكتاب: ⁻٣
 
 # ── الرياضيات (من اليمين لليسار، كقالب الملخّص) ──
 OP = lambda s: f'<span class="op">{s}</span>'
@@ -20,7 +21,7 @@ def FR(n, d): return f'<span class="fr"><span>{a(n)}</span><span>{a(d)}</span></
 def REC(s, rec):
     """عدد عشري دوري: s الجزء الثابت، rec الرقم المتكرر (تُوضع فوقه نقطة)"""
     return f'<span dir="ltr" style="unicode-bidi:isolate">{a(s)}<span class="rec">{a(rec)}</span></span>'
-def M(*p): return '<span class="m">' + ' '.join(FR(*x) if isinstance(x, tuple) else a(x) for x in p) + '</span>'
+def M(*p): return '<span class="m">' + ' '.join(FR(*x) if isinstance(x, tuple) else (f'<span class="mp">{a(x)}</span>' if '~' in str(x) else a(x)) for x in p) + '</span>'
 def V(t): return f'<b class="v">{t}</b>'
 
 # ── رسوم ──
@@ -119,3 +120,63 @@ def qr(url, cap):
     import segno, io
     b = io.BytesIO(); segno.make(url, error='m').save(b, kind='svg', scale=4, border=1, dark='#1E1B18', light='#FFFFFF', xmldecl=False, svgns=True)
     return f'<div class="qr">{b.getvalue().decode()}<div><b>{cap}</b><span>امسح الباركود بكاميرا الجوال لمشاهدة الشرح على قناة «أ. عيسى الحارثي»</span><small dir="ltr">{url.replace("https://", "")}</small></div></div>'
+
+# ── أدوات مشتركة للدروس ──
+def keybox(items):
+    return '<div class="key"><b>أهمّ ما يجب أن أحفظه للاختبار</b><ol>' + ''.join(f'<li>{x}</li>' for x in items) + '</ol></div>'
+def PART(t): return f'<div class="part"><b>{t}</b><i></i></div>'
+BX = '<span class="bx"></span>'
+BL = '<span class="blank"></span>'
+TF = '<span class="tf">(&nbsp;&nbsp;&nbsp;&nbsp;)</span>'
+def hw(sb, ab, ex=''):
+    """«تدرّب من كتبك»: sb و ab مدى الصفحات [من، إلى]"""
+    r = lambda x: a(x[0]) if x[0] == x[1] else f'{a(x[0])}–{a(x[1])}'
+    return f'<div class="hw"><b>تدرّب من كتبك</b>كتاب الطالب ص {r(sb)}{(" (" + ex + ")") if ex else ""}، وكتاب النشاط ص {r(ab)}.</div>'
+
+def bankt(x, n, q, steps=None, ans=None):
+    """سؤال وزاري مكتوب نصّاً (حين لا تصلح صورته المقصوصة): q نصّ السؤال كما ورد."""
+    h = bankq(x, n, steps, ans)
+    return re.sub(r'<div class="bqi">.*?</div>', f'<div class="bqt">{q}</div>', h, count=1, flags=re.S)
+
+# ── رموز الأسس والجذور ──
+def P(b, e): return f'{a(b)}<sup class="ex">{a(e)}</sup>'
+def SQ(x, i=''):
+    """الجذر بإشارته المقلوبة كما في الكتاب (من اليمين)؛ i دليل الجذر (٣ للتكعيبي)"""
+    return f'<span class="rt">{f"<sup class=ri>{a(i)}</sup>" if i else ""}<span class="rs">√</span><span class="ov">{a(x)}</span></span>'
+
+# ── رسوم الوحدة الأولى ──
+def intline(lo, hi, marks=(), jump=None, w=520):
+    """خط أعداد صحيحة من lo إلى hi (يُقرأ من اليسار كالكتاب). jump=(من، إلى، نص) قوس انتقال."""
+    pad = 18; n = hi - lo; x = lambda v: pad + (w - 2 * pad) * (v - lo) / n
+    t = ''.join(f'<line x1="{x(v):.1f}" x2="{x(v):.1f}" y1="44" y2="56" stroke="#1E1B18" stroke-width="1.8"/><text x="{x(v):.1f}" y="76" text-anchor="middle" class="nlt">{a(abs(v))}{"⁻" if v < 0 else ""}</text>' for v in range(lo, hi + 1))
+    mk = ''.join(f'<circle cx="{x(v):.1f}" cy="50" r="6.5" fill="{c}" stroke="#fff" stroke-width="1.5"/>' for v, c in marks)
+    jp = ''
+    if jump:
+        f, to, lab = jump; mid = (x(f) + x(to)) / 2; hgt = 34
+        jp = (f'<path d="M{x(f):.1f} 42 Q{mid:.1f} {42 - hgt} {x(to):.1f} 42" fill="none" stroke="#EC5B4F" stroke-width="2.6"/>'
+              f'<path d="M{x(to):.1f} 42 l{6 if to < f else -6} -9 M{x(to):.1f} 42 l{9 if to < f else -9} 2" stroke="#EC5B4F" stroke-width="2.6" fill="none"/>'
+              f'<text x="{mid:.1f}" y="{30 - hgt / 2 + 6:.1f}" text-anchor="middle" class="nlj">{lab}</text>')
+    return (f'<div class="nl" dir="ltr"><svg viewBox="0 0 {w} 84" width="{w}" height="84"><line x1="{pad - 10}" x2="{w - pad + 10}" y1="50" y2="50" stroke="#1E1B18" stroke-width="2.4"/>'
+            f'<path d="M{pad - 10} 50 l9 -5 v10z M{w - pad + 10} 50 l-9 -5 v10z" fill="#1E1B18"/>{t}{jp}{mk}</svg></div>')
+
+def tree(node, w=260, h=None, lvl=58):
+    """شجرة عوامل: node = عدد أو (عدد، فرع أيمن، فرع أيسر). الأعداد الأولية في النهايات تُحاط بدائرة."""
+    def depth(nd): return 1 if not isinstance(nd, tuple) else 1 + max(depth(nd[1]), depth(nd[2]))
+    D = depth(node); H = h or (D * lvl + 10); out = []
+    def draw(nd, cx, y, span):
+        v = nd[0] if isinstance(nd, tuple) else nd
+        if isinstance(nd, tuple):
+            for k, ch in ((1, nd[1]), (-1, nd[2])):
+                nx = cx + k * span / 2
+                out.append(f'<line x1="{cx:.1f}" y1="{y + 9}" x2="{nx:.1f}" y2="{y + lvl - 16}" stroke="#1E1B18" stroke-width="2"/>')
+                draw(ch, nx, y + lvl, span / 2)
+            out.append(f'<text x="{cx:.1f}" y="{y + 4}" text-anchor="middle" class="trt">{a(v)}</text>')
+        else:
+            out.append(f'<circle cx="{cx:.1f}" cy="{y - 2}" r="13" fill="#F7B8AE" stroke="#1E1B18" stroke-width="1.6"/><text x="{cx:.1f}" y="{y + 4}" text-anchor="middle" class="trt">{a(v)}</text>')
+    draw(node, w / 2, 20, w / 2)
+    return f'<div class="tree"><svg viewBox="0 0 {w} {H}" width="{w}" height="{H}">{"".join(out)}</svg></div>'
+
+def numgrid(n, cols=10, hi=(), cross=(), w=None):
+    """شبكة أعداد ١..n (غربال إراتوستينس): hi أعداد مظلّلة، cross أعداد مشطوبة"""
+    cells = ''.join(f'<i class="{"h" if v in hi else "x" if v in cross else ""}">{a(v)}</i>' for v in range(1, n + 1))
+    return f'<div class="ngrid" dir="ltr" style="grid-template-columns:repeat({cols},1fr)">{cells}</div>'
