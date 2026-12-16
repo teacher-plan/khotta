@@ -7,22 +7,20 @@ exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'booklet.py')
 SRC = json.load(open(os.path.join(KIT, 'sources', 'g7-math', 'lessons.json'), encoding='utf-8'))
 UNITS = SRC['units']
 
-# ── الغلاف ──
-PAT = ''.join(f'<text x="{x}" y="{y}" font-size="22" font-weight="700" fill="#14315C">{s}</text>'
-              for i, (x, y, s) in enumerate([(x, y, '+×÷=√%½π'[(x // 70 + y // 60) % 8]) for y in range(40, 1200, 60) for x in range(20, 800, 70)]))
-EMB = '''<svg class="emb" viewBox="0 0 200 200" aria-hidden="true">
-<circle cx="100" cy="100" r="94" fill="none" stroke="#B8892E" stroke-width="2"/><circle cx="100" cy="100" r="86" fill="none" stroke="#14315C" stroke-width="5"/>
-<g fill="none" stroke="#14315C" stroke-width="5" stroke-linejoin="round"><path d="M100 36 L156 132 L44 132 Z"/><circle cx="100" cy="100" r="30"/></g>
-<g stroke="#B8892E" stroke-width="4" stroke-linecap="round"><path d="M100 150v18M91 159h18"/><path d="M58 52l10 10M68 52l-10 10"/><path d="M132 52h14"/></g></svg>'''
-cover = ('cover', f'''<div class="cv"><svg class="pat" viewBox="0 0 800 1130" preserveAspectRatio="xMidYMid slice">{PAT}</svg>
-<div class="kick">وفق منهج الرياضيات المعتمد في سلطنة عُمان</div>
-<h1>مذكّرة الرياضيات</h1>
-<div class="sub">الصف السابع · الفصل الدراسي الأول</div>
-<div class="orn"><i></i>◆<i></i></div>
-<div class="yr">العام الدراسي {a("2026")} / {a("2027")}</div>
-{EMB}
-<div class="fields"><div>اسم الطالب: <span></span></div><div>الصف والشعبة: <span></span></div><div>المدرسة: <span></span></div></div>
-<div class="by"><div>إعداد<b>أ. عيسى الحارثي</b></div><div style="text-align:left">إشراف<b>أ. أحمد الحارثي</b>معلّم أول رياضيات</div></div>
+# ── الغلاف (هوية «٤٠ من ٤٠»: دفاتر وأقلام من رسمنا، بقع وحلقات مرجانية) ──
+NB = '<svg class="doodle" style="{}" viewBox="0 0 150 110"><g stroke="#1E1B18" stroke-width="4" stroke-linejoin="round"><path d="M10 30 L70 18 L75 92 L15 100 Z" fill="#fff"/><path d="M70 18 L135 30 L130 104 L75 92 Z" fill="#fff"/></g><g stroke="#EC5B4F" stroke-width="4" stroke-linecap="round"><path d="M24 40 L60 33M25 52 L61 45M26 64 L62 57M27 76 L63 69M86 34 L120 41M86 46 L120 53M87 58 L120 65M87 70 L119 77"/></g></svg>'
+PEN = '<svg class="doodle" style="{}" viewBox="0 0 150 80"><g stroke="#1E1B18" stroke-width="4" stroke-linejoin="round"><path d="M8 20 L110 46 L104 66 L2 40 Z" fill="#EC5B4F"/><path d="M110 46 L140 62 L104 66 Z" fill="#F5DDB9"/><path d="M132 58 L140 62 L130 63Z" fill="#1E1B18"/></g></svg>'
+DECO = (NB.format('left:-6mm;top:10mm;width:46mm;transform:rotate(-8deg)') + PEN.format('right:-4mm;top:12mm;width:44mm')
+        + PEN.format('left:-4mm;bottom:58mm;width:38mm;transform:rotate(-14deg)') + NB.format('right:-6mm;bottom:52mm;width:42mm;transform:rotate(6deg)')
+        + '<i class="blob" style="width:20mm;height:20mm;left:-6mm;top:120mm"></i><i class="blob" style="width:12mm;height:12mm;right:10mm;top:150mm"></i>'
+        + '<i class="ring" style="width:8mm;height:8mm;left:14mm;top:170mm"></i><i class="ring" style="width:6mm;height:6mm;right:22mm;top:72mm"></i>')
+cover = ('cover', f'''<div class="cv">{DECO}
+<div class="logo">عيسى <i>•</i> رياضيات</div>
+<h1>مذكّرة<br><span>الرياضيات</span></h1>
+<div class="pill">الصف السابع · الفصل الدراسي الأول</div>
+<div class="pill w">العام الدراسي {a("2026")} / {a("2027")} · وفق المنهج المعتمد في سلطنة عُمان</div>
+<div class="card"><div class="hd">بيانات الطالب</div><div class="fields"><div>اسم الطالب: <span></span></div><div>الصف والشعبة: <span></span></div><div>المدرسة: <span></span></div></div></div>
+<div class="by"><div>إعداد<b>أ. عيسى الحارثي</b></div><div>إشراف<b>أ. أحمد الحارثي</b>معلّم أول رياضيات</div></div>
 </div>''')
 
 # ── الفهرس (في المعاينة: الدرس ٦-٢ وحده برقم صفحته) ──
@@ -69,7 +67,7 @@ L2 = ''.join([
   example(f'قارن بين {M((2, 3))} و {M((5, 6))} على خط الأعداد.', [
     (M((2, 3), EQ, (4, 6)), 'نقسم الخط أسداساً، ونكتب ثلثين بالأسداس (نضرب البسط والمقام في ٢)'),
     (M((4, 6), LT, (5, 6)), 'خمسة أسداس أقرب إلى ١'),
-  ], f'{M((2, 3), LT, (5, 6))}', fig=numline(6, [(4, '#8DB6DE'), (5, '#1F6B45')]))),
+  ], f'{M((2, 3), LT, (5, 6))}', fig=numline(6, [(4, '#F7B8AE'), (5, '#EC5B4F')]))),
  sec(3, 'المقارنة بالكسور المتكافئة',
   rule('لمقارنة كسرين مختلفَي المقام، نكتبهما كسرين متكافئين <b>لهما المقام نفسه</b>، ثم نقارن البسطين: البسط الأكبر يعني الكسر الأكبر.'),
   example(f'أيّهما أكبر: {M((3, 4))} أم {M((5, 7))}؟', [
@@ -101,7 +99,7 @@ L4 = ''.join([
  '<div class="sec"><h2><i>✎</i>تمارين الدرس</h2></div>',
  exercises(1, 'أولاً: تمارين أساسية', [
    (f'ضع {M(LT)} أو {M(GT)} في المكان المناسب:', 0, [M((2, 3), '<span class="bx"></span>', (3, 4)), M((5, 8), '<span class="bx"></span>', (1, 2)), M((3, 10), '<span class="bx"></span>', (1, 4)), M((4, 9), '<span class="bx"></span>', (1, 3))]),
-   ('حوّل كل كسر إلى كسر عشري:', 0, [M((3, 8), EQ, '<span class="bl"></span>'), M((7, 20), EQ, '<span class="bl"></span>'), M((2, 9), EQ, '<span class="bl"></span>'), M((5, 6), EQ, '<span class="bl"></span>')]),
+   ('حوّل كل كسر إلى كسر عشري:', 0, [M((3, 8), EQ, '<span class="blank"></span>'), M((7, 20), EQ, '<span class="blank"></span>'), M((2, 9), EQ, '<span class="blank"></span>'), M((5, 6), EQ, '<span class="blank"></span>')]),
  ]),
  exercises(2, 'ثانياً: تمارين متوسطة', [
    (f'رتّب الكسور من الأصغر إلى الأكبر: {M((3, 5))} ، {M((7, 10))} ، {M((2, 3))}', 2),

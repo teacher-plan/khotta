@@ -27,7 +27,7 @@ def V(t): return f'<b class="v">{t}</b>'
 def bar(den, num, label=None, w=300, shade='var(--acc)'):
     """شريط كسور: den أجزاء، يُظلَّل منها num من اليمين"""
     cw = w / den
-    rects = ''.join(f'<rect x="{i*cw+1:.1f}" y="2" width="{cw-2:.1f}" height="30" rx="2" fill="{shade if den-1-i < num else "#fff"}" stroke="#14315C" stroke-width="1.6"/>' for i in range(den))
+    rects = ''.join(f'<rect x="{i*cw+1:.1f}" y="2" width="{cw-2:.1f}" height="30" rx="2" fill="{shade if den-1-i < num else "#fff"}" stroke="#1E1B18" stroke-width="1.6"/>' for i in range(den))
     lab = f'<span class="bl">{M((num, den)) if label is None else label}</span>'
     return f'<div class="bar">{lab}<svg viewBox="0 0 {w} 34" width="{w}" height="34">{rects}</svg></div>'
 
@@ -35,12 +35,12 @@ def numline(den, marks, w=430):
     """خط أعداد من ٠ إلى ١ مقسوم den أجزاء (يُقرأ من اليسار كما في الكتاب). marks: [(at, لون)]"""
     pad = 16; L = w - 2 * pad
     x = lambda j: pad + L * j / den
-    ticks = ''.join(f'<line x1="{x(j):.1f}" x2="{x(j):.1f}" y1="{30 if j % den else 24}" y2="{50 if j % den else 56}" stroke="#14315C" stroke-width="{2.4 if j % den == 0 else 1.6}"/>' for j in range(den + 1))
+    ticks = ''.join(f'<line x1="{x(j):.1f}" x2="{x(j):.1f}" y1="{30 if j % den else 24}" y2="{50 if j % den else 56}" stroke="#1E1B18" stroke-width="{2.4 if j % den == 0 else 1.6}"/>' for j in range(den + 1))
     lbl = ''.join(f'<foreignObject x="{x(j)-16:.1f}" y="58" width="32" height="40"><div class="nl-t">{a(0) if j == 0 else a(1) if j == den else FR(j, den)}</div></foreignObject>' for j in range(den + 1))
     mk = ''
     for at, col in marks:
         mk += f'<circle cx="{x(at):.1f}" cy="40" r="6" fill="{col}" stroke="#fff" stroke-width="1.5"/>'
-    return f'<div class="nl" dir="ltr"><svg viewBox="0 0 {w} 100" width="{w}" height="100"><line x1="{pad}" x2="{w-pad}" y1="40" y2="40" stroke="#14315C" stroke-width="2.4"/>{ticks}{mk}{lbl}</svg></div>'
+    return f'<div class="nl" dir="ltr"><svg viewBox="0 0 {w} 100" width="{w}" height="100"><line x1="{pad}" x2="{w-pad}" y1="40" y2="40" stroke="#1E1B18" stroke-width="2.4"/>{ticks}{mk}{lbl}</svg></div>'
 
 # ── عناصر الصفحة ──
 def sec(n, title, *body): return f'<section class="sec"><h2><i>{a(n)}</i>{title}</h2>{"".join(body)}</section>'
@@ -87,11 +87,12 @@ class book:
             if kind == 'cover':
                 html += f'<section class="page cover">{body}</section>'
             else:
-                strip = f'<div class="strip"><span>مذكّرة الرياضيات · الصف السابع · الفصل الدراسي الأول</span><span class="pn">{a(n)}</span></div>'
+                strip = f'<div class="strip"><span class="brand">عيسى <i>•</i> رياضيات</span><span>مذكّرة الرياضيات · الصف السابع · الفصل الدراسي الأول</span><span class="pn">{a(n)}</span></div>'
                 html += f'<section class="page {kind}">{strip}<div class="body">{body}</div>{FOOT}</section>'
         text = re.sub(r'<[^>]+>', ' ', html)
         bad = [m.group(0) for m in re.finditer(r'(?<![٠-٩0-9])\s[—–-]\s(?![٠-٩0-9])', text)]
         assert not bad, f'شَرطة فاصلة: {bad[:3]}'
-        css = open(os.path.join(KIT, 'fonts.css'), encoding='utf-8').read() + open(os.path.join(HERE, 'booklet.css'), encoding='utf-8').read()
+        # الهوية: هوية سلسلة «٤٠ من ٤٠» (قرار الأستاذ عيسى) فوق القالب الأساسي
+        css = ''.join(open(os.path.join(HERE, f), encoding='utf-8').read() for f in ('fonts4040.css', 'booklet.css', 'theme4040.css'))
         open(out, 'w', encoding='utf-8').write(f'<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>{title}</title><style>{css}</style></head><body>{html}</body></html>')
         print(out)
