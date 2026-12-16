@@ -253,3 +253,11 @@ def pvt(nums, ni=1, nf=3, hi=(), zeros=False):
         cs = ci + ['٫'] + cf
         body += '<tr>' + ''.join(f'<td class="{"hl" if (r, k) in hi else ("dp" if k == ni else "")}{" z" if (k > ni and k - ni - 1 >= len(f) and zeros) else ""}">{a(c)}</td>' for k, c in enumerate(cs)) + '</tr>'
     return f'<table class="pvt" dir="ltr"><tr>{head}</tr>{body}</table>'
+
+# ── رسوم الوحدة الرابعة: سلّم تحويل الوحدات ──
+def chain(units, factors, title=''):
+    """units من الأصغر إلى الأكبر (يُرسم الأصغر يميناً)، factors بين كل وحدتين. فوق السهم ÷ نحو الأكبر، وتحته × نحو الأصغر."""
+    cells = f'<div class="ch-u">{units[0]}</div>'
+    for f, u in zip(factors, units[1:]):
+        cells += f'<div class="ch-a"><span class="dv">÷ {a(f)} ←</span><span class="ml">→ × {a(f)}</span></div><div class="ch-u">{u}</div>'
+    return f'<div class="chain">{f"<b>{title}</b>" if title else ""}<div class="ch-r">{cells}</div></div>'
