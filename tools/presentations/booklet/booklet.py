@@ -368,3 +368,45 @@ def RECS(s, rep):
     d = [a(c) for c in rep]
     mid = ''.join(d[1:-1])
     return f'<span dir="ltr" style="unicode-bidi:isolate">{a(s)}<span class="rec">{d[0]}</span>{mid}<span class="rec">{d[-1]}</span></span>'
+
+def poly(pts, sides=None, hgt=None, right=(), w=220, fill='#FFF3C4', names=None, extra='', ticks=None):
+    """مضلّع عام: pts رؤوسه، sides {i: نص} على الضلع من الرأس i إلى التالي (خارج الشكل)،
+    hgt (x, y1, y2, نص) ارتفاع متقطّع رأسي، right فهارس رؤوس عليها زاوية قائمة."""
+    xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
+    gx, gy = sum(xs) / len(xs), sum(ys) / len(ys)
+    pad = 26
+    x0, y0, x1, y1 = min(xs) - pad, min(ys) - pad, max(xs) + pad, max(ys) + pad
+    d = 'M' + ' L'.join(f'{x:.1f} {y:.1f}' for x, y in pts) + ' Z'
+    s = f'<path d="{d}" fill="{fill}" stroke="#1E1B18" stroke-width="2.4" stroke-linejoin="round"/>'
+    n = len(pts)
+    for i in right:
+        (px, py), (ax, ay), (bx, by) = pts[i], pts[i - 1], pts[(i + 1) % n]
+        def u(qx, qy):
+            L = _m.hypot(qx - px, qy - py); return (qx - px) / L * 9, (qy - py) / L * 9
+        a1, a2 = u(ax, ay); b1, b2 = u(bx, by)
+        s += f'<path d="M{px+a1:.1f} {py+a2:.1f} L{px+a1+b1:.1f} {py+a2+b2:.1f} L{px+b1:.1f} {py+b2:.1f}" fill="none" stroke="#1E1B18" stroke-width="1.5"/>'
+    if hgt:
+        hx, hy1, hy2, ht = hgt
+        s += f'<line x1="{hx}" y1="{hy1}" x2="{hx}" y2="{hy2}" stroke="#EC5B4F" stroke-width="2" stroke-dasharray="5 4"/>'
+        s += f'<path d="M{hx} {hy2-9} L{hx+9} {hy2-9} L{hx+9} {hy2}" fill="none" stroke="#EC5B4F" stroke-width="1.5"/>'
+        if ht: s += _txt(hx + 24, (hy1 + hy2) / 2, ht, 12, '#C0392B')
+    for i, t in (sides or {}).items():
+        (ax, ay), (bx, by) = pts[i], pts[(i + 1) % n]
+        mx, my = (ax + bx) / 2, (ay + by) / 2
+        nx, ny = -(by - ay), bx - ax; L = _m.hypot(nx, ny) or 1; nx, ny = nx / L, ny / L
+        if (mx + nx - gx) ** 2 + (my + ny - gy) ** 2 < (mx - gx) ** 2 + (my - gy) ** 2: nx, ny = -nx, -ny
+        s += _txt(mx + nx * 15, my + ny * 13, t, 12)
+    for (px, py), nm in zip(pts, names or ()):
+        if nm:
+            vx, vy = px - gx, py - gy; L = _m.hypot(vx, vy) or 1
+            s += _txt(px + vx / L * 13, py + vy / L * 12, nm, 13, '#26408B')
+    s += extra
+    W, H = x1 - x0, y1 - y0
+    return f'<svg class="geo" viewBox="{x0:.0f} {y0:.0f} {W:.0f} {H:.0f}" width="{w}" height="{w * H / W:.0f}">{s}</svg>'
+def circ(lab='', kind='r', w=150, fill='#FFF3C4'):
+    """دائرة مع نصف قطر (kind='r') أو قطر (kind='d') مسمّى."""
+    s = f'<circle cx="0" cy="0" r="50" fill="{fill}" stroke="#1E1B18" stroke-width="2.4"/><circle cx="0" cy="0" r="2.6" fill="#1E1B18"/>'
+    x0 = -50 if kind == 'd' else 0
+    s += f'<line x1="{x0}" y1="0" x2="50" y2="0" stroke="#EC5B4F" stroke-width="2.2"/>'
+    if lab: s += _txt((x0 + 50) / 2, -11, lab, 12, '#C0392B')
+    return f'<svg class="geo" viewBox="-62 -62 124 124" width="{w}" height="{w}">{s}</svg>'

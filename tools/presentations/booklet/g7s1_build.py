@@ -42,7 +42,17 @@ def run_lesson(L):
     ns['HW'] = lambda ex='': hw(L['sb'], L['ab'], ex)
     ns['VQR'] = lambda: qr(f"https://youtu.be/{L['video']}", 'شاهد شرح الدرس بالفيديو') if L.get('video') else ''
     exec(open(os.path.join(G, L['key'] + '.py'), encoding='utf-8').read(), ns)
-    return ns['PAGES'], ns.get('ANS', [])
+    return [_iso(x) for x in ns['PAGES']], [(n, _iso(h)) for n, h in ns.get('ANS', [])]
+
+import re as _re2
+_SP = _re2.compile(r'(?<![٠-٩٫])[٠-٩][٠-٩٫]*(?: [٠-٩]{3})+(?![٠-٩])')
+def _iso(h):
+    """الأعداد المكتوبة يدوياً بمسافات الآلاف (٢٠ ٠٠٠) تُعزل من اليسار لليمين في النص خارج الوسوم."""
+    out = []
+    for part in _re2.split(r'(<[^>]+>)', h):
+        if part.startswith('<'): out.append(part)
+        else: out.append(_SP.sub(lambda m: f'<span dir="ltr" style="unicode-bidi:isolate">{m.group(0)}</span>', part))
+    return ''.join(out)
 
 def divider(u, ls):
     return ('unit', f'<div class="unit-div"><div class="no">{a(u)}</div><small style="font-size:13pt;font-weight:600;color:var(--ink2)">{UNITS[u]["name"]}</small><h1>{UNITS[u]["title"]}</h1><ol>'
