@@ -68,22 +68,21 @@ h1{font-family:Lalezar;font-weight:400;font-size:clamp(40px,8vw,72px);line-heigh
   <div id="app" hidden>
     <div style="text-align:center"><span class="res" id="res"></span></div>
     <div class="opts">
-      <label><input type="checkbox" id="onlyRight" checked> من أصحاب التوقّع الصحيح فقط</label>
-      <label><input type="checkbox" id="hidePhone" checked> إخفاء أرقام الهواتف على الشاشة</label>
+      <label><input type="checkbox" id="onlyRight" checked> من أصحاب توقّع الفائز الصحيح (فوز الحواري)</label>
     </div>
     <div class="cols">
       <div class="pan">
         <h2>🎓 المعلّمون</h2><p class="n" id="nT"></p>
         <div class="stage"><div><div class="name" id="wT">؟</div><div class="det" id="dT"></div></div></div>
         <button class="btn t" id="bT">اسحب فائزاً من المعلّمين</button>
-        <a class="btn wa" id="waT" target="_blank" rel="noopener">💬 أرسل التهنئة عبر واتساب</a>
+        <a class="btn wa" id="waT" target="_blank" rel="noopener">📣 أعلن الفائز عبر واتساب</a>
         <ul class="hist" id="hT"></ul>
       </div>
       <div class="pan">
         <h2>👨‍👩‍👦 أولياء الأمور</h2><p class="n" id="nP"></p>
         <div class="stage"><div><div class="name" id="wP">؟</div><div class="det" id="dP"></div></div></div>
         <button class="btn" id="bP">اسحب فائزاً من أولياء الأمور</button>
-        <a class="btn wa" id="waP" target="_blank" rel="noopener">💬 أرسل التهنئة عبر واتساب</a>
+        <a class="btn wa" id="waP" target="_blank" rel="noopener">📣 أعلن الفائز عبر واتساب</a>
         <ul class="hist" id="hP"></ul>
       </div>
     </div>
@@ -99,12 +98,14 @@ const ar=n=>String(n).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let PIN='',S=null;
 const rpc=async(n,b)=>(await fetch(`${SB}/rest/v1/rpc/${n}`,{method:'POST',headers:H,body:JSON.stringify(b)})).json();
-const ph=p=>'<bdi dir="ltr">'+($('#hidePhone').checked?'••••'+p.slice(-4):p)+'</bdi>';
-// رقم عُماني من ٨ أرقام ← 968 أمامه
-const intl=p=>(p.length===8?'968'+p:p.replace(/^00/,''));
+// الإعلان: رسالة جاهزة تُرسَل إلى أي مجموعة (لا أرقام هواتف — تعليمات الإدارة)
+const who=w=>w.g==='P'||w.student?`ولي أمر الطالب ${w.student}`:`المعلّم ${w.name}`;
 function waLink(w){
-  const msg=`مبروك ${w.name}! 🎉🏆\nأنت من الفائزين في مسابقة توقّعات نهائي دوري المدارس — ${S.home} × ${S.away}.\nتوقّعك: ${w.home} - ${w.away}\nسنتواصل معك لترتيب استلام الجائزة.\nمدرسة عبد الرحمن بن أبي بكر للتعليم الأساسي`;
-  return `https://wa.me/${intl(w.phone)}?text=${encodeURIComponent(msg)}`;
+  const isP=!!w.student;
+  const msg=isP
+    ?`🏆 الفائز في مسابقة توقّعات النهائي (أولياء الأمور)\n${S.home} × ${S.away}\n\nمبروك لـ ${w.name}، ولي أمر الطالب ${w.student} 🎉\nتوقّعه: ${w.home} - ${w.away}\n\nيُرجى التواصل مع إدارة المدرسة لاستلام الجائزة.\nمدرسة عبد الرحمن بن أبي بكر للتعليم الأساسي`
+    :`🏆 الفائز في مسابقة توقّعات النهائي (المعلّمون)\n${S.home} × ${S.away}\n\nمبروك للأستاذ ${w.name} 🎉\nتوقّعه: ${w.home} - ${w.away}${w.message?`\n\nكلمته للطلاب: «${w.message}»`:''}\n\nمدرسة عبد الرحمن بن أبي بكر للتعليم الأساسي`;
+  return `https://wa.me/?text=${encodeURIComponent(msg)}`;
 }
 async function enter(pin){
   const st=await rpc('final_draw_state',{p_pin:pin});
@@ -119,10 +120,10 @@ function render(){
   if(!has)$('#onlyRight').checked=false;
   for(const k of ['T','P']){
     const g=(S.groups||{})[k]||{total:0,right:0,left_right:0,left_all:0};
-    const left=$('#onlyRight').checked?g.left_right:g.left_all;
-    $('#n'+k).textContent=`${ar(g.total)} مشاركاً${has?' · '+ar(g.right)+' توقّعاً صحيحاً':''} · ${left?ar(left)+" في السحب":"لم يبقَ أحد للسحب"}`;
+    const fb=$('#onlyRight').checked&&!g.right;const left=$('#onlyRight').checked&&g.right?g.left_right:g.left_all;
+    $('#n'+k).textContent=`${ar(g.total)} مشاركاً${has?(g.right?' · '+ar(g.right)+' توقّعوا الفائز':' · لم يتوقّع أحدٌ الفائز، فالسحب من الجميع'):''} · ${left?ar(left)+" في السحب":"لم يبقَ أحد للسحب"}`;
     $('#b'+k).disabled=!left;
-    $('#h'+k).innerHTML=S.winners.filter(w=>w.g===k).map((w,i)=>`<li><span><b>${ar(i+1)}.</b> ${esc(w.name)} · ${ph(w.phone)}</span><a href="${waLink(w)}" target="_blank" rel="noopener">واتساب</a></li>`).join('');
+    $('#h'+k).innerHTML=S.winners.filter(w=>w.g===k).map((w,i)=>`<li><span><b>${ar(i+1)}.</b> ${esc(w.name)}${w.student?' · ولي أمر '+esc(w.student):''}</span><a href="${waLink(w)}" target="_blank" rel="noopener">إعلان</a></li>`).join('');
   }
 }
 function rnd(n){const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%n;}
@@ -135,14 +136,14 @@ async function draw(k){
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
     for(let i=0,d=50;i<28;i++,d*=1.09){el.textContent=names[rnd(names.length)];await new Promise(r=>setTimeout(r,d));}
   el.textContent=w.name;el.className='name win';
-  det.innerHTML=`توقّع <bdi dir="ltr">${ar(w.home)} - ${ar(w.away)}</bdi> · ${ph(w.phone)}${w.student?' · '+esc(w.student):''}`;
+  det.innerHTML=(w.student?`ولي أمر الطالب <b>${esc(w.student)}</b><br>`:'')+`توقّع <bdi dir="ltr">${ar(w.home)} - ${ar(w.away)}</bdi>`+(w.message?`<br><i>«${esc(w.message)}»</i>`:'');
   wa.href=waLink(w);wa.classList.add('show');
   confetti();
   S=await rpc('final_draw_state',{p_pin:PIN});render();
 }
 $('#gate').onsubmit=async e=>{e.preventDefault();$('#gErr').textContent='';await enter($('#pin').value.trim().toUpperCase());};
 $('#bT').onclick=()=>draw('T');$('#bP').onclick=()=>draw('P');
-$('#onlyRight').onchange=render;$('#hidePhone').onchange=render;
+$('#onlyRight').onchange=render;
 function confetti(){
   if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
   const c=$('#confetti'),x=c.getContext('2d');c.width=innerWidth;c.height=innerHeight;

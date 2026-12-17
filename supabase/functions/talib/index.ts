@@ -6,6 +6,9 @@
 //   explain  {id}                شرح الدرس كاملاً على السبورة: يُنشأ مرة واحدة من صفحات الكتاب
 //                                ومستخلصه، ثم يُحفظ فيأخذه كل طالب بعده بلا تكلفة
 //   ask      {q, img?, id?}      أي سؤال يكتبه الطالب أو يصوّره، يُجاب بخطوات على السبورة
+//   tts      {id, i} | {text}    صوت الخطوة من ElevenLabs (١٥ ديسمبر، قرار الأستاذ عيسى: صوت «أحمد»):
+//                                للدرس يُولَّد مرة واحدة لكل خطوة ويُحفظ في R2 فيسمعه كل طالب بعده بلا تكلفة،
+//                                وللسؤال الحرّ يُحفظ بتجزئة نصّه. سقفٌ يومي مستقلّ (talib_tts_daily_cap).
 //
 // التكلفة (قرار الأستاذ عيسى ١٣ ديسمبر، مرحلة التجربة): الأسئلة بلا حدٍّ للجهاز، مع سقفٍ يومي
 // للمنصّة كلها (ai_settings.talib_daily_cap، الافتراضي ٣٠٠ طلب) حمايةً للرصيد من أي إساءة.
@@ -82,6 +85,46 @@ const cacheKey = (id: number | string) => `talib/explain/v${SCRIPT_V}/${id}.json
 const AR = (n: number | string) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[+d]);
 
 // ── صيغة السبورة (هي نفسها في talib/index.html) ──
+// ── الصوت (ElevenLabs) ──
+const TTS_VOICE_DEFAULT = "etJo0VNXVmjmd5XDR7lJ";   // Ahmed - intellectual, Calm & Educational (سعودي/خليجي)
+const TTS_MODEL_DEFAULT = "eleven_multilingual_v2";
+const TTS_FN = "talib_tts";
+const SITE = "https://talib.khotati.com";
+async function sha(t: string) {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 32);
+}
+async function r2Exists(key: string) {
+  try { const r = await fetch(r2PublicUrl(key), { method: "HEAD" }); return r.ok; } catch { return false; }
+}
+async function r2Put(key: string, body: Uint8Array, type: string) {
+  const svc = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+  const m = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/r2-files?mirror=1`, {
+    method: "POST", headers: { Authorization: `Bearer ${svc}`, apikey: svc, "Content-Type": "application/json" },
+    body: JSON.stringify({ items: [{ key, size: body.byteLength, type }] }),
+  }).then((r) => r.json()).catch(() => null);
+  const it = m?.items?.[0];
+  if (it?.skip === "exists") return true;
+  if (!it?.putUrl) return false;
+  const r = await fetch(it.putUrl, { method: "PUT", body: new Blob([body as BlobPart], { type }), headers: { "Content-Type": type } });
+  return r.ok;
+}
+// نصّ الخطوة من مصدرٍ موثوق (لا من المتصفّح): الشرح اليدوي في الموقع أولاً ثم الشرح المحفوظ
+// deno-lint-ignore no-explicit-any
+async function stepText(admin: any, id: number, i: number): Promise<string> {
+  let L: Any = null;
+  try { const r = await fetch(`${SITE}/lessons/${id}.json`); if (r.ok) L = await r.json(); } catch { /* */ }
+  if (!L?.steps?.length) L = await readCache(admin, cacheKey(id));
+  return String(L?.steps?.[i]?.say || "").trim();
+}
+async function overTtsCap(admin: Any, st: Record<string, string>) {
+  const cap = parseInt(st.talib_tts_daily_cap || "1500") || 1500;
+  const since = new Date(); since.setUTCHours(0, 0, 0, 0);
+  const { count } = await admin.from("ai_cost_log").select("id", { count: "exact", head: true })
+    .eq("function_name", TTS_FN).gte("created_at", since.toISOString());
+  return (count || 0) >= cap;
+}
+
 const OPS_SPEC = `صيغة المخرَج: JSON فقط بهذا الشكل:
 {"title":"عنوان قصير","steps":[{"say":"ما يقوله المعلّم بصوته في هذه الخطوة","ops":[...],"pause":"سؤال للطالب (اختياري)"}]}
 كل خطوة: جملة أو جملتان في "say" (عربية فصحى سهلة لطالب، تُقرأ بصوت عالٍ فلا رموز فيها: اكتب «ثلاثة أرباع» لا 3/4)،
@@ -275,6 +318,42 @@ Deno.serve(async (req) => {
       const script = p.ok ? cleanScript(p.value, 20) : null;
       if (!script) return json({ error: "bad_output", message: "تعذّرت الإجابة. أعد صياغة سؤالك." }, 502);
       return json({ title: script.title || "سؤالك", steps: script.steps, model: r.model, cost: (r.usage as Any)?.cost ?? null });
+    }
+
+    // ── صوت الخطوة ──
+    if (action === "tts") {
+      const st = await settings(admin);
+      const voice = st.talib_tts_voice || TTS_VOICE_DEFAULT;
+      const id = parseInt(b.id), i = parseInt(b.i);
+      let text = "", key = "";
+      if (id && i >= 0) {
+        text = await stepText(admin, id, i);
+        if (!text) return json({ error: "no_text" }, 404);
+        // المفتاح يتضمّن تجزئة النصّ: إن عُدّل الشرح وُلِّد صوتُه الجديد
+        key = `library-files/talib/voice/v1/${voice}/${id}/${i}-${(await sha(text)).slice(0, 8)}.mp3`;
+      } else {
+        text = s(b.text, 600).trim();
+        if (!text) return json({ error: "no_text" }, 400);
+        key = `library-files/talib/voice/v1/${voice}/q/${await sha(text)}.mp3`;
+      }
+      if (await r2Exists(key)) return json({ url: r2PublicUrl(key), cached: true });
+      const xi = Deno.env.get("ELEVENLABS_API_KEY") || "";
+      if (!xi) return json({ error: "no_tts" }, 503);
+      if (await overTtsCap(admin, st)) return json({ error: "cap" }, 429);
+      let r: Response;
+      try {
+        r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voice}?output_format=mp3_44100_64`, {
+          method: "POST", signal: AbortSignal.timeout(60000),
+          headers: { "xi-api-key": xi, "Content-Type": "application/json", Accept: "audio/mpeg" },
+          body: JSON.stringify({ text, model_id: st.talib_tts_model || TTS_MODEL_DEFAULT,
+            voice_settings: { stability: 0.5, similarity_boost: 0.8, style: 0, use_speaker_boost: true } }),
+        });
+      } catch (e) { console.error("tts", String(e)); return json({ error: "busy" }, 504); }
+      if (!r.ok) { console.error("tts", r.status, (await r.text()).slice(0, 200)); return json({ error: r.status === 401 ? "no_tts" : r.status === 429 ? "busy" : "tts_error" }, 502); }
+      const audio = new Uint8Array(await r.arrayBuffer());
+      await admin.from("ai_cost_log").insert({ user_id: null, function_name: TTS_FN, kind: "tts", model: `elevenlabs:${voice}:${text.length}ch`, cost_usd: null });
+      if (!(await r2Put(key, audio, "audio/mpeg"))) return json({ error: "store" }, 502);
+      return json({ url: r2PublicUrl(key), cached: false });
     }
 
     return json({ error: "unknown_action" }, 400);
