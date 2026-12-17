@@ -358,6 +358,52 @@ def GRID(x0, x1, y0, y1, pts=(), segs=(), lines=(), polys=(), s=24, nums=True):
         o.append(f'<circle cx="{X(x)}" cy="{Y(y)}" r="4" fill="#EC5B4F" stroke="#1E1B18" stroke-width="1.2"/>')
         if lab: o.append(f'<text x="{X(x)+6}" y="{Y(y)-6}" font-size="12" font-weight="800" font-family="Cairo">{lab}</text>')
     return f'<svg viewBox="0 0 {W+12} {H}" width="{W+12}" height="{H}" style="direction:ltr">{"".join(o)}</svg>'
+def _t(x, y, t, anc='middle', sz=12, w=700):
+    return f'<text x="{x:.1f}" y="{y:.1f}" font-size="{sz}" font-weight="{w}" text-anchor="{anc}" font-family="Cairo">{a(t)}</text>'
+def BOX(L, D, H, lab=None, size=150, fill='#FFE08A'):
+    """متوازي مستطيلات بإسقاط مائل: L الطول (أفقي)، D العرض (العمق)، H الارتفاع؛ lab = (نص الطول، العرض، الارتفاع)."""
+    k = size / max(L + D * .5, H + D * .38); dx, dy = D * k * .5, D * k * .38
+    P = 14; x0, y0 = P, P + dy; w, h = L * k, H * k
+    A, B, C, Dd = (x0, y0), (x0 + w, y0), (x0 + w, y0 + h), (x0, y0 + h)
+    sh = lambda p: (p[0] + dx, p[1] - dy)
+    poly = lambda ps, f: '<polygon points="' + ' '.join(f'{x:.1f},{y:.1f}' for x, y in ps) + f'" fill="{f}" stroke="#1E1B18" stroke-width="2" stroke-linejoin="round"/>'
+    hid = sh(Dd); o = []
+    for q in (A, sh(C)): o.append(f'<line x1="{hid[0]:.1f}" y1="{hid[1]:.1f}" x2="{(sh(A) if q == A else q)[0]:.1f}" y2="{(sh(A) if q == A else q)[1]:.1f}" stroke="#1E1B18" stroke-width="1.2" stroke-dasharray="4 3"/>')
+    o.append(f'<line x1="{hid[0]:.1f}" y1="{hid[1]:.1f}" x2="{Dd[0]:.1f}" y2="{Dd[1]:.1f}" stroke="#1E1B18" stroke-width="1.2" stroke-dasharray="4 3"/>')
+    o += [poly([A, B, sh(B), sh(A)], '#FFF3C4'), poly([B, sh(B), sh(C), C], '#F6C945'), poly([A, B, C, Dd], fill)]
+    if lab:
+        lL, lD, lH = lab
+        if lL: o.append(_t(x0 + w / 2, y0 + h + 17, lL))
+        if lD: o.append(_t(x0 + w + dx / 2 + 6, y0 + h - dy / 2 + 14, lD, 'start'))
+        if lH: o.append(_t(x0 + w + dx + 5, y0 - dy + h / 2 + 4, lH, 'start'))
+    W = x0 + w + dx + 52; Hh = y0 + h + 24
+    return f'<svg viewBox="0 0 {W:.0f} {Hh:.0f}" width="{W:.0f}" height="{Hh:.0f}" style="direction:ltr">{"".join(o)}</svg>'
+def NETBOX(L, D, H, size=190, names=True):
+    """شبكة متوازي المستطيلات: عمود (علوي، أمامي، سفلي، خلفي) وعلى جانبي الأمامي الوجهان الجانبيان."""
+    k = size / max(L + 2 * D, 2 * D + 2 * H); P = 6
+    x1 = P + D * k; cols = [(x1, P, L, D, 'علوي'), (x1, P + D * k, L, H, 'أمامي'), (x1, P + (D + H) * k, L, D, 'سفلي'), (x1, P + (2 * D + H) * k, L, H, 'خلفي'),
+                            (P, P + D * k, D, H, 'جانبي'), (x1 + L * k, P + D * k, D, H, 'جانبي')]
+    o = []
+    for x, y, a_, b_, n in cols:
+        o.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{a_ * k:.1f}" height="{b_ * k:.1f}" fill="{"#FFE08A" if n in ("أمامي", "خلفي") else "#FFF3C4" if n in ("علوي", "سفلي") else "#F6C945"}" stroke="#1E1B18" stroke-width="1.8"/>')
+        if names: o.append(_t(x + a_ * k / 2, y + b_ * k / 2 + 4, n, sz=11))
+    W = P * 2 + (L + 2 * D) * k; Hh = P * 2 + (2 * D + 2 * H) * k
+    return f'<svg viewBox="0 0 {W:.0f} {Hh:.0f}" width="{W:.0f}" height="{Hh:.0f}" style="direction:ltr">{"".join(o)}</svg>'
+def NETPRISM(L, b, s_, h, size=200, labs=('أ', 'ب', 'ج', 'د', 'هـ')):
+    """شبكة منشور ثلاثي قاعدته مثلث متطابق الضلعين: مستطيل أوسط L×b، ومستطيلان L×s_، ومثلثان قاعدتهما b وارتفاعهما h."""
+    k = size / max(b + 2 * s_, L + 2 * h); P = 6
+    x1 = P + s_ * k; y1 = P + h * k; o = []
+    rect = lambda x, y, w_, hh, n, f: f'<rect x="{x:.1f}" y="{y:.1f}" width="{w_:.1f}" height="{hh:.1f}" fill="{f}" stroke="#1E1B18" stroke-width="1.8"/>' + _t(x + w_ / 2, y + hh / 2 + 4, n, sz=12)
+    o.append(rect(x1, y1, b * k, L * k, labs[0], '#FFE08A'))
+    o.append(rect(P, y1, s_ * k, L * k, labs[1], '#FFF3C4'))
+    o.append(rect(x1 + b * k, y1, s_ * k, L * k, labs[2], '#FFF3C4'))
+    for yb, sgn, n in ((y1, -1, labs[3]), (y1 + L * k, 1, labs[4])):
+        tip = (x1 + b * k / 2, yb + sgn * h * k)
+        o.append(f'<polygon points="{x1:.1f},{yb:.1f} {x1 + b * k:.1f},{yb:.1f} {tip[0]:.1f},{tip[1]:.1f}" fill="#F6C945" stroke="#1E1B18" stroke-width="1.8"/>')
+        o.append(_t(tip[0], yb + sgn * h * k * .45 + 4, n, sz=11))
+    W = P * 2 + (b + 2 * s_) * k; Hh = P * 2 + (L + 2 * h) * k
+    return f'<svg viewBox="0 0 {W:.0f} {Hh:.0f}" width="{W:.0f}" height="{Hh:.0f}" style="direction:ltr">{"".join(o)}</svg>'
+
 def AV(v): return f'<span class="an">(<span class="hat">{v}</span>)</span>'
 DEG = lambda x: f'{a(x)}°'
 def _pt(r, t): return r * _m.cos(_m.radians(t)), -r * _m.sin(_m.radians(t))
