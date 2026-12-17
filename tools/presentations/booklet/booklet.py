@@ -367,7 +367,7 @@ def GRID(x0, x1, y0, y1, pts=(), segs=(), lines=(), polys=(), s=24, nums=True, c
         if lab: o.append(f'<text x="{X(x)+6}" y="{Y(y)-6}" font-size="12" font-weight="800" font-family="Cairo">{lab}</text>')
     for tx, ty, tt in tags: o.append(f'<text x="{X(tx)}" y="{Y(ty)}" font-size="11" font-weight="800" text-anchor="middle" font-family="Cairo" fill="#1E1B18" paint-order="stroke" stroke="#fff" stroke-width="3">{a(tt)}</text>')
     return f'<svg viewBox="0 0 {W+12} {H}" width="{W+12}" height="{H}" style="direction:ltr">{"".join(o)}</svg>'
-def PGR(x1, xs, y1, ys, lines=(), segs=(), pts=(), xl='', yl='', w=300, h=190, cols=()):
+def PGR(x1, xs, y1, ys, lines=(), segs=(), pts=(), xl='', yl='', w=300, h=190, cols=(), xf=None):
     """رسم بياني عملي في الربع الأول بمقياس: x1, y1 نهاية المحورين، xs, ys خطوة التدريج؛ lines [(م، جـ)]، segs [((س١،ص١)،(س٢،ص٢))]، pts [(س، ص، تسمية)]."""
     P, B = 34, 30; W = w; H = h
     X = lambda x: P + x / x1 * (W - P - 14); Y = lambda y: H - B - y / y1 * (H - B - 14)
@@ -376,8 +376,8 @@ def PGR(x1, xs, y1, ys, lines=(), segs=(), pts=(), xl='', yl='', w=300, h=190, c
     for i in range(nx * 2 + 1): o.append(f'<line x1="{X(i*xs/2):.1f}" y1="{Y(0):.1f}" x2="{X(i*xs/2):.1f}" y2="{Y(y1):.1f}" stroke="#BFE3EA" stroke-width="{1 if i % 2 else 1.4}"/>')
     for j in range(ny * 2 + 1): o.append(f'<line x1="{X(0):.1f}" y1="{Y(j*ys/2):.1f}" x2="{X(x1):.1f}" y2="{Y(j*ys/2):.1f}" stroke="#BFE3EA" stroke-width="{1 if j % 2 else 1.4}"/>')
     o.append(f'<line x1="{X(0)}" y1="{Y(0)}" x2="{X(x1)+8:.1f}" y2="{Y(0)}" stroke="#1E1B18" stroke-width="1.8"/><line x1="{X(0)}" y1="{Y(0)}" x2="{X(0)}" y2="{Y(y1)-8:.1f}" stroke="#1E1B18" stroke-width="1.8"/>')
-    o.append(_t(X(0) - 8, Y(0) + 13, 0, sz=9))
-    for i in range(1, nx + 1): o.append(_t(X(i * xs), Y(0) + 13, NUMS(i * xs), sz=9))
+    o.append(_t(X(0), Y(0) + 13, xf(0), sz=8) if xf else _t(X(0) - 8, Y(0) + 13, 0, sz=9))
+    for i in range(1, nx + 1): o.append(_t(X(i * xs), Y(0) + 13, xf(i * xs) if xf else NUMS(i * xs), sz=8 if xf else 9))
     for j in range(1, ny + 1): o.append(_t(X(0) - 5, Y(j * ys) + 3, NUMS(j * ys), anc='end', sz=9))
     if xl: o.append(_t((X(0) + X(x1)) / 2, H - 3, xl, sz=11, w=800))
     if yl: o.append(f'<text x="11" y="{(Y(0)+Y(y1))/2:.1f}" font-size="11" font-weight="800" text-anchor="middle" font-family="Cairo" transform="rotate(-90 11 {(Y(0)+Y(y1))/2:.1f})">{a(yl)}</text>')
