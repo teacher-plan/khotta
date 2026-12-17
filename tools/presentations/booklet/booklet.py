@@ -684,3 +684,55 @@ def SUPS(h):
         return x
     parts = _re.split(r'(<svg.*?</svg>|<img[^>]*>)', h, flags=_re.S)
     return ''.join(p_ if p_.startswith(('<svg', '<img')) else one(p_) for p_ in parts)
+
+# ── مخططات الوحدة ١٥ (الثامن ف٢) ──
+SERCOL = ['#2F6FB5', '#EC5B4F', '#2E9E5B', '#E8A317']
+def _axes(L, B, R, T, ymin, ymax, ystep, y):
+    o = [f'<line x1="{L}" y1="{T}" x2="{L}" y2="{B}" stroke="#1E1B18" stroke-width="1.6"/><line x1="{L}" y1="{B}" x2="{R}" y2="{B}" stroke="#1E1B18" stroke-width="1.6"/>']
+    v = ymin
+    while v <= ymax + 1e-9:
+        o.append(f'<line x1="{L-3}" x2="{R}" y1="{y(v):.1f}" y2="{y(v):.1f}" stroke="#D6EEF2" stroke-width="1"/>' if v > ymin else '')
+        o.append(_t(L - 5, y(v) + 3, NUMS(v), anc='end', sz=9)); v += ystep
+    return o
+def _ylab(yl, B, T):
+    return f'<text x="10" y="{(B+T)/2:.1f}" font-size="10" font-weight="800" text-anchor="middle" font-family="Cairo" transform="rotate(-90 10 {(B+T)/2:.1f})">{a(yl)}</text>' if yl else ''
+def HIST(edges, freqs=None, ymax=10, ystep=2, w=280, h=170, xl='', yl='التكرار', polys=(), names=(), title='', leg='r'):
+    """مخطط تكراري للبيانات المتصلة (أعمدة متلاصقة) على محور أفقي عددي edges؛ polys [قوائم تكرار] مضلّعات تكرارية عند نقاط المنتصف."""
+    L, B, R, T = 36, h - 30, w - 10, 14 + (14 if title else 0)
+    x0, x1 = edges[0], edges[-1]
+    X = lambda v: L + 8 + (R - L - 16) * (v - x0) / (x1 - x0); y = lambda v: B - (B - T) * v / ymax
+    o = _axes(L, B, R, T, 0, ymax, ystep, y)
+    if freqs:
+        for k, f in enumerate(freqs):
+            o.append(f'<rect x="{X(edges[k]):.1f}" y="{y(f):.1f}" width="{X(edges[k+1])-X(edges[k]):.1f}" height="{B-y(f):.1f}" fill="#9CC3E6" stroke="#1E1B18" stroke-width="1.2"/>')
+    for e in edges: o.append(_t(X(e), B + 13, NUMS(e), sz=9))
+    for j, fs in enumerate(polys):
+        col = SERCOL[j % 4]; pts = [((X(edges[k]) + X(edges[k+1])) / 2, y(f)) for k, f in enumerate(fs)]
+        o.append(f'<polyline points="{" ".join(f"{px:.1f},{py:.1f}" for px, py in pts)}" fill="none" stroke="{col}" stroke-width="2.4"/>')
+        o += [f'<circle cx="{px:.1f}" cy="{py:.1f}" r="3.4" fill="{col}" stroke="#fff" stroke-width="1"/>' for px, py in pts]
+    lx = R - 86 if leg == 'r' else L + 12
+    for j, nm in enumerate(names): o.append(f'<rect x="{lx}" y="{T+4+j*15}" width="10" height="10" fill="{SERCOL[j%4]}"/>' + _t(lx + 14, T + 13 + j * 15, nm, anc='start', sz=9))
+    if title: o.append(_t((L + R) / 2, 12, title, sz=10, w=800))
+    if xl: o.append(_t((L + R) / 2, h - 3, xl, sz=10, w=800))
+    o.append(_ylab(yl, B, T))
+    return f'<svg viewBox="0 0 {w} {h}" width="{w}" height="{h}" style="direction:ltr">{"".join(o)}</svg>'
+def LINEG(labels, series, ymin=0, ymax=10, ystep=2, w=300, h=180, xl='', yl='', names=(), rot=False, extend=0, marks=(), leg='r'):
+    """رسم بياني خطي: labels تسميات المحور الأفقي بالترتيب، series [قوائم القيم]؛ extend عدد مواضع فارغة إضافية؛ marks [(موضع، قيمة)] قراءة بخط متقطع."""
+    L, B, R, T = 38, h - (44 if rot else 30), w - 10, 14
+    n = len(labels) + extend
+    X = lambda i: L + 12 + (R - L - 24) * i / max(1, n - 1); y = lambda v: B - (B - T) * (v - ymin) / (ymax - ymin)
+    o = _axes(L, B, R, T, ymin, ymax, ystep, y)
+    for i, lb in enumerate(labels):
+        if rot: o.append(f'<text x="{X(i):.1f}" y="{B+10}" font-size="8.5" font-weight="700" text-anchor="end" font-family="Cairo" transform="rotate(-50 {X(i):.1f} {B+10})">{a(lb)}</text>')
+        else: o.append(_t(X(i), B + 13, lb, sz=8.5))
+    for j, vs in enumerate(series):
+        col = SERCOL[j % 4]; pts = [(X(i), y(v)) for i, v in enumerate(vs) if v is not None]
+        o.append(f'<polyline points="{" ".join(f"{px:.1f},{py:.1f}" for px, py in pts)}" fill="none" stroke="{col}" stroke-width="2.4"/>')
+        o += [f'<circle cx="{px:.1f}" cy="{py:.1f}" r="3.2" fill="{col}" stroke="#fff" stroke-width="1"/>' for px, py in pts]
+    for i, v in marks:
+        o.append(f'<line x1="{X(i):.1f}" y1="{B}" x2="{X(i):.1f}" y2="{y(v):.1f}" stroke="#EC5B4F" stroke-dasharray="4 3" stroke-width="1.4"/><line x1="{L}" y1="{y(v):.1f}" x2="{X(i):.1f}" y2="{y(v):.1f}" stroke="#EC5B4F" stroke-dasharray="4 3" stroke-width="1.4"/>')
+    lx = R - 96 if leg == 'r' else L + 12
+    for j, nm in enumerate(names): o.append(f'<rect x="{lx}" y="{T+2+j*14}" width="10" height="10" fill="{SERCOL[j%4]}"/>' + _t(lx + 14, T + 11 + j * 14, nm, anc='start', sz=9))
+    if xl: o.append(_t((L + R) / 2, h - 3, xl, sz=10, w=800))
+    o.append(_ylab(yl, B, T))
+    return f'<svg viewBox="0 0 {w} {h}" width="{w}" height="{h}" style="direction:ltr">{"".join(o)}</svg>'
