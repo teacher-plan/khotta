@@ -82,6 +82,7 @@ FOOT = '<footer><span>عمل: أ. عيسى الحارثي</span></footer>'
 def lesson_head(code, title, unit, pages):
     return f'''<div class="lh"><div class="lc"><small>الدرس</small><b>{a(code)}</b></div><div class="lt"><h1>{title}</h1><span>{unit}</span></div><div class="lp">كتاب الطالب<br>ص {a(pages)}</div></div>'''
 
+SEM = globals().get('SEM', 'الأول')   # الفصل الدراسي: يضبطه المولّد (--sem 2 ← «الثاني»)
 class book:
     def __init__(self, pages): self.pages = pages
     def write(self, out, title='مذكّرة الرياضيات للصف السابع'):
@@ -91,7 +92,7 @@ class book:
             if kind == 'cover':
                 html += f'<section class="page cover">{body}</section>'
             else:
-                strip = f'<div class="strip"><span class="brand">أ. عيسى الحارثي</span><span>مذكّرة الرياضيات · الصف السابع · الفصل الدراسي الأول</span><span class="pn">{a(n)}</span></div>'
+                strip = f'<div class="strip"><span class="brand">أ. عيسى الحارثي</span><span>مذكّرة الرياضيات · الصف السابع · الفصل الدراسي {SEM}</span><span class="pn">{a(n)}</span></div>'
                 html += f'<section class="page {kind}">{strip}<div class="body">{body}</div>{FOOT}</section>'
         text = re.sub(r'<[^>]+>', ' ', html)
         bad = [m.group(0) for m in re.finditer(r'(?<![٠-٩0-9])\s[—–-]\s(?![٠-٩0-9])', text)]
@@ -106,7 +107,7 @@ import base64 as _b64, json as _json
 def IMG(path, cls=''):
     d = _b64.b64encode(open(os.path.join(HERE, path), 'rb').read()).decode()
     return f'<img class="{cls}" src="data:image/jpeg;base64,{d}" alt="">'
-GOV = lambda x: '، '.join(t for t in [f"امتحان الفصل الأول {a(x['year'].replace('-', '/'))}", x.get('governorate'), x.get('session')] if t)
+GOV = lambda x: '، '.join(t for t in [f"امتحان الفصل {SEM} {a(x['year'].replace('-', '/'))}", x.get('governorate'), x.get('session')] if t)
 def EB(cid): return {x['id']: x for x in _json.load(open(os.path.join(HERE, f'eb_{cid}.json'), encoding='utf-8'))}
 def bankq(x, n, steps=None, ans=None):
     """سؤال من امتحان وزاري بصورته الأصلية؛ steps = خطوات الحل [(تعبير، سبب)] للأسئلة المحلولة."""
@@ -267,6 +268,7 @@ import math as _m
 def AN(p, v, q, ref=False):
     """اسم الزاوية بثلاثة أحرف كما في الكتاب: (ب أ̂ ج)، والرأس في الوسط تعلوه علامة"""
     return f'<span class="an">({p} <span class="hat">{v}</span> {q}){" المنعكسة" if ref else ""}</span>'
+def SEG(t): return f'<span style="text-decoration:overline;text-underline-offset:0">{t}</span>'   # قطعة مستقيمة: ل م بخطٍّ فوقها كما في الكتاب
 def AV(v): return f'<span class="an">(<span class="hat">{v}</span>)</span>'
 DEG = lambda x: f'{a(x)}°'
 def _pt(r, t): return r * _m.cos(_m.radians(t)), -r * _m.sin(_m.radians(t))

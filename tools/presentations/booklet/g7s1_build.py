@@ -1,16 +1,19 @@
 # «مذكّرة الرياضيات» للصف السابع، الفصل الدراسي الأول: يجمع الكتيّب من دروس g7s1/<key>.py
 # بالترتيب المعتمد: الغلاف ← المحتويات (بأرقام الصفحات الفعلية) ← لكل وحدة فاصلها ثم دروسها ← الإجابات النموذجية.
 # ترقيم الدروس والصفحات من كتاب الطالب نفسه (g7s1/meta.json)، لا من ترقيم جدول المنهج.
-#   python3 g7s1_build.py [--units 1,6] [--out ملف.html]
+#   python3 g7s1_build.py [--sem 2] [--units 1,6] [--out ملف.html]
 #   node ../sheet.mjs <ملف.html> <مجلد>   ← PDF
 import os, sys, json, re
+_a = sys.argv[1:]
+SEMN = _a[_a.index('--sem') + 1] if '--sem' in _a else '1'   # --sem 2 ← الفصل الثاني (الدروس في g7s2/)
+SEM = {'1': 'الأول', '2': 'الثاني'}[SEMN]
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'booklet.py'), encoding='utf-8').read())
-G = os.path.join(HERE, 'g7s1')
+G = os.path.join(HERE, f'g7s{SEMN}')
 META_ALL = json.load(open(os.path.join(G, 'meta.json'), encoding='utf-8'))
 UNITS, LESSONS = META_ALL['units'], META_ALL['lessons']
 args = sys.argv[1:]
 only = set(args[args.index('--units') + 1].split(',')) if '--units' in args else None
-OUT = args[args.index('--out') + 1] if '--out' in args else os.path.join(HERE, 'مذكرة_الرياضيات_الصف_السابع_ف١.html')
+OUT = args[args.index('--out') + 1] if '--out' in args else os.path.join(HERE, f'مذكرة_الرياضيات_الصف_السابع_ف{SEMN}.html')
 
 # ── الغلاف (هوية «٤٠ من ٤٠») ──
 NB = '<svg class="doodle" style="{}" viewBox="0 0 150 110"><g stroke="#1E1B18" stroke-width="4" stroke-linejoin="round"><path d="M10 30 L70 18 L75 92 L15 100 Z" fill="#fff"/><path d="M70 18 L135 30 L130 104 L75 92 Z" fill="#fff"/></g><g stroke="#EC5B4F" stroke-width="4" stroke-linecap="round"><path d="M24 40 L60 33M25 52 L61 45M26 64 L62 57M27 76 L63 69M86 34 L120 41M86 46 L120 53M87 58 L120 65M87 70 L119 77"/></g></svg>'
@@ -22,7 +25,7 @@ DECO = (NB.format('left:-6mm;top:10mm;width:46mm;transform:rotate(-8deg)') + PEN
 COVER = ('cover', f'''<div class="cv">{DECO}
 <div class="logo">أ. عيسى الحارثي</div>
 <h1>مذكّرة<br><span>الرياضيات</span></h1>
-<div class="pill">الصف السابع · الفصل الدراسي الأول</div>
+<div class="pill">الصف السابع · الفصل الدراسي {SEM}</div>
 <div class="pill w">العام الدراسي {a("2026")} / {a("2027")} · وفق المنهج المعتمد في سلطنة عُمان</div>
 <div class="card"><div class="hd">بيانات الطالب</div><div class="fields"><div>اسم الطالب: <span></span></div><div>الصف والشعبة: <span></span></div><div>المدرسة: <span></span></div></div></div>
 <div class="by"><div>إعداد<b>أ. عيسى الحارثي</b></div></div>

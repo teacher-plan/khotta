@@ -1,13 +1,16 @@
 """أسئلة امتحانات الوزارة لدرسٍ من «مستودع أسئلة الدروس» (exam_bank_items) مقصوصةً من ملفات الوزارة العامّة نفسها.
-   python3 eb_crops.py <curriculum_id> [<مجلد>]  ← img/eb/<id>.jpg لكل مفردة، وeb_<curriculum_id>.json بالنصّ والإجابة والمصدر.
+   python3 eb_crops.py <curriculum_id> [<مجلد>] [--src <المعرّف القديم>]  ← img/eb/<id>.jpg لكل مفردة، وeb_<curriculum_id>.json بالنصّ والإجابة والمصدر.
 القصّ بإحداثيات q_box (مقياس ٠–١٠٠٠) كما في tools/exam-bank/ingest.py، بدقّة ٢٢٠ للطباعة."""
 import os, sys, json, subprocess, tempfile, requests
 from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
-cid = int(sys.argv[1]); out = sys.argv[2] if len(sys.argv) > 2 else os.path.join(HERE, 'img', 'eb'); os.makedirs(out, exist_ok=True)
+av = sys.argv[1:]
+src = int(av[av.index('--src') + 1]) if '--src' in av else None   # معرّف الدرس القديم الذي رُبطت به المفردات (الفصل الثاني)
+if src: i = av.index('--src'); del av[i:i + 2]
+cid = int(av[0]); out = av[1] if len(av) > 1 else os.path.join(HERE, 'img', 'eb'); os.makedirs(out, exist_ok=True)
 sql = f"""select i.id,i.item_no,i.stem,i.parts,i.choices,i.figure,i.answer,i.guidance,i.marks,i.type,i.q_page,i.q_box,
  s.pdf_url,s.year,s.governorate,s.session from exam_bank_items i join exam_bank_sources s on s.id=i.source_id
- where i.curriculum_id={cid} and i.status<>'rejected' order by s.year,i.id"""
+ where i.curriculum_id={src or cid} and i.status<>'rejected' order by s.year,i.id"""
 r = subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'extracts', 'q.py'), sql], capture_output=True, text=True).stdout
 rows = [json.loads(l) for l in r.splitlines() if l.strip().startswith('{')]
 tmp = tempfile.mkdtemp(); pdfs = {}
