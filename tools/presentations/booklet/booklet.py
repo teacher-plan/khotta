@@ -329,8 +329,8 @@ def BARS(data, w=320, h=170, ymax=None, step=None, xl='', yl=''):
 def NUM(v):
     v = round(v, 2); v = int(v) if v == int(v) else v
     return a(f'~{abs(v)}' if v < 0 else v)
-def C(x, y): return f'<span class="m">({NUM(x)}، {NUM(y)})</span>'
-def GRID(x0, x1, y0, y1, pts=(), segs=(), lines=(), polys=(), s=24, nums=True):
+def C(x, y): return f'<span class="m"><span>({NUM(x)}، {NUM(y)})</span></span>'
+def GRID(x0, x1, y0, y1, pts=(), segs=(), lines=(), polys=(), s=24, nums=True, cols=(), tags=()):
     """شبكة إحداثيات: pts [(س، ص، تسمية)]، segs [((س١،ص١)،(س٢،ص٢))]، lines [('x',ق) | ('y',ق) | (م، جـ)]، polys [[(س،ص)…]]."""
     P = 22; W = (x1 - x0) * s + 2 * P; H = (y1 - y0) * s + 2 * P
     X = lambda x: P + (x - x0) * s; Y = lambda y: P + (y1 - y) * s
@@ -356,7 +356,8 @@ def GRID(x0, x1, y0, y1, pts=(), segs=(), lines=(), polys=(), s=24, nums=True):
                 if y < y0: return ((y0 - c) / m, y0)
                 return (x, y)
             (ax_, ay_), (bx_, by_) = clip(*pa[0]), clip(*pa[1])
-            o.append(f'<line x1="{X(ax_):.1f}" y1="{Y(ay_):.1f}" x2="{X(bx_):.1f}" y2="{Y(by_):.1f}" stroke="#EC5B4F" stroke-width="2.4"/>')
+            col = cols[lines.index(L)] if len(cols) > lines.index(L) else '#EC5B4F'
+            o.append(f'<line x1="{X(ax_):.1f}" y1="{Y(ay_):.1f}" x2="{X(bx_):.1f}" y2="{Y(by_):.1f}" stroke="{col}" stroke-width="2.4"/>')
     for pg in polys:
         o.append('<polygon points="' + ' '.join(f'{X(x)},{Y(y)}' for x, y in pg) + '" fill="#FFE08A" fill-opacity=".45" stroke="#1E1B18" stroke-width="2"/>')
     for (xa, ya), (xb, yb) in segs: o.append(f'<line x1="{X(xa)}" y1="{Y(ya)}" x2="{X(xb)}" y2="{Y(yb)}" stroke="#1E1B18" stroke-width="2.2"/>')
@@ -364,7 +365,36 @@ def GRID(x0, x1, y0, y1, pts=(), segs=(), lines=(), polys=(), s=24, nums=True):
         x, y = pt[0], pt[1]; lab = pt[2] if len(pt) > 2 else ''
         o.append(f'<circle cx="{X(x)}" cy="{Y(y)}" r="4" fill="#EC5B4F" stroke="#1E1B18" stroke-width="1.2"/>')
         if lab: o.append(f'<text x="{X(x)+6}" y="{Y(y)-6}" font-size="12" font-weight="800" font-family="Cairo">{lab}</text>')
+    for tx, ty, tt in tags: o.append(f'<text x="{X(tx)}" y="{Y(ty)}" font-size="11" font-weight="800" text-anchor="middle" font-family="Cairo" fill="#1E1B18" paint-order="stroke" stroke="#fff" stroke-width="3">{a(tt)}</text>')
     return f'<svg viewBox="0 0 {W+12} {H}" width="{W+12}" height="{H}" style="direction:ltr">{"".join(o)}</svg>'
+def PGR(x1, xs, y1, ys, lines=(), segs=(), pts=(), xl='', yl='', w=300, h=190, cols=()):
+    """رسم بياني عملي في الربع الأول بمقياس: x1, y1 نهاية المحورين، xs, ys خطوة التدريج؛ lines [(م، جـ)]، segs [((س١،ص١)،(س٢،ص٢))]، pts [(س، ص، تسمية)]."""
+    P, B = 34, 30; W = w; H = h
+    X = lambda x: P + x / x1 * (W - P - 14); Y = lambda y: H - B - y / y1 * (H - B - 14)
+    o = []
+    nx, ny = round(x1 / xs), round(y1 / ys)
+    for i in range(nx * 2 + 1): o.append(f'<line x1="{X(i*xs/2):.1f}" y1="{Y(0):.1f}" x2="{X(i*xs/2):.1f}" y2="{Y(y1):.1f}" stroke="#BFE3EA" stroke-width="{1 if i % 2 else 1.4}"/>')
+    for j in range(ny * 2 + 1): o.append(f'<line x1="{X(0):.1f}" y1="{Y(j*ys/2):.1f}" x2="{X(x1):.1f}" y2="{Y(j*ys/2):.1f}" stroke="#BFE3EA" stroke-width="{1 if j % 2 else 1.4}"/>')
+    o.append(f'<line x1="{X(0)}" y1="{Y(0)}" x2="{X(x1)+8:.1f}" y2="{Y(0)}" stroke="#1E1B18" stroke-width="1.8"/><line x1="{X(0)}" y1="{Y(0)}" x2="{X(0)}" y2="{Y(y1)-8:.1f}" stroke="#1E1B18" stroke-width="1.8"/>')
+    o.append(_t(X(0) - 8, Y(0) + 13, 0, sz=9))
+    for i in range(1, nx + 1): o.append(_t(X(i * xs), Y(0) + 13, NUMS(i * xs), sz=9))
+    for j in range(1, ny + 1): o.append(_t(X(0) - 5, Y(j * ys) + 3, NUMS(j * ys), anc='end', sz=9))
+    if xl: o.append(_t((X(0) + X(x1)) / 2, H - 3, xl, sz=11, w=800))
+    if yl: o.append(f'<text x="11" y="{(Y(0)+Y(y1))/2:.1f}" font-size="11" font-weight="800" text-anchor="middle" font-family="Cairo" transform="rotate(-90 11 {(Y(0)+Y(y1))/2:.1f})">{a(yl)}</text>')
+    for k, (m, c) in enumerate(lines):
+        xa, xb = 0, x1
+        if m: xa = max(0, min((y1 - c) / m, (0 - c) / m)); xb = min(x1, max((y1 - c) / m, (0 - c) / m))
+        col = cols[k] if k < len(cols) else '#EC5B4F'
+        o.append(f'<line x1="{X(xa):.1f}" y1="{Y(m*xa+c):.1f}" x2="{X(xb):.1f}" y2="{Y(m*xb+c):.1f}" stroke="{col}" stroke-width="2.4"/>')
+    for (xa, ya), (xb, yb) in segs: o.append(f'<line x1="{X(xa):.1f}" y1="{Y(ya):.1f}" x2="{X(xb):.1f}" y2="{Y(yb):.1f}" stroke="#EC5B4F" stroke-width="2.4"/>')
+    for pt in pts:
+        x, y = pt[0], pt[1]; lab = pt[2] if len(pt) > 2 else ''
+        o.append(f'<line x1="{X(x):.1f}" y1="{Y(0):.1f}" x2="{X(x):.1f}" y2="{Y(y):.1f}" stroke="#1E1B18" stroke-dasharray="4 3" stroke-width="1.2"/><line x1="{X(0):.1f}" y1="{Y(y):.1f}" x2="{X(x):.1f}" y2="{Y(y):.1f}" stroke="#1E1B18" stroke-dasharray="4 3" stroke-width="1.2"/>')
+        o.append(f'<circle cx="{X(x):.1f}" cy="{Y(y):.1f}" r="4" fill="#EC5B4F" stroke="#1E1B18" stroke-width="1.2"/>')
+        if lab: o.append(_t(X(x) + 4, Y(y) - 8, lab, anc='start', sz=11, w=800))
+    return f'<svg viewBox="0 0 {W} {H}" width="{W}" height="{H}" style="direction:ltr">{"".join(o)}</svg>'
+def NUMS(v):
+    v = round(v, 3); return int(v) if v == int(v) else v
 def _t(x, y, t, anc='middle', sz=12, w=700):
     return f'<text x="{x:.1f}" y="{y:.1f}" font-size="{sz}" font-weight="{w}" text-anchor="{anc}" font-family="Cairo">{a(t)}</text>'
 def BOX(L, D, H, lab=None, size=150, fill='#FFE08A'):
