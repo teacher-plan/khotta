@@ -269,6 +269,13 @@ def AN(p, v, q, ref=False):
     """اسم الزاوية بثلاثة أحرف كما في الكتاب: (ب أ̂ ج)، والرأس في الوسط تعلوه علامة"""
     return f'<span class="an">({p} <span class="hat">{v}</span> {q}){" المنعكسة" if ref else ""}</span>'
 def SEG(t): return f'<span style="text-decoration:overline;text-underline-offset:0">{t}</span>'   # قطعة مستقيمة: ل م بخطٍّ فوقها كما في الكتاب
+def TALLY(n, h=22):   # علامات العدّ: كل خمس = أربعة خطوط رأسية يقطعها خطٌّ مائل
+    g, x, out = 0, 2, []
+    for k in range(n):
+        if k % 5 == 4:
+            out.append(f'<line x1="{x-34}" y1="{h-3}" x2="{x-2}" y2="3" stroke="#1E1B18" stroke-width="2.2"/>'); x += 10; continue
+        out.append(f'<line x1="{x+2}" y1="2" x2="{x+2}" y2="{h-2}" stroke="#1E1B18" stroke-width="2.2"/>'); x += 8
+    return f'<svg viewBox="0 0 {max(x,6)} {h}" width="{max(x,6)}" height="{h}" style="vertical-align:middle">{"".join(out)}</svg>'
 def AV(v): return f'<span class="an">(<span class="hat">{v}</span>)</span>'
 DEG = lambda x: f'{a(x)}°'
 def _pt(r, t): return r * _m.cos(_m.radians(t)), -r * _m.sin(_m.radians(t))
