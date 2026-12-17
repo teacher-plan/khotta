@@ -10,7 +10,7 @@ AR = '٠١٢٣٤٥٦٧٨٩'
 import re as _re
 def a(s):
     s = _re.sub(r'(?<=\d)\.(?=\d|$)', '٫', str(s))   # الفاصلة العشرية «٫»
-    s = ''.join(AR[int(c)] if c.isdigit() else c for c in s)
+    s = ''.join(AR[int(c)] if c.isdecimal() else c for c in s)
     s = _re.sub(r'[٠-٩][٠-٩٫]*(?: [٠-٩٫]+)+', lambda m: f'<span dir="ltr" style="unicode-bidi:isolate">{m.group(0)}</span>', s)   # الأعداد الكبيرة بمسافات الآلاف
     return s.replace('~', '<sup class="ng">−</sup>')   # العدد السالب كما يكتبه الكتاب: ⁻٣
 
