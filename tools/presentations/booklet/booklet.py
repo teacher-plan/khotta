@@ -553,3 +553,91 @@ def circ(lab='', kind='r', w=150, fill='#FFF3C4'):
     s += f'<line x1="{x0}" y1="0" x2="50" y2="0" stroke="#EC5B4F" stroke-width="2.2"/>'
     if lab: s += _txt((x0 + 50) / 2, -11, lab, 12, '#C0392B')
     return f'<svg class="geo" viewBox="-62 -62 124 124" width="{w}" height="{w}">{s}</svg>'
+
+def PLOT(curves, xr, yr, w=60, xs=1, ys=1, xl=None, yl=None, pts=(), hl=(), vl=(), txt=(), W=300, h=None):
+    """تمثيل بياني على شبكة إحداثيات (كرسوم الكتاب).
+    curves: [(دالة، لون، [تسمية، (س، ص)])]؛ xr/yr: (أصغر، أكبر)؛ xs/ys: تباعد الشبكة؛ xl/yl: تباعد الأرقام.
+    pts: [(س، ص، تسمية)] نقاط؛ hl/vl: [(قيمة، تسمية)] مستقيمات متقطّعة؛ txt: [(س، ص، نصّ)]"""
+    x0, x1 = xr; y0, y1 = yr; xl = xl or xs; yl = yl or ys
+    ux = (W - 40) / (x1 - x0); hh = (y1 - y0) * ux
+    uy = (h or min(max(hh, 170), 330)) / (y1 - y0)
+    H = (y1 - y0) * uy + 40
+    X = lambda x: 22 + (x - x0) * ux
+    Y = lambda y: 18 + (y1 - y) * uy
+    def lab(v):
+        s = ('%g' % abs(v)).replace('.', '٫')
+        s = ''.join('٠١٢٣٤٥٦٧٨٩'[int(c)] if c.isdigit() else c for c in s)
+        return ('⁻' if v < 0 else '') + s
+    o = [f'<rect x="{X(x0)}" y="{Y(y1)}" width="{(x1-x0)*ux}" height="{(y1-y0)*uy}" fill="#fff"/>']
+    k = 0
+    while x0 + k * xs <= x1 + 1e-9:
+        v = x0 + k * xs; o.append(f'<line x1="{X(v):.1f}" x2="{X(v):.1f}" y1="{Y(y0)}" y2="{Y(y1)}" stroke="#A8D8EA" stroke-width="1"/>'); k += 1
+    k = 0
+    while y0 + k * ys <= y1 + 1e-9:
+        v = y0 + k * ys; o.append(f'<line y1="{Y(v):.1f}" y2="{Y(v):.1f}" x1="{X(x0)}" x2="{X(x1)}" stroke="#A8D8EA" stroke-width="1"/>'); k += 1
+    ax, ay = X(0 if x0 <= 0 <= x1 else x0), Y(0 if y0 <= 0 <= y1 else y0)
+    o.append(f'<line x1="{X(x0)-6}" x2="{X(x1)+12}" y1="{ay}" y2="{ay}" stroke="#1E1B18" stroke-width="1.8"/><path d="M{X(x1)+14} {ay} l-8 -4 v8z" fill="#1E1B18"/>')
+    o.append(f'<line y1="{Y(y0)+6}" y2="{Y(y1)-12}" x1="{ax}" x2="{ax}" stroke="#1E1B18" stroke-width="1.8"/><path d="M{ax} {Y(y1)-14} l-4 8 h8z" fill="#1E1B18"/>')
+    o.append(f'<text x="{X(x1)+12}" y="{ay-6}" font-size="18" font-weight="700">س</text><text x="{ax+9}" y="{Y(y1)-4}" font-size="18" font-weight="700">ص</text>')
+    fs = 15
+    k = 0
+    while x0 + k * xl <= x1 + 1e-9:
+        v = round(x0 + k * xl, 6); k += 1
+        if abs(v) > 1e-9: o.append(f'<text x="{X(v):.1f}" y="{ay+17}" font-size="{fs}" text-anchor="middle" direction="rtl">{lab(v)}</text>')
+    k = 0
+    while y0 + k * yl <= y1 + 1e-9:
+        v = round(y0 + k * yl, 6); k += 1
+        if abs(v) > 1e-9: o.append(f'<text x="{ax-5}" y="{Y(v)+5:.1f}" font-size="{fs}" text-anchor="start" direction="rtl">{lab(v)}</text>')
+    o.append(f'<text x="{ax-4}" y="{ay+17}" font-size="{fs}" text-anchor="end">٠</text>')
+    cid = f'c{abs(hash((xr, yr, len(curves), W, str(pts))))%10**8}'
+    o.append(f'<clipPath id="{cid}"><rect x="{X(x0)}" y="{Y(y1)}" width="{(x1-x0)*ux}" height="{(y1-y0)*uy}"/></clipPath>')
+    for v, t in hl:
+        o.append(f'<line x1="{X(x0)}" x2="{X(x1)}" y1="{Y(v):.1f}" y2="{Y(v):.1f}" stroke="#1F3A93" stroke-width="1.6" stroke-dasharray="5 3"/>')
+        if t: o.append(f'<text x="{X(x1)-2}" y="{Y(v)-4:.1f}" font-size="15" text-anchor="end" fill="#1F3A93" font-weight="700">{t}</text>')
+    for v, t in vl:
+        o.append(f'<line y1="{Y(y0)}" y2="{Y(y1)}" x1="{X(v):.1f}" x2="{X(v):.1f}" stroke="#1F3A93" stroke-width="1.6" stroke-dasharray="5 3"/>')
+        if t: o.append(f'<text x="{X(v)+3:.1f}" y="{Y(y1)+12}" font-size="15" fill="#1F3A93" font-weight="700">{t}</text>')
+    for c in curves:
+        f, col = c[0], c[1]
+        segs, cur, prev = [], [], None
+        n = 500
+        for i in range(n + 1):
+            x = x0 + (x1 - x0) * i / n
+            try: y = f(x)
+            except ZeroDivisionError: y = None
+            if y is None or abs(y) > 1e4 or (prev is not None and abs(y - prev) > (y1 - y0)):
+                if len(cur) > 1: segs.append(cur)
+                cur = [] if y is None or abs(y) > 1e4 else [(x, y)]; prev = y if cur else None; continue
+            cur.append((x, y)); prev = y
+        if len(cur) > 1: segs.append(cur)
+        d = ' '.join('M' + ' L'.join(f'{X(x):.1f} {Y(max(min(y, y1 + 5), y0 - 5)):.1f}' for x, y in s) for s in segs)
+        o.append(f'<path d="{d}" fill="none" stroke="{col}" stroke-width="3" clip-path="url(#{cid})"/>')
+        if len(c) > 2 and c[2]:
+            lx, ly = c[3]
+            o.append(f'<text x="{X(lx):.1f}" y="{Y(ly):.1f}" font-size="16" fill="{col}" font-weight="700" text-anchor="middle" direction="rtl" style="paint-order:stroke" stroke="#fff" stroke-width="3">{c[2]}</text>')
+    for p_ in pts:
+        px, py = p_[0], p_[1]
+        o.append(f'<circle cx="{X(px):.1f}" cy="{Y(py):.1f}" r="4.5" fill="#1E1B18"/>')
+        if len(p_) > 2 and p_[2]: o.append(f'<text x="{X(px)+5:.1f}" y="{Y(py)-5:.1f}" font-size="15" font-weight="700" direction="rtl" style="paint-order:stroke" stroke="#fff" stroke-width="3">{p_[2]}</text>')
+    for tx, ty, t in txt:
+        o.append(f'<text x="{X(tx):.1f}" y="{Y(ty):.1f}" font-size="16" font-weight="700" text-anchor="middle" direction="rtl" style="paint-order:stroke" stroke="#fff" stroke-width="3">{t}</text>')
+    return f'<svg class="plot" viewBox="0 0 {W + 10} {H:.0f}" width="{w}mm" style="max-width:100%">{"".join(o)}</svg>'
+
+def NUM(v):
+    """عدد ← نصّ الكتيّب (السالب ⁻، والفاصلة ٫)"""
+    if isinstance(v, str): return a(v)
+    s = '%g' % round(abs(v), 3)
+    return a(('~' if v < 0 else '') + s)
+def VT(xs, *rows, lab='س'):
+    """جدول قيم: xs قيم س، rows: (تسمية الصف، قيم ص أو دالة)"""
+    out = []
+    for r in rows:
+        name, ys = r
+        if callable(ys): ys = [ys(x) for x in xs]
+        out.append([f'<b>{name}</b>'] + [NUM(y) if y is not None else '' for y in ys])
+    return table([lab] + [NUM(x) for x in xs], out, 'vt')
+
+def NEG(h):
+    """السالب الأحادي (−٣) ← ⁻٣ كما في الكتاب"""
+    parts = _re.split(r'(<svg.*?</svg>|<img[^>]*>)', h, flags=_re.S)
+    return ''.join(x if x.startswith(('<svg', '<img')) else _re.sub(r'−(?=[٠-٩])', '<sup class="ng">−</sup>', x) for x in parts)
