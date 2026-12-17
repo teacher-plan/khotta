@@ -141,7 +141,8 @@ TF = '<span class="tf">(&nbsp;&nbsp;&nbsp;&nbsp;)</span>'
 def hw(sb, ab, ex=''):
     """«تدرّب من كتبك»: sb و ab مدى الصفحات [من، إلى]"""
     r = lambda x: a(x[0]) if x[0] == x[1] else f'{a(x[0])}–{a(x[1])}'
-    return f'<div class="hw"><b>تدرّب من كتبك</b>كتاب الطالب ص {r(sb)}{(" (" + ex + ")") if ex else ""}، وكتاب النشاط ص {r(ab)}.</div>'
+    act = f'، وكتاب النشاط ص {r(ab)}' if ab else ''
+    return f'<div class="hw"><b>تدرّب من كتبك</b>كتاب الطالب ص {r(sb)}{(" (" + ex + ")") if ex else ""}{act}.</div>'
 
 def bankt(x, n, q, steps=None, ans=None):
     """سؤال وزاري مكتوب نصّاً (حين لا تصلح صورته المقصوصة): q نصّ السؤال كما ورد."""
