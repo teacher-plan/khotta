@@ -276,6 +276,17 @@ def TALLY(n, h=22):   # علامات العدّ: كل خمس = أربعة خطو
             out.append(f'<line x1="{x-34}" y1="{h-3}" x2="{x-2}" y2="3" stroke="#1E1B18" stroke-width="2.2"/>'); x += 10; continue
         out.append(f'<line x1="{x+2}" y1="2" x2="{x+2}" y2="{h-2}" stroke="#1E1B18" stroke-width="2.2"/>'); x += 8
     return f'<svg viewBox="0 0 {max(x,6)} {h}" width="{max(x,6)}" height="{h}" style="vertical-align:middle">{"".join(out)}</svg>'
+def PSCALE(pts, w=440, words=False):
+    """مقياس الاحتمال من ٠ (يسار) إلى ١ كما في الكتاب. pts: [(القيمة ٠–١، تسمية فوق، تسمية تحت)]"""
+    pad = 26; L = w - 2 * pad; x = lambda v: pad + L * v
+    out = [f'<line x1="{pad}" x2="{w-pad}" y1="46" y2="46" stroke="#1E1B18" stroke-width="2.4"/>']
+    base = [(0, 'مستحيل', '٠'), (.25, 'غير مرجّح', ''), (.5, 'متساوٍ', ''), (.75, 'مرجّح', ''), (1, 'مؤكّد', '١')] if words else [(0, '', '٠'), (1, '', '١')]
+    for v, t, b in base + list(pts):
+        out.append(f'<line x1="{x(v):.1f}" x2="{x(v):.1f}" y1="38" y2="54" stroke="#1E1B18" stroke-width="2"/>')
+        if t: out.append(f'<foreignObject x="{x(v)-45:.1f}" y="2" width="90" height="34"><div class="nl-t" style="font-size:10pt;line-height:1.1">{t}</div></foreignObject>')
+        if b: out.append(f'<foreignObject x="{x(v)-22:.1f}" y="58" width="44" height="42"><div class="nl-t">{b}</div></foreignObject>')
+    for v, t, b in pts: out.append(f'<circle cx="{x(v):.1f}" cy="46" r="5.5" fill="#EC5B4F" stroke="#fff" stroke-width="1.5"/>')
+    return f'<div class="nl" dir="ltr"><svg viewBox="0 0 {w} 102" width="{w}" height="102">{"".join(out)}</svg></div>'
 def AV(v): return f'<span class="an">(<span class="hat">{v}</span>)</span>'
 DEG = lambda x: f'{a(x)}°'
 def _pt(r, t): return r * _m.cos(_m.radians(t)), -r * _m.sin(_m.radians(t))
