@@ -109,6 +109,10 @@ import base64 as _b64, json as _json
 def IMG(path, cls=''):
     d = _b64.b64encode(open(os.path.join(HERE, path), 'rb').read()).decode()
     return f'<img class="{cls}" src="data:image/jpeg;base64,{d}" alt="">'
+def BF(name, w=70):
+    """رسم من صفحات الكتاب (img/<name>.jpg) بعرض w ملم"""
+    d = _b64.b64encode(open(os.path.join(HERE, 'img', name + '.jpg'), 'rb').read()).decode()
+    return f'<img class="bf" style="width:{w}mm;max-width:100%" src="data:image/jpeg;base64,{d}" alt="">'
 GOV = lambda x: '، '.join(t for t in [f"امتحان الفصل {SEM} {a(x['year'].replace('-', '/'))}", x.get('governorate'), x.get('session')] if t)
 def EB(cid): return {x['id']: x for x in _json.load(open(os.path.join(HERE, f'eb_{cid}.json'), encoding='utf-8'))}
 def bankq(x, n, steps=None, ans=None):
