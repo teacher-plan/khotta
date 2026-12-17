@@ -319,6 +319,45 @@ def BARS(data, w=320, h=170, ymax=None, step=None, xl='', yl=''):
         out.append(f'<rect x="{x0:.1f}" y="{y(val):.1f}" width="{bw*.64:.1f}" height="{B-y(val):.1f}" fill="#EC5B4F" stroke="#1E1B18" stroke-width="1.2"/>')
         out.append(f'<text x="{x0+bw*.32:.1f}" y="{B+15}" font-size="10" text-anchor="middle" font-family="Cairo" font-weight="700">{lab}</text>')
     return f'<svg viewBox="0 0 {w} {h}" width="{w}" height="{h}">{"".join(out)}</svg>'
+def NUM(v):
+    v = round(v, 2); v = int(v) if v == int(v) else v
+    return a(f'~{abs(v)}' if v < 0 else v)
+def C(x, y): return f'<span class="m">({NUM(x)}، {NUM(y)})</span>'
+def GRID(x0, x1, y0, y1, pts=(), segs=(), lines=(), polys=(), s=24, nums=True):
+    """شبكة إحداثيات: pts [(س، ص، تسمية)]، segs [((س١،ص١)،(س٢،ص٢))]، lines [('x',ق) | ('y',ق) | (م، جـ)]، polys [[(س،ص)…]]."""
+    P = 22; W = (x1 - x0) * s + 2 * P; H = (y1 - y0) * s + 2 * P
+    X = lambda x: P + (x - x0) * s; Y = lambda y: P + (y1 - y) * s
+    o = []
+    for i in range(x0, x1 + 1): o.append(f'<line x1="{X(i)}" y1="{Y(y0)}" x2="{X(i)}" y2="{Y(y1)}" stroke="#BFE3EA" stroke-width="1"/>')
+    for j in range(y0, y1 + 1): o.append(f'<line x1="{X(x0)}" y1="{Y(j)}" x2="{X(x1)}" y2="{Y(j)}" stroke="#BFE3EA" stroke-width="1"/>')
+    if y0 <= 0 <= y1: o.append(f'<line x1="{X(x0)-8}" y1="{Y(0)}" x2="{X(x1)+10}" y2="{Y(0)}" stroke="#1E1B18" stroke-width="1.8"/><text x="{X(x1)+14}" y="{Y(0)+4}" font-size="12" font-weight="700" font-family="Cairo">س</text>')
+    if x0 <= 0 <= x1: o.append(f'<line x1="{X(0)}" y1="{Y(y0)+8}" x2="{X(0)}" y2="{Y(y1)-10}" stroke="#1E1B18" stroke-width="1.8"/><text x="{X(0)-4}" y="{Y(y1)-12}" font-size="12" font-weight="700" font-family="Cairo">ص</text>')
+    if nums:
+        ay = Y(0) if y0 <= 0 <= y1 else Y(y0); ax = X(0) if x0 <= 0 <= x1 else X(x0)
+        for i in range(x0, x1 + 1):
+            if i: o.append(f'<text x="{X(i)}" y="{ay+12}" font-size="9" text-anchor="middle" font-family="Cairo">{NUM(i).replace("<sup class=\"ng\">−</sup>", "−")}</text>')
+        for j in range(y0, y1 + 1):
+            if j: o.append(f'<text x="{ax-4}" y="{Y(j)+3}" font-size="9" text-anchor="end" font-family="Cairo">{NUM(j).replace("<sup class=\"ng\">−</sup>", "−")}</text>')
+    for L in lines:
+        if L[0] == 'x': o.append(f'<line x1="{X(L[1])}" y1="{Y(y0)}" x2="{X(L[1])}" y2="{Y(y1)}" stroke="#EC5B4F" stroke-width="2.4"/>')
+        elif L[0] == 'y': o.append(f'<line x1="{X(x0)}" y1="{Y(L[1])}" x2="{X(x1)}" y2="{Y(L[1])}" stroke="#EC5B4F" stroke-width="2.4"/>')
+        else:
+            m, c = L; xs = [x for x in (x0, x1)]
+            pa = [(x, m * x + c) for x in xs]
+            def clip(x, y):
+                if y > y1: return ((y1 - c) / m, y1)
+                if y < y0: return ((y0 - c) / m, y0)
+                return (x, y)
+            (ax_, ay_), (bx_, by_) = clip(*pa[0]), clip(*pa[1])
+            o.append(f'<line x1="{X(ax_):.1f}" y1="{Y(ay_):.1f}" x2="{X(bx_):.1f}" y2="{Y(by_):.1f}" stroke="#EC5B4F" stroke-width="2.4"/>')
+    for pg in polys:
+        o.append('<polygon points="' + ' '.join(f'{X(x)},{Y(y)}' for x, y in pg) + '" fill="#FFE08A" fill-opacity=".45" stroke="#1E1B18" stroke-width="2"/>')
+    for (xa, ya), (xb, yb) in segs: o.append(f'<line x1="{X(xa)}" y1="{Y(ya)}" x2="{X(xb)}" y2="{Y(yb)}" stroke="#1E1B18" stroke-width="2.2"/>')
+    for pt in pts:
+        x, y = pt[0], pt[1]; lab = pt[2] if len(pt) > 2 else ''
+        o.append(f'<circle cx="{X(x)}" cy="{Y(y)}" r="4" fill="#EC5B4F" stroke="#1E1B18" stroke-width="1.2"/>')
+        if lab: o.append(f'<text x="{X(x)+6}" y="{Y(y)-6}" font-size="12" font-weight="800" font-family="Cairo">{lab}</text>')
+    return f'<svg viewBox="0 0 {W+12} {H}" width="{W+12}" height="{H}" style="direction:ltr">{"".join(o)}</svg>'
 def AV(v): return f'<span class="an">(<span class="hat">{v}</span>)</span>'
 DEG = lambda x: f'{a(x)}°'
 def _pt(r, t): return r * _m.cos(_m.radians(t)), -r * _m.sin(_m.radians(t))
