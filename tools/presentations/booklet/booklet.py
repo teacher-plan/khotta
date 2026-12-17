@@ -82,17 +82,19 @@ FOOT = '<footer><span>عمل: أ. عيسى الحارثي</span></footer>'
 def lesson_head(code, title, unit, pages):
     return f'''<div class="lh"><div class="lc"><small>الدرس</small><b>{a(code)}</b></div><div class="lt"><h1>{title}</h1><span>{unit}</span></div><div class="lp">كتاب الطالب<br>ص {a(pages)}</div></div>'''
 
+GRADE = globals().get('GRADE', 'السابع')
 SEM = globals().get('SEM', 'الأول')   # الفصل الدراسي: يضبطه المولّد (--sem 2 ← «الثاني»)
 class book:
     def __init__(self, pages): self.pages = pages
-    def write(self, out, title='مذكّرة الرياضيات للصف السابع'):
+    def write(self, out, title=None):
+        title = title or f'مذكّرة الرياضيات للصف {GRADE}'
         html = ''
         for n, pg in enumerate(self.pages, 1):
             kind, body = pg
             if kind == 'cover':
                 html += f'<section class="page cover">{body}</section>'
             else:
-                strip = f'<div class="strip"><span class="brand">أ. عيسى الحارثي</span><span>مذكّرة الرياضيات · الصف السابع · الفصل الدراسي {SEM}</span><span class="pn">{a(n)}</span></div>'
+                strip = f'<div class="strip"><span class="brand">أ. عيسى الحارثي</span><span>مذكّرة الرياضيات · الصف {GRADE} · الفصل الدراسي {SEM}</span><span class="pn">{a(n)}</span></div>'
                 html += f'<section class="page {kind}">{strip}<div class="body">{body}</div>{FOOT}</section>'
         text = re.sub(r'<[^>]+>', ' ', html)
         bad = [m.group(0) for m in re.finditer(r'(?<![٠-٩0-9])\s[—–-]\s(?![٠-٩0-9])', text)]
