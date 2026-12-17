@@ -43,7 +43,7 @@ def run_lesson(L):
     exercises.n = 1
     ns = dict(globals()); ns['META'] = L
     u = UNITS[L['unit']]
-    ns['HEAD'] = lambda: lesson_head(L['code'], L['title'], f"{u['name']}: {u['title']}", f"{L['sb'][0]}–{L['sb'][1]}")
+    ns['HEAD'] = lambda: lesson_head(L['code'], L['title'], f"{u['name']}: {u['title']}", (f"{L['sb'][0]}" if L['sb'][0] == L['sb'][1] else f"{L['sb'][0]}–{L['sb'][1]}"))
     ns['HW'] = lambda ex='': hw(L['sb'], L['ab'], ex)
     ns['VQR'] = lambda: qr(f"https://youtu.be/{L['video']}", 'شاهد شرح الدرس بالفيديو') if L.get('video') else ''
     exec(open(os.path.join(G, L['key'] + '.py'), encoding='utf-8').read(), ns)
