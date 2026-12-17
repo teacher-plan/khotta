@@ -287,6 +287,38 @@ def PSCALE(pts, w=440, words=False):
         if b: out.append(f'<foreignObject x="{x(v)-22:.1f}" y="58" width="44" height="42"><div class="nl-t">{b}</div></foreignObject>')
     for v, t, b in pts: out.append(f'<circle cx="{x(v):.1f}" cy="46" r="5.5" fill="#EC5B4F" stroke="#fff" stroke-width="1.5"/>')
     return f'<div class="nl" dir="ltr"><svg viewBox="0 0 {w} 102" width="{w}" height="102">{"".join(out)}</svg></div>'
+PIECOL = ['#F6B6AE', '#FFE08A', '#B9DDF2', '#C9E7C1', '#E3C9F0', '#F9CFA0', '#D6D3CE']
+def PIE(sl, w=200, title='', ang=False):
+    """مخطط دائري يبدأ من أعلى الدائرة مع عقارب الساعة. sl: [(التسمية، القيمة)]؛ ang=True يكتب قياس الزاوية."""
+    tot = sum(v for _, v in sl); R = w / 2 - 6; cx = cy = w / 2; t0 = 90; out = []
+    for k, (lab, v) in enumerate(sl):
+        d = 360 * v / tot; t1 = t0 - d
+        x0, y0 = _pt(R, t0); x1, y1 = _pt(R, t1)
+        big = 1 if d > 180 else 0
+        if d >= 359.9: out.append(f'<circle cx="{cx}" cy="{cy}" r="{R}" fill="{PIECOL[k % 7]}" stroke="#1E1B18" stroke-width="1.6"/>')
+        else: out.append(f'<path d="M{cx},{cy} L{cx+x0:.1f},{cy+y0:.1f} A{R},{R} 0 {big} 1 {cx+x1:.1f},{cy+y1:.1f} Z" fill="{PIECOL[k % 7]}" stroke="#1E1B18" stroke-width="1.6"/>')
+        mx, my = _pt(R * (0.58 if d > 40 else 0.7), (t0 + t1) / 2)
+        txt = lab + (f'<br>{a(round(d))}°' if ang else '')
+        sz = 11 if d > 40 else 9
+        out.append(f'<foreignObject x="{cx+mx-42:.1f}" y="{cy+my-17:.1f}" width="84" height="34"><div xmlns="http://www.w3.org/1999/xhtml" style="font:700 {sz}px Cairo,sans-serif;color:#1E1B18;text-align:center;line-height:1.15;display:flex;align-items:center;justify-content:center;height:34px">{txt}</div></foreignObject>')
+        t0 = t1
+    cap = f'<div style="font-weight:700;font-size:10pt;text-align:center;margin-bottom:2px">{title}</div>' if title else ''
+    return f'<div style="display:inline-block;text-align:center">{cap}<svg viewBox="0 0 {w} {w}" width="{w}" height="{w}">{"".join(out)}</svg></div>'
+def BARS(data, w=320, h=170, ymax=None, step=None, xl='', yl=''):
+    """أعمدة بيانية: data [(التسمية، القيمة)]."""
+    ymax = ymax or max(v for _, v in data); step = step or max(1, ymax // 5)
+    L, B, T = 34, h - 30, 10; n = len(data); bw = (w - L - 10) / n
+    y = lambda v: B - (B - T) * v / ymax
+    out = [f'<line x1="{L}" y1="{T}" x2="{L}" y2="{B}" stroke="#1E1B18" stroke-width="1.6"/><line x1="{L}" y1="{B}" x2="{w-6}" y2="{B}" stroke="#1E1B18" stroke-width="1.6"/>']
+    v = 0
+    while v <= ymax:
+        out.append(f'<line x1="{L-4}" x2="{w-6}" y1="{y(v):.1f}" y2="{y(v):.1f}" stroke="#ddd" stroke-width="1"/><text x="{L-7}" y="{y(v)+4:.1f}" font-size="10" text-anchor="end" font-family="Cairo">{a(v)}</text>')
+        v += step
+    for k, (lab, val) in enumerate(data):
+        x0 = L + k * bw + bw * .18
+        out.append(f'<rect x="{x0:.1f}" y="{y(val):.1f}" width="{bw*.64:.1f}" height="{B-y(val):.1f}" fill="#EC5B4F" stroke="#1E1B18" stroke-width="1.2"/>')
+        out.append(f'<text x="{x0+bw*.32:.1f}" y="{B+15}" font-size="10" text-anchor="middle" font-family="Cairo" font-weight="700">{lab}</text>')
+    return f'<svg viewBox="0 0 {w} {h}" width="{w}" height="{h}">{"".join(out)}</svg>'
 def AV(v): return f'<span class="an">(<span class="hat">{v}</span>)</span>'
 DEG = lambda x: f'{a(x)}°'
 def _pt(r, t): return r * _m.cos(_m.radians(t)), -r * _m.sin(_m.radians(t))
