@@ -8979,7 +8979,7 @@ function c1SelectEnhance(sel){
     const opt=sel.options[sel.selectedIndex];
     fake.querySelector('span').textContent=opt?opt.textContent:'';
     wrap.classList.toggle('disabled',sel.disabled);
-    panel.innerHTML=[...sel.options].map((o,i)=>`<div class="c1-select-opt ${i===sel.selectedIndex?'sel':''}" data-i="${i}">${o.textContent}</div>`).join('');
+    panel.innerHTML=[...sel.options].map((o,i)=>`<div class="c1-select-opt ${i===sel.selectedIndex?'sel':''}" data-i="${i}">${escHtml(o.textContent)}</div>`).join('');
   };
   sync();
   fake.onclick=(e)=>{
@@ -24332,12 +24332,19 @@ function libOpenFile(url,fileName){
   const ext=((fileName||'').split('.').pop()||'').toLowerCase();
   if(ext==='html'||ext==='htm'){
     // نفتح النافذة فوراً ضمن نفس نقرة المستخدم (وإلا يحجبها المتصفح كنافذة منبثقة بعد الانتظار غير المتزامن)
+    // أمان (١٨ ديسمبر): ملف HTML يرفعه زميل لا يُشغَّل أبداً في أصل khotati.com
+    // (كان يُفتح blob: من أصل المنصّة فيصل إلى جلسة من يفتحه). ملفات R2 تُفتح من
+    // نطاقها المستقل files.khotati.com، وغيرها داخل إطارٍ معزول sandbox بلا allow-same-origin.
+    if(String(url).indexOf(KH_R2)===0){window.open(url,'_blank','noopener');return;}
     const win=window.open('','_blank');
-    fetch(url).then(r=>r.blob()).then(b=>{
-      const blob=new Blob([b],{type:'text/html'});
-      const objUrl=URL.createObjectURL(blob);
-      if(win&&!win.closed)win.location.href=objUrl;else window.open(objUrl,'_blank');
-    }).catch(()=>{if(win&&!win.closed)win.location.href=url;else window.open(url,'_blank');});
+    fetch(url).then(r=>r.text()).then(t=>{
+      if(!win||win.closed)return;
+      win.document.open();
+      win.document.write('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title></title><style>html,body{margin:0;height:100%}iframe{border:0;width:100%;height:100%}</style><iframe sandbox="allow-scripts allow-forms allow-modals allow-popups allow-downloads"></iframe>');
+      win.document.close();
+      win.document.title=String(fileName||'');
+      win.document.querySelector('iframe').srcdoc=t;
+    }).catch(()=>{if(win&&!win.closed)win.close();toast('تعذّر فتح الملف',true);});
     return;
   }
   window.open(url,'_blank');
