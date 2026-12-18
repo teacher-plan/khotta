@@ -678,7 +678,7 @@ def SUPS(h):
     """الأسس: ٢^س، (١٫٦)ⁿ، ١٠¹⁸ ← أساس مع أسّ مرفوع بخطّ المذكّرة"""
     def one(x):
         x = _re.sub(r'\^\(([^()]+)\)', lambda m: f'<sup class="pw">{m.group(1)}</sup>', x)
-        x = _re.sub(r'\^(−?[^\s<،)]+)', lambda m: f'<sup class="pw">{m.group(1)}</sup>', x)
+        x = _re.sub(r'\^(−?[^\s<،)\].؛:»]+)', lambda m: f'<sup class="pw">{m.group(1)}</sup>', x)
         x = x.replace('ⁿ⁻¹', '<sup class="pw">ن − ١</sup>').replace('ⁿ', '<sup class="pw">ن</sup>')
         x = _re.sub(r'(?<=[٠-٩)])([⁰¹²³⁴⁵⁶⁷⁸⁹⁻]{1,3})(?![²³])', lambda m: f'<sup class="pw">{m.group(1).translate(_SUPD)}</sup>', x)
         return x
