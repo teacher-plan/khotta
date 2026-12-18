@@ -258,6 +258,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 .ask textarea{width:100%;min-height:76px;resize:vertical;border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;font:inherit;font-size:16px;line-height:1.7;background:var(--paper);color:#1D2B4F}
 .ask textarea:focus{outline:3px solid var(--marker);outline-offset:1px}
 .ask .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
+.ask .row .btn{line-height:1}.ask .row label.btn{display:inline-flex;align-items:center;margin:0;white-space:nowrap;padding:0 12px;flex:1 1 140px;justify-content:center}.ask .row .btn[type=submit]{flex:1 1 100%;justify-content:center}
 .ask .row .btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .ask .thumb{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13.5px;color:var(--ink2)}
 .ask .thumb img{width:56px;height:56px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
@@ -416,6 +417,7 @@ body{background:var(--bg);background-image:var(--noise);color:#1b2340}
     <div class="row">
       <button class="btn" type="submit"><svg viewBox="0 0 24 24"><path d="M4 12h14M12 6l-6 6 6 6"/></svg>اشرح لي</button>
       <label class="btn ghost" style="margin:0;font-size:16px"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>صوّر السؤال<input type="file" accept="image/*" capture="environment" class="hidden" onchange="pickImg(this)"></label>
+      <label class="btn ghost" style="margin:0;font-size:16px"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M4 17l5-5 4 4 2.5-2.5L20 18"/></svg>صورة من الجهاز<input type="file" accept="image/*" class="hidden" onchange="pickImg(this)"></label>
     </div>
   </form>
   <div class="sec-t" id="g-t">صفّك</div>
@@ -590,7 +592,7 @@ function openSheet(){
   closeSheet();const d=document.createElement('div');d.className='sheet';d.id='sheet';
   d.innerHTML=`<form class="ask" data-lesson="${esc(P.L&&P.L.id||'')}" onsubmit="return askSubmit(event,this)"><label for="ask-q2">سؤالك عن «${esc(P.L?P.L.lesson:'')}»</label>
     <textarea id="ask-q2" name="q" placeholder="اكتب ما لم تفهمه، أو صوّر التمرين"></textarea><div class="thumb hidden"></div>
-    <div class="row"><button class="btn" type="submit">اشرح لي</button><label class="btn ghost" style="margin:0;font-size:16px">صوّر السؤال<input type="file" accept="image/*" capture="environment" class="hidden" onchange="pickImg(this)"></label><button class="btn ghost" type="button" onclick="closeSheet()">إلغاء</button></div></form>`;
+    <div class="row"><button class="btn" type="submit">اشرح لي</button><label class="btn ghost" style="margin:0;font-size:16px">صوّر السؤال<input type="file" accept="image/*" capture="environment" class="hidden" onchange="pickImg(this)"></label><label class="btn ghost" style="margin:0;font-size:16px">صورة من الجهاز<input type="file" accept="image/*" class="hidden" onchange="pickImg(this)"></label><button class="btn ghost" type="button" onclick="closeSheet()">إلغاء</button></div></form>`;
   d.onclick=ev=>{if(ev.target===d)closeSheet();};
   document.body.appendChild(d);showThumb();setTimeout(()=>$('ask-q2').focus(),50);
   if(P.playing){stopAll();updCtl();}
@@ -695,7 +697,12 @@ async function startLesson(id){
   if(loc){try{L=await (await fetch('lessons/'+id+'.json',{cache:'no-cache'})).json();}catch(_){}}
   if(!L){
     waitMsg('نُحضّر شرح الدرس من صفحات كتابك…<br><small>أول مرة يُطلب فيها الدرس قد تستغرق دقيقة، وبعدها يفتح فوراً.</small>');
-    try{L=await api({action:'explain',id:+id});}
+    try{
+      // الشرح المتكامل يكتبه النموذج على جزأين (كل جزء دقيقة أو اثنتان) ثم يُحفظ لكل من يطلبه بعده
+      for(let k=0;k<6;k++){L=await api({action:'explain',id:+id});if(!L.pending)break;
+        waitMsg(`يكتب المعلّم درسك الآن… (الجزء ${ar(L.part||1)} من ${ar(L.of||2)})<br><small>هذه أول مرة يُطلب فيها الدرس، فيُعَدّ لك ولكل من يأتي بعدك. لا تغلق الصفحة.</small>`);
+        if(L.wait)await sleep(20000);}
+      if(!L||L.pending)throw new Error('ما زال الدرس قيد الإعداد. حاول بعد دقيقة.');}
     catch(e){const w=$('wait');if(w)w.innerHTML=`<div>${esc(e.message)}</div><button class="btn" type="button" onclick="route()">حاول مرة أخرى</button>`;return;}
   }
   if(location.hash!=='#/l/'+id)return;
