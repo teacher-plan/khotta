@@ -223,8 +223,7 @@ ${OPS_SPEC}`;
 
 
 // ══ الشرح المتكامل v2 (١٨ ديسمبر، قرار الأستاذ عيسى): «المعلّم الخاص» بنموذجٍ أقوى (افتراضه Claude Opus 5.5) ══
-// يُكتب الدرس على جزأين (حدّ الدالة الزمني في الخطة المجانية ١٥٠ ثانية): الجزء الأول من التهيئة إلى «نحلّ معاً»،
-// والثاني من «دورك الآن» إلى الخلاصة، ثم يُحفظ في talib/explain/v2/{id}.json لكل طالب بعده بلا تكلفة.
+// يُكتب الدرس على ثلاثة أجزاء (حدّ الدالة الزمني في الخطة المجانية ١٥٠ ثانية)، ثم يُحفظ في talib/explain/v2/{id}.json لكل طالب بعده بلا تكلفة.
 // لا يعمل إلا للدروس المسموح بها في ai_settings.talib_v2 ('all' أو أرقام مفصولة بفواصل)، والنموذج model_talib_v2.
 const V2_MODEL = "anthropic/claude-opus-5.5";
 const v2Key = (id: number | string) => `talib/explain/v2/${id}.json`;
@@ -336,6 +335,27 @@ map الخريطة المفاهيمية للدرس (map واحدة) ← exit ت�
 المخرَج JSON فقط: {"title":"…","minutes":عدد,"steps":[{"ph":"…","say":"…","ops":[…],"check":{…}?}]}
 أنواع ops المسموحة: title text q math box note idea warn sep term why goal table fig mark map bar line، وعناصر الرسم: poly side right arc tick seg text move — بالحقول نفسها التي في المثال المرفق تماماً.`;
 
+// ثلاثة أجزاء، كل جزء أقلّ من دقيقتين وأقل من ٨٠٠٠ رمز (العربية كثيرة الرموز؛ جزءان كانا يُقطعان)
+const V2_PARTS = [
+  { ph: ["hook", "recall", "goal", "learn"], n: "8 إلى 11", note: "غطِّ كل أفكار الدرس الجديدة ومصطلحاته وقواعده بالرسوم." },
+  { ph: ["model", "guided", "practice"], n: "8 إلى 11", note: "أمثلة الكتاب المحلولة ثم تمرين مع الطالب ثم تمرين وحده." },
+  { ph: ["mistakes", "map", "exit", "end"], n: "7 إلى 10", note: "أنهِ بخلاصة وواجب من الكتاب." },
+];
+// يقرأ JSON المخرَج، وإن قُطع في آخره أنقذ الخطوات الكاملة قبله
+function parseV2(text: string): Any | null {
+  const p = parseAiJson<Any>(text);
+  if (p.ok && Array.isArray(p.value?.steps)) return p.value;
+  const t = String(text || ""); const a = t.indexOf('"steps"'); if (a < 0) return null;
+  const pre = t.slice(0, a); const meta: Any = {};
+  const mt = pre.match(/"title"\s*:\s*"([^"]*)"/); if (mt) meta.title = mt[1];
+  const mm = pre.match(/"minutes"\s*:\s*(\d+)/); if (mm) meta.minutes = +mm[1];
+  let cut = t.length;
+  for (let k = 0; k < 400; k++) {
+    cut = t.lastIndexOf('}', cut - 1); if (cut <= a) break;
+    try { const v = JSON.parse(t.slice(t.indexOf("[", a), cut + 1) + "]"); if (Array.isArray(v) && v.length) return { ...meta, steps: v }; } catch { /* */ }
+  }
+  return null;
+}
 async function v2Example(): Promise<string> {
   try { const r = await fetch(`${SITE}/lessons/9986.json`); if (r.ok) { const j = await r.json(); return JSON.stringify({ title: j.lesson, minutes: j.minutes, steps: j.steps }); } } catch { /* */ }
   return "";
@@ -346,10 +366,11 @@ async function putJson(admin: Any, key: string, obj: unknown) {
 async function explainV2(admin: Any, st: Record<string, string>, cur: Any): Promise<Response> {
   const id = cur.id;
   const lock = await readCache(admin, v2Lock(id));
-  if (lock?.at && Date.now() - lock.at < 170000) return json({ pending: true, wait: true, part: lock.part || 1, of: 2 });
+  if (lock?.at && Date.now() - lock.at < 170000) return json({ pending: true, wait: true, part: lock.part || 1, of: V2_PARTS.length });
   if (await overCap(admin, st)) return json({ error: "cap", message: "اكتمل عدد الشروح الجديدة لهذا اليوم. جرّب غداً." }, 429);
   const draft = await readCache(admin, v2Draft(id));
-  const part = draft?.steps?.length ? 2 : 1;
+  const part = draft?.steps?.length ? Math.min(V2_PARTS.length, (draft.part || 1) + 1) : 1;
+  const P = V2_PARTS[part - 1], last = part === V2_PARTS.length;
   await putJson(admin, v2Lock(id), { at: Date.now(), part });
   try {
     const imgs = await lessonBookImages(admin, cur, 10);
@@ -360,24 +381,30 @@ async function explainV2(admin: Any, st: Record<string, string>, cur: Any): Prom
     const sample = await v2Example();
     const head = `الدرس لطالب الصف ${AR(cur.grade)} في مادة ${cur.subject} (${cur.semester}).\nالوحدة: ${cur.unit}\nالدرس: ${cur.lesson}\nصفحات الدرس من كتاب الطالب مرفقة بالترتيب.${exText}` +
       (sample ? `\n\nمثالٌ لدرسٍ آخر مكتوب بهذه الصيغة بالجودة المطلوبة (لا تنقل محتواه، بل صيغته وأسلوبه ومستوى رسومه):\n${sample}` : "");
-    const ask = part === 1
-      ? `\n\nاكتب الآن **الجزء الأول** فقط: المراحل hook وrecall وgoal وlearn وmodel وguided (١٤ إلى ٢٠ خطوة)، وغطِّ فيه كل أفكار الدرس وأمثلته المحلولة. أعطِ "title" و"minutes" (مدة الدرس كاملاً تقريباً).`
-      : `\n\nهذا الجزء الأول الذي كتبتَه:\n${JSON.stringify({ steps: draft.steps })}\n\nاكتب الآن **الجزء الثاني** فقط مكمّلاً له: المراحل practice وmistakes وmap وexit وend (١٠ إلى ١٦ خطوة). استعمل أرقام id جديدة للرسوم، ولا تكرّر ما في الجزء الأول.`;
+    const ask = (part > 1 ? `\n\nهذا ما كتبتَه من الدرس حتى الآن:\n${JSON.stringify({ steps: draft.steps })}\n\nأكمِل من حيث انتهيت، بلا تكرار، وبأرقام id جديدة للرسوم.` : "") +
+      `\n\nاكتب الآن **الجزء ${AR(part)} من ${AR(V2_PARTS.length)}** فقط: المراحل ${P.ph.join(" و")} (${AR(P.n)} خطوات تقريباً). ${P.note}` +
+      (part === 1 ? ` أعطِ "title" و"minutes" (مدة الدرس كاملاً تقريباً).` : "");
     const content: Any[] = [{ type: "text", text: head + ask }, ...imgs.map((url) => ({ type: "image_url", image_url: { url } }))];
-    const r = await callModel({ ...st, model_talib: st.model_talib_v2 || V2_MODEL }, SYSTEM_V2, content, 10000, false);
+    const r = await callModel({ ...st, model_talib: st.model_talib_v2 || V2_MODEL }, SYSTEM_V2, content, 8000, false);
     if (r.error) return json({ error: r.error, message: "تعذّر إعداد الشرح الآن. حاول بعد قليل." }, 502);
     await logAiCost(admin, null, FN, "text", r.model, r.usage);
-    const p = parseAiJson<Any>(r.out || "");
-    const steps = p.ok ? cleanSteps(p.value?.steps, 30) : [];
-    if (steps.length < 4) return json({ error: "bad_output", message: "تعذّر إعداد الشرح. حاول مرة أخرى." }, 502);
-    if (part === 1) {
-      await putJson(admin, v2Draft(id), { steps, title: s(p.value?.title, 120), minutes: int(p.value?.minutes, 5, 40, 15), cost: [(r.usage as Any)?.cost ?? null], model: r.model });
-      return json({ pending: true, part: 2, of: 2 });
+    const p = parseV2(r.out || "");
+    const steps = p ? cleanSteps(p.steps, 30) : [];
+    const cost = [...(draft?.cost || []), (r.usage as Any)?.cost ?? null];
+    if (steps.length < 3) {
+      // نحفظ المخرَج الخام لنعرف السبب بلا إعادة دفع
+      await putJson(admin, `talib/explain/v2-debug/${id}-${part}.json`, { out: String(r.out || "").slice(0, 300000), usage: r.usage });
+      return json({ error: "bad_output", message: "تعذّر إعداد الشرح. حاول مرة أخرى." }, 502);
+    }
+    if (!last) {
+      await putJson(admin, v2Draft(id), { part, steps: [...(draft?.steps || []), ...steps], title: draft?.title || s(p.title, 120),
+        minutes: draft?.minutes || int(p.minutes, 5, 40, 15), cost, model: r.model });
+      return json({ pending: true, part: part + 1, of: V2_PARTS.length });
     }
     const out = {
       v: 2, id: String(id), grade: cur.grade, subject: cur.subject, semester: cur.semester, unit: cur.unit, lesson: cur.lesson,
       minutes: draft.minutes || 15, source: `كتاب الطالب (${AR(imgs.length)} صفحات)` + (ex?.summary ? " ومستخلص الدرس" : ""),
-      steps: [...draft.steps, ...steps], model: r.model, cost: [...(draft.cost || []), (r.usage as Any)?.cost ?? null], at: new Date().toISOString(),
+      steps: [...draft.steps, ...steps], model: r.model, cost, at: new Date().toISOString(),
     };
     await putJson(admin, v2Key(id), out);
     await admin.storage.from("library-files").remove([v2Draft(id)]);
