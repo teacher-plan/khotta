@@ -736,3 +736,25 @@ def LINEG(labels, series, ymin=0, ymax=10, ystep=2, w=300, h=180, xl='', yl='', 
     if xl: o.append(_t((L + R) / 2, h - 3, xl, sz=10, w=800))
     o.append(_ylab(yl, B, T))
     return f'<svg viewBox="0 0 {w} {h}" width="{w}" height="{h}" style="direction:ltr">{"".join(o)}</svg>'
+
+# ── كسور محسوبة آلياً (Fraction) تُعرض بصورة الكتاب ──
+from fractions import Fraction as Fr
+def FV(x):
+    """Fraction ← كسر أو عدد كسري أو عدد صحيح (في أبسط صورة)"""
+    x = Fr(x)
+    if x.denominator == 1: return a(str(x.numerator))
+    s = '−' if x < 0 else ''
+    x = abs(x); w = x.numerator // x.denominator; r = x - w
+    return s + (MX(w, r.numerator, r.denominator) if w else FR(r.numerator, r.denominator))
+def FI(x):
+    """كسر غير اعتيادي كما هو (دون تحويل إلى عدد كسري)"""
+    x = Fr(x)
+    return a(str(x.numerator)) if x.denominator == 1 else FR(x.numerator, x.denominator)
+L8 = 'أبجدهوزحطيكل'
+LB = lambda i: '(' + ('هـ' if L8[i] == 'ه' else L8[i]) + ')'
+def QROWS(items, per=2, why=''):
+    """items = [(نص العملية، الناتج)] ← صفوف خطوات «(أ) … = …، (ب) …»"""
+    out = []
+    for k in range(0, len(items), per):
+        out.append(('، '.join(f'{LB(k + j)} {q} = {r}' for j, (q, r) in enumerate(items[k:k + per])), why))
+    return out
