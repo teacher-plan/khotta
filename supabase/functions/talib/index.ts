@@ -553,6 +553,18 @@ Deno.serve(async (req) => {
       return json({ url: r2PublicUrl(key), cached: false });
     }
 
+    // ── رصيد OpenRouter (للصيانة فقط): يتطلّب رمزاً مؤقتاً يُكتب في ai_settings.talib_ops_token ثم يُمسح ──
+    if (action === "credits") {
+      const st = await settings(admin);
+      const tok = String(st.talib_ops_token || "");
+      if (tok.length < 24 || String(b.token || "") !== tok) return json({ error: "forbidden" }, 403);
+      const r = await fetch("https://openrouter.ai/api/v1/credits", { headers: { Authorization: `Bearer ${Deno.env.get("OPENROUTER_API_KEY") || ""}` } });
+      const j: Any = await r.json().catch(() => ({}));
+      if (!r.ok) return json({ error: "provider", status: r.status }, 502);
+      const total = Number(j?.data?.total_credits ?? 0), used = Number(j?.data?.total_usage ?? 0);
+      return json({ total, used, remaining: Math.max(0, total - used) });
+    }
+
     return json({ error: "unknown_action" }, 400);
   } catch (e) {
     console.error("talib", String(e));
