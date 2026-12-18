@@ -834,22 +834,25 @@ function speakDevice(text,tok,res){
   setTimeout(fin,est*1.9+1500);
   speechSynthesis.speak(u);
 }
-function playUrl(urlP,text,tok){
+function playUrl(urlP,text,tok,onStart){
+  const st=()=>{if(onStart){const f=onStart;onStart=null;f();}};
   return new Promise(async res=>{
     const est=estMs(text);
-    if(P.mute){const t0=Date.now();const iv=setInterval(()=>{if(tok!==P.tok||Date.now()-t0>=est){clearInterval(iv);res();}},120);return;}
+    if(P.mute){st();const t0=Date.now();const iv=setInterval(()=>{if(tok!==P.tok||Date.now()-t0>=est){clearInterval(iv);res();}},120);return;}
     const url=await Promise.race([urlP,sleep(25000).then(()=>null)]);
-    if(tok!==P.tok)return res();
-    if(!url)return speakDevice(text,tok,res);
+    if(tok!==P.tok){st();return res();}
+    if(!url){st();return speakDevice(text,tok,res);}
     let done=false;const fin=()=>{if(!done){done=true;AUD.onended=AUD.onerror=null;res();}};
-    AUD.onended=fin;AUD.onerror=()=>{if(!done){done=true;speakDevice(text,tok,res);}};
+    AUD.onended=fin;AUD.onplaying=()=>{AUD.onplaying=null;st();};AUD.onerror=()=>{if(!done){done=true;st();speakDevice(text,tok,res);}};
     AUD.src=url;AUD.playbackRate=P.rate;
-    AUD.play().catch(()=>{if(!done){done=true;speakDevice(text,tok,res);}});
+    AUD.play().catch(()=>{if(!done){done=true;st();speakDevice(text,tok,res);}});
     const guard=setInterval(()=>{if(tok!==P.tok){clearInterval(guard);try{AUD.pause();}catch(_){}fin();}else if(done)clearInterval(guard);},200);
     setTimeout(fin,Math.max(est*3,20000));
   });
 }
-function speak(text,tok,i){const p=voiceUrl(i);voiceUrl(i+1);return playUrl(p,text,tok);}
+/* يبدأ القلم مع أول كلمة يسمعها الطالب: نُعيد وعد البداية مع وعد النهاية، ونُحمّل صوت الخطوة التالية مسبقاً */
+const PRE=new Audio();PRE.preload='auto';PRE.muted=true;
+function speak(text,tok,i){const p=voiceUrl(i);voiceUrl(i+1).then(u=>{if(u&&PRE.src!==u)PRE.src=u;});let s0;const started=new Promise(r=>s0=r);const done=playUrl(p,text,tok,s0);done.started=started;return done;}
 function sayText(text,tok){if(!text)return Promise.resolve();return playUrl(ttsUrl(text,'t:'+text,{action:'tts',text}),text,tok);}
 
 /* ── تشغيل الخطوات ── */
@@ -861,6 +864,7 @@ async function runStep(i,tok){
   }
   setCap(st.say);
   const spoken=st.say?speak(st.say,tok,i):Promise.resolve();
+  if(spoken.started)await Promise.race([spoken.started,sleep(5000)]);if(tok!==P.tok)return;
   for(const op of st.ops){
     if(tok!==P.tok)return;
     const el=drawOp(op,true);
@@ -1237,7 +1241,7 @@ function addFigItems(svg,items,anim,el,fresh){
 }
 async function animFig(svg,groups,tok){
   const v=HAND[S.write];
-  const show=g=>{g.style.opacity=1;g.querySelectorAll('[data-draw]').forEach(p=>{p.style.strokeDasharray='';p.style.strokeDashoffset='';});};
+  const show=g=>{g.style.opacity=1;g.querySelectorAll('[data-draw]').forEach(p=>{p.getAnimations().forEach(a=>a.cancel());p.style.strokeDasharray=p.dataset.da||'';p.style.strokeDashoffset='';p.style.opacity='';});};
   if(reduce||!v){groups.forEach(g=>{show(g);if(g._move)g.style.display='none';});return;}
   const m=svg.getScreenCTM();if(!m){groups.forEach(show);return;}
   const scr=(x,y)=>{const p=new DOMPoint(x,y).matrixTransform(m);return[p.x,p.y];};
@@ -1262,13 +1266,16 @@ async function animFig(svg,groups,tok){
       let len=0;try{len=p.getTotalLength();}catch(_){}
       if(!len)continue;
       const T=Math.max(220,len*pxPer/(v*1.15));
-      p.style.strokeDasharray=len;p.style.strokeDashoffset=len;
+      // الخط بسُمك ثابت على الشاشة (non-scaling-stroke) فطول الشَّرطة يُقاس بنقاط الشاشة لا بوحدات الرسم
+      if(p.dataset.da==null)p.dataset.da=p.style.strokeDasharray||'';
+      const dashed=!!p.dataset.da,L=len*pxPer+2;
       const N=Math.min(40,Math.max(6,Math.round(len/3)));const fr=[];
       for(let q=0;q<=N;q++){const pt=p.getPointAtLength(len*q/N);const s=scr(pt.x,pt.y);fr.push({transform:penXY(s[0],s[1]),offset:q/N});}
       penRun(fr,T);
-      p.animate([{strokeDashoffset:len},{strokeDashoffset:0}],{duration:T,easing:'linear',fill:'forwards'});
+      if(dashed)p.animate([{opacity:0},{opacity:1}],{duration:T,easing:'linear',fill:'forwards'});
+      else{p.style.strokeDasharray=`${L} ${L}`;p.style.strokeDashoffset=L;p.animate([{strokeDashoffset:L},{strokeDashoffset:0}],{duration:T,easing:'linear',fill:'forwards'});}
       await sleep(T+40);
-      p.style.strokeDasharray='';p.style.strokeDashoffset='';p.getAnimations().forEach(a=>a.cancel());
+      p.getAnimations().forEach(a=>a.cancel());p.style.strokeDasharray=p.dataset.da;p.style.strokeDashoffset='';p.style.opacity='';
     }
     paths.forEach((p,j)=>{if(fills[j]&&fills[j]!=='none'){p.style.transition='fill .45s';p.style.fill=fills[j];}});
     for(const l of labs){
