@@ -1,4 +1,4 @@
-// «خُطّة الطالب» (talib.khotati.com) — ١٣ ديسمبر، فكرة الأستاذ عيسى.
+// «خُطّة الطالب» (talib.khotati.com) — ١٣ ديسمبر، فكرة الأستاذ عيسى. (v2 «المعلّم الخاص» بنموذجٍ أقوى: ١٨ ديسمبر)
 // منصّة الطلاب منفصلة عن منصّة المعلّمين: بلا تسجيل دخول، وتقرأ «مستودع الملفات» نفسه
 // (curriculum + book_sources + صفحات الكتب في R2 + مستخلصات الدروس).
 //
@@ -194,17 +194,17 @@ async function overCap(admin: Any, st: Record<string, string>) {
   return (count || 0) >= cap;
 }
 
-async function callModel(st: Record<string, string>, system: string, content: Any[], maxTokens: number) {
+async function callModel(st: Record<string, string>, system: string, content: Any[], maxTokens: number, jsonMode = true) {
   const model = ensureVision(st.model_talib || DEFAULT_MODEL, DEFAULT_MODEL);
   let r: Response;
   try { r = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-    signal: AbortSignal.timeout(140000),
+    signal: AbortSignal.timeout(jsonMode ? 140000 : 138000),
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${Deno.env.get("OPENROUTER_API_KEY") || ""}`,
       "HTTP-Referer": "https://talib.khotati.com", "X-Title": "Khotta Talib" },
     body: JSON.stringify({
       model, max_tokens: maxTokens, temperature: 0.3, usage: { include: true },
-      response_format: { type: "json_object" },
+      ...(jsonMode ? { response_format: { type: "json_object" } } : {}),
       messages: [{ role: "system", content: system }, { role: "user", content }],
     }),
   }); } catch (e) { console.error("talib model", String(e)); return { error: "busy", status: 504, model }; }
@@ -220,6 +220,172 @@ const SYSTEM = `أنت معلّم عُماني خبير يشرح لطالبٍ ف
 تدرّج: من الفكرة إلى المثال المحلول بخطواته، ثم تنبيه على الخطأ الشائع، ثم تمرين يحاوله الطالب، ثم خلاصة.
 كل خطوة صغيرة: فكرة واحدة. الحسابات صحيحة تماماً — راجع كل ناتج قبل كتابته.
 ${OPS_SPEC}`;
+
+
+// ══ الشرح المتكامل v2 (١٨ ديسمبر، قرار الأستاذ عيسى): «المعلّم الخاص» بنموذجٍ أقوى (افتراضه Claude Opus 5.5) ══
+// يُكتب الدرس على جزأين (حدّ الدالة الزمني في الخطة المجانية ١٥٠ ثانية): الجزء الأول من التهيئة إلى «نحلّ معاً»،
+// والثاني من «دورك الآن» إلى الخلاصة، ثم يُحفظ في talib/explain/v2/{id}.json لكل طالب بعده بلا تكلفة.
+// لا يعمل إلا للدروس المسموح بها في ai_settings.talib_v2 ('all' أو أرقام مفصولة بفواصل)، والنموذج model_talib_v2.
+const V2_MODEL = "anthropic/claude-opus-5.5";
+const v2Key = (id: number | string) => `talib/explain/v2/${id}.json`;
+const v2Draft = (id: number | string) => `talib/explain/v2-draft/${id}.json`;
+const v2Lock = (id: number | string) => `talib/explain/v2-lock/${id}.json`;
+const v2Allowed = (st: Record<string, string>, id: number) => {
+  const v = String(st.talib_v2 || "").trim();
+  return v === "all" || v.split(/[\s,]+/).includes(String(id));
+};
+const PHS = ["hook", "recall", "goal", "learn", "model", "guided", "practice", "mistakes", "map", "exit", "end"];
+const COLORS = new Set(["red", "blue", "green", "orange", "purple", "yellow", "ink"]);
+const num = (v: unknown, lo: number, hi: number, d = 0) => { const n = Number(v); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, Math.round(n * 10) / 10)) : d; };
+const int = (v: unknown, lo: number, hi: number, d = 0) => { const n = parseInt(String(v)); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
+const pt = (v: Any) => Array.isArray(v) && v.length === 2 ? [num(v[0], -20, 220), num(v[1], -20, 220)] : null;
+const col = (v: unknown) => (COLORS.has(String(v)) ? { color: String(v) } : {});
+function cleanItems(arr: Any): Any[] {
+  const out: Any[] = [];
+  for (const it of (Array.isArray(arr) ? arr : []).slice(0, 36)) {
+    const k = String(it?.k || "");
+    if (k === "poly") {
+      const pts = (Array.isArray(it.pts) ? it.pts : []).map(pt).filter(Boolean).slice(0, 10);
+      if (pts.length < 2) continue;
+      const fill = COLORS.has(String(it.fill)) || it.fill === "none" ? { fill: String(it.fill) } : {};
+      out.push({ k, pts, ...fill, ...col(it.color), labels: (Array.isArray(it.labels) ? it.labels : []).slice(0, 10).map((x: Any) => s(x, 6)) });
+    } else if (k === "side" || k === "tick") {
+      out.push({ k, p: int(it.p, 0, 12), s: int(it.s, 0, 12), ...(k === "tick" ? { n: int(it.n, 1, 3, 1) } : {}), ...col(it.color), ...(it.label ? { label: s(it.label, 24) } : {}) });
+    } else if (k === "right" || k === "arc") {
+      out.push({ k, p: int(it.p, 0, 12), v: int(it.v, 0, 12), ...(k === "arc" ? { n: int(it.n, 1, 3, 1) } : {}), ...col(it.color), ...(it.label ? { label: s(it.label, 24) } : {}) });
+    } else if (k === "seg") {
+      const a = pt(it.a), b = pt(it.b); if (!a || !b) continue;
+      out.push({ k, a, b, ...col(it.color), ...(it.dash ? { dash: true } : {}), ...(it.arrow ? { arrow: true } : {}), ...(it.label ? { label: s(it.label, 24) } : {}) });
+    } else if (k === "text") {
+      const at = pt(it.at); if (!at || !it.text) continue;
+      out.push({ k, at, text: s(it.text, 40), ...col(it.color), ...(it.size ? { size: num(it.size, .5, 2, .9) } : {}) });
+    } else if (k === "move") {
+      out.push({ k, p: int(it.p, 0, 12), to: int(it.to, 0, 12), rot: num(it.rot, -360, 360), ...col(it.color) });
+    }
+  }
+  return out;
+}
+function cleanOp(o: Any): Any | null {
+  const t = String(o?.t || "");
+  const tx = (v: unknown, n = 400) => s(v, n).trim();
+  switch (t) {
+    case "title": case "text": case "q": case "math": case "box": case "note": case "idea": case "warn": {
+      const text = tx(o.text); if (!text) return null;
+      return { t, text, ...(t === "text" && o.muted ? { muted: true } : {}), ...(t === "title" && o.small ? { small: true } : {}) };
+    }
+    case "sep": return { t };
+    case "term": { const term = tx(o.term, 80); if (!term) return null; return { t, term, ...(o.en ? { en: tx(o.en, 60) } : {}), def: tx(o.def, 320) }; }
+    case "why": { const so = tx(o.so, 300); if (!so) return null; return { t, ...(o.because ? { because: tx(o.because, 300) } : {}), so }; }
+    case "goal": { const items = (Array.isArray(o.items) ? o.items : []).map((x: Any) => tx(x, 160)).filter(Boolean).slice(0, 5); return items.length ? { t, items } : null; }
+    case "table": {
+      const head = Array.isArray(o.head) ? o.head.slice(0, 5).map((x: Any) => tx(x, 60)) : undefined;
+      const rows = (Array.isArray(o.rows) ? o.rows : []).slice(0, 8).map((r: Any) => (Array.isArray(r) ? r : []).slice(0, 5).map((x: Any) => tx(x, 60)));
+      return rows.length ? { t, ...(head ? { head } : {}), rows } : null;
+    }
+    case "fig": {
+      const items = cleanItems(o.items); if (!items.length) return null;
+      return { t, id: tx(o.id, 12) || "f", w: num(o.w, 30, 200, 100), h: num(o.h, 20, 200, 60), ...(o.fs ? { fs: num(o.fs, 2, 9, 5) } : {}), ...(o.cap ? { cap: tx(o.cap, 140) } : {}), items };
+    }
+    case "mark": { const items = cleanItems(o.items); return items.length ? { t, fig: tx(o.fig, 12), items } : null; }
+    case "map": {
+      const root = tx(o.root, 60); const kids = (Array.isArray(o.kids) ? o.kids : []).slice(0, 6).map((k: Any) => ({ t: tx(k?.t, 50), sub: tx(k?.sub, 140), ...(COLORS.has(String(k?.c)) ? { c: String(k.c) } : {}) })).filter((k: Any) => k.t);
+      return root && kids.length ? { t, root, kids } : null;
+    }
+    case "bar": case "line": { const v = cleanScript({ steps: [{ say: "x", ops: [o] }] }); return v?.steps?.[0]?.ops?.[0] || null; }
+  }
+  return null;
+}
+function cleanSteps(arr: Any, max: number, inRemedy = false): Any[] {
+  const out: Any[] = [];
+  for (const st of (Array.isArray(arr) ? arr : []).slice(0, max)) {
+    const ops = (Array.isArray(st?.ops) ? st.ops : []).map(cleanOp).filter(Boolean).slice(0, 4);
+    const say = s(st?.say, 700).trim();
+    const step: Any = { ...(inRemedy ? {} : { ph: PHS.includes(st?.ph) ? st.ph : "learn" }), say, ops };
+    const c = st?.check;
+    if (!inRemedy && c && c.q && Array.isArray(c.choices)) {
+      const choices = c.choices.slice(0, 4).map((x: Any) => ({ t: s(x?.t, 140).trim(), ...(x?.ok === true ? { ok: true } : {}), fb: s(x?.fb, 260).trim() })).filter((x: Any) => x.t);
+      if (choices.length >= 2 && choices.filter((x: Any) => x.ok).length === 1) {
+        step.check = { q: s(c.q, 300).trim(), choices, ...(c.hint ? { hint: s(c.hint, 260).trim() } : {}), ...(c.exit ? { exit: true } : {}),
+          ...(Array.isArray(c.remedy) && c.remedy.length ? { remedy: cleanSteps(c.remedy, 3, true) } : {}) };
+      }
+    }
+    if (!say && !ops.length && !step.check) continue;
+    out.push(step);
+  }
+  return out;
+}
+const SYSTEM_V2 = `أنت أمهر معلّم خصوصي عُماني، تُعِدّ درساً تفاعلياً على سبورة رقمية لطالبٍ واحد يجلس أمامك (لا لفصل كامل) في منصّة «خُطّة الطالب».
+السبورة صفحة دفتر: ما في "ops" يُكتب بالقلم كلمةً كلمة ويُرسم أمام الطالب، وما في "say" يقوله المعلّم بصوته في الوقت نفسه.
+
+المحتوى: من الكتاب المدرسي الرسمي (منهج سلطنة عُمان) المرفقة صفحاته ومن مستخلص الدرس فقط: بأمثلته المحلولة وأعداده ومصطلحاته ورموزه وأسماء أشكاله كما هي. لا تخترع قاعدة أو تعريفاً ليس في الكتاب. احسب كل ناتج مرتين قبل كتابته.
+
+التسلسل التربوي (حقل "ph" لكل خطوة، وبهذا الترتيب):
+hook تهيئة تشدّ الطالب (موقف من حياته أو صورة من الكتاب) ← recall تذكّر متطلّب سابق مع سؤال سريع ← goal أهداف الدرس (عنصر goal واحد، ٢–٤ أهداف بلغة الطالب) ←
+learn الفكرة الجديدة: رسم أو نموذج أولاً ثم المصطلح (term) ثم القاعدة (box) ← model «شاهدني أحلّ»: مثال الكتاب المحلول خطوةً خطوة مع التفكير بصوت عالٍ ولماذا كل خطوة (why) ←
+guided «نحلّ معاً»: مثال يجيب فيه الطالب عن جزء (check) ← practice «دورك الآن»: تمرين من الكتاب يحلّه وحده (check مع remedy) ← mistakes «احذر الخطأ»: الخطأ الشائع من دليل المعلّم (warn) مع سؤال يكشفه ←
+map الخريطة المفاهيمية للدرس (map واحدة) ← exit تذكرة الخروج: ٢–٣ أسئلة "exit":true تقيس الأهداف ← end خلاصة وواجب من الكتاب.
+
+أسلوب المعلّم الخاص: خاطب الطالب بالمفرد (أنت، لاحظ، جرّب)، وامدحه بصدق، واربط بما قاله قبل قليل. كل خطوة فكرة واحدة: "say" جملة إلى ثلاث جمل، و"ops" عنصر إلى ثلاثة.
+"say" يُقرأ بصوت عالٍ: لا رموز فيه؛ اكتب الأعداد بالكلمات («ستة فاصلة خمسة») وانطق أسماء الحروف («ألف باء جيم») والكسور («ثلاثة أرباع»).
+الأسئلة (check): ٢–٤ خيارات، واحد صحيح "ok":true، ولكل خيار خاطئ "fb" يشرح الخطأ نفسه الذي وقع فيه الطالب (من أخطاء الطلاب الشائعة، لا «خطأ» فقط)، و"hint" تلميح لا يكشف الجواب، و"remedy" (في practice وguided) خطوتان أو ثلاث تعيد الشرح بطريقة أخرى لمن أخطأ مرتين.
+
+الرسوم (fig) كثيرة ودقيقة: كل درس فيه شكل أو نموذج يُرسم (مضلّعات، مستقيمات، خط أعداد، أشرطة كسور، جداول). الإحداثيات في مربع w×h (افتراضه 100×60) والمحور y للأسفل؛ فاحسب الرؤوس لتكون الأطوال والزوايا متناسبة مع القيم الحقيقية. أعطِ كل رسم "id" ثم أبرز أجزاءه في خطوات لاحقة بـ mark (side/arc/tick/right) بالألوان: الأحمر والأخضر والبرتقالي والأزرق للعناصر المتناظرة.
+الخريطة المفاهيمية (map): جذر = مفهوم الدرس، و٣–٥ فروع لكل منها "sub" جملة قصيرة، وألوان مختلفة.
+
+صيغة النصوص: [a/b] كسر مكدّس، و{6} رقم دوري، و_أب_ اسم قطعة مستقيمة بخطٍّ فوقها. الأرقام بالأرقام الغربية 0-9 (تُحوَّل تلقائياً) والكسر العشري بنقطة. الرياضيات من اليمين لليسار كالكتاب. لا Markdown ولا LaTeX ولا HTML.
+المخرَج JSON فقط: {"title":"…","minutes":عدد,"steps":[{"ph":"…","say":"…","ops":[…],"check":{…}?}]}
+أنواع ops المسموحة: title text q math box note idea warn sep term why goal table fig mark map bar line، وعناصر الرسم: poly side right arc tick seg text move — بالحقول نفسها التي في المثال المرفق تماماً.`;
+
+async function v2Example(): Promise<string> {
+  try { const r = await fetch(`${SITE}/lessons/9986.json`); if (r.ok) { const j = await r.json(); return JSON.stringify({ title: j.lesson, minutes: j.minutes, steps: j.steps }); } } catch { /* */ }
+  return "";
+}
+async function putJson(admin: Any, key: string, obj: unknown) {
+  await admin.storage.from("library-files").upload(key, new Blob([JSON.stringify(obj)], { type: "application/json" }), { upsert: true, contentType: "application/json" });
+}
+async function explainV2(admin: Any, st: Record<string, string>, cur: Any): Promise<Response> {
+  const id = cur.id;
+  const lock = await readCache(admin, v2Lock(id));
+  if (lock?.at && Date.now() - lock.at < 170000) return json({ pending: true, wait: true, part: lock.part || 1, of: 2 });
+  if (await overCap(admin, st)) return json({ error: "cap", message: "اكتمل عدد الشروح الجديدة لهذا اليوم. جرّب غداً." }, 429);
+  const draft = await readCache(admin, v2Draft(id));
+  const part = draft?.steps?.length ? 2 : 1;
+  await putJson(admin, v2Lock(id), { at: Date.now(), part });
+  try {
+    const imgs = await lessonBookImages(admin, cur, 10);
+    if (!imgs.length) return json({ error: "no_pages", message: "صفحات هذا الدرس غير متوفّرة بعد." }, 404);
+    const ex = await readCache(admin, bookKey(id));
+    const exText = ex?.summary ? `\n\nمستخلص الدرس (من الكتاب ودليل المعلّم):\n${String(ex.summary).slice(0, 7000)}` +
+      (ex.exam ? `\n\nتفاصيل المحتوى:\n${JSON.stringify(ex.exam).slice(0, 9000)}` : "") : "";
+    const sample = await v2Example();
+    const head = `الدرس لطالب الصف ${AR(cur.grade)} في مادة ${cur.subject} (${cur.semester}).\nالوحدة: ${cur.unit}\nالدرس: ${cur.lesson}\nصفحات الدرس من كتاب الطالب مرفقة بالترتيب.${exText}` +
+      (sample ? `\n\nمثالٌ لدرسٍ آخر مكتوب بهذه الصيغة بالجودة المطلوبة (لا تنقل محتواه، بل صيغته وأسلوبه ومستوى رسومه):\n${sample}` : "");
+    const ask = part === 1
+      ? `\n\nاكتب الآن **الجزء الأول** فقط: المراحل hook وrecall وgoal وlearn وmodel وguided (١٤ إلى ٢٠ خطوة)، وغطِّ فيه كل أفكار الدرس وأمثلته المحلولة. أعطِ "title" و"minutes" (مدة الدرس كاملاً تقريباً).`
+      : `\n\nهذا الجزء الأول الذي كتبتَه:\n${JSON.stringify({ steps: draft.steps })}\n\nاكتب الآن **الجزء الثاني** فقط مكمّلاً له: المراحل practice وmistakes وmap وexit وend (١٠ إلى ١٦ خطوة). استعمل أرقام id جديدة للرسوم، ولا تكرّر ما في الجزء الأول.`;
+    const content: Any[] = [{ type: "text", text: head + ask }, ...imgs.map((url) => ({ type: "image_url", image_url: { url } }))];
+    const r = await callModel({ ...st, model_talib: st.model_talib_v2 || V2_MODEL }, SYSTEM_V2, content, 10000, false);
+    if (r.error) return json({ error: r.error, message: "تعذّر إعداد الشرح الآن. حاول بعد قليل." }, 502);
+    await logAiCost(admin, null, FN, "text", r.model, r.usage);
+    const p = parseAiJson<Any>(r.out || "");
+    const steps = p.ok ? cleanSteps(p.value?.steps, 30) : [];
+    if (steps.length < 4) return json({ error: "bad_output", message: "تعذّر إعداد الشرح. حاول مرة أخرى." }, 502);
+    if (part === 1) {
+      await putJson(admin, v2Draft(id), { steps, title: s(p.value?.title, 120), minutes: int(p.value?.minutes, 5, 40, 15), cost: [(r.usage as Any)?.cost ?? null], model: r.model });
+      return json({ pending: true, part: 2, of: 2 });
+    }
+    const out = {
+      v: 2, id: String(id), grade: cur.grade, subject: cur.subject, semester: cur.semester, unit: cur.unit, lesson: cur.lesson,
+      minutes: draft.minutes || 15, source: `كتاب الطالب (${AR(imgs.length)} صفحات)` + (ex?.summary ? " ومستخلص الدرس" : ""),
+      steps: [...draft.steps, ...steps], model: r.model, cost: [...(draft.cost || []), (r.usage as Any)?.cost ?? null], at: new Date().toISOString(),
+    };
+    await putJson(admin, v2Key(id), out);
+    await admin.storage.from("library-files").remove([v2Draft(id)]);
+    return json({ ...out, cached: false });
+  } finally {
+    await admin.storage.from("library-files").remove([v2Lock(id)]);
+  }
+}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -258,11 +424,15 @@ Deno.serve(async (req) => {
     if (action === "explain") {
       const id = parseInt(b.id);
       if (!id) return json({ error: "bad_id" }, 400);
-      const cached = await readCache(admin, cacheKey(id));
+      const c2 = await readCache(admin, v2Key(id));
+      if (c2?.steps?.length) return json({ ...c2, cached: true });
+      const st = await settings(admin);
+      const allowV2 = v2Allowed(st, id);
+      const cached = allowV2 ? null : await readCache(admin, cacheKey(id));
       if (cached?.steps?.length) return json({ ...cached, cached: true });
       const { data: cur } = await admin.from("curriculum").select("id,grade,semester,subject,unit,lesson,sort,page,book_no").eq("id", id).maybeSingle();
       if (!cur) return json({ error: "not_found", message: "الدرس غير موجود." }, 404);
-      const st = await settings(admin);
+      if (allowV2) return await explainV2(admin, st, cur);
       if (await overCap(admin, st)) return json({ error: "cap", message: "اكتمل عدد الشروح الجديدة لهذا اليوم. جرّب غداً." }, 429);
       const imgs = await lessonBookImages(admin, cur, 10);
       if (!imgs.length) return json({ error: "no_pages", message: "صفحات هذا الدرس غير متوفّرة بعد." }, 404);

@@ -695,7 +695,12 @@ async function startLesson(id){
   if(loc){try{L=await (await fetch('lessons/'+id+'.json',{cache:'no-cache'})).json();}catch(_){}}
   if(!L){
     waitMsg('نُحضّر شرح الدرس من صفحات كتابك…<br><small>أول مرة يُطلب فيها الدرس قد تستغرق دقيقة، وبعدها يفتح فوراً.</small>');
-    try{L=await api({action:'explain',id:+id});}
+    try{
+      // الشرح المتكامل يكتبه النموذج على جزأين (كل جزء دقيقة أو اثنتان) ثم يُحفظ لكل من يطلبه بعده
+      for(let k=0;k<6;k++){L=await api({action:'explain',id:+id});if(!L.pending)break;
+        waitMsg(`يكتب المعلّم درسك الآن… (الجزء ${ar(L.part||1)} من ${ar(L.of||2)})<br><small>هذه أول مرة يُطلب فيها الدرس، فيُعَدّ لك ولكل من يأتي بعدك. لا تغلق الصفحة.</small>`);
+        if(L.wait)await sleep(20000);}
+      if(!L||L.pending)throw new Error('ما زال الدرس قيد الإعداد. حاول بعد دقيقة.');}
     catch(e){const w=$('wait');if(w)w.innerHTML=`<div>${esc(e.message)}</div><button class="btn" type="button" onclick="route()">حاول مرة أخرى</button>`;return;}
   }
   if(location.hash!=='#/l/'+id)return;
