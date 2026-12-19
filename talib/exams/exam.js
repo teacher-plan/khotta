@@ -1,7 +1,7 @@
 // محرّك اختبارات «خُطّة الطالب» التفاعلية (١٩ ديسمبر).
 // كل صفحة امتحان تعرّف window.EXAM = {id, h1, sub, mins, Q:[…]} قبل تحميل هذا الملف.
 // أنواع المفردات:
-//  mc    اختيار من متعدد {o:[…], a, one?}
+//  mc    اختيار من متعدد {o:[…], a, one?, alt?:[إجابات أخرى مقبولة]}
 //  nums  حقول أعداد {p:[{l,a,neg?,u?,m?}], any?, steps?, vec?, line?}
 //  sels  قوائم {opts, p:[{l,a}], each?}  (each: درجة لكل قائمة، وإلا الكل أو لا شيء)
 //  sets  مجموعات بأزرار الأرقام {p:[{l,a:[…]}], max?}
@@ -149,7 +149,7 @@ function bind(q){
 }
 function grade(q,a){
   a=a||{};
-  if(q.k==='mc')return [a.v===q.a?q.m:0,{}];
+  if(q.k==='mc')return [a.v===q.a||(q.alt||[]).includes(a.v)?q.m:0,{}];
   if(q.k==='txt'){const r=q.p.map((p,j)=>p.acc?(p.acc.some(w=>nrm(a['t'+j]).includes(nrm(w)))?1:0):(a['g'+j]===1?1:a['g'+j]===0?0:null));return [r.reduce((x,v,j)=>x+(v===1?(q.p[j].m||1):0),0),{tx:r}];}
   if(q.k==='nums'){
     if(q.any){const got=q.p.map((p,j)=>num(a['n'+j])),used=[];let hit=0;q.p.forEach(p=>{const k=got.findIndex((g,i)=>!used.includes(i)&&eq(g,p.a));if(k>=0){hit++;used.push(k);}});
@@ -197,7 +197,7 @@ function check(){
 }
 function showFb(q){
   const a=st.ans[st.i]||{},[sc,d]=grade(q,a),fb=$('#fb');
-  if(q.k==='mc'||q.k==='mix'||q.k==='nmc'){const right=q.k==='mix'?q.parts[1].a:q.a;document.querySelectorAll('[data-o]').forEach(b=>{const j=+b.dataset.o;if(j===right)b.classList.add('ok');else if(j===a.v)b.classList.add('bad');});}
+  if(q.k==='mc'||q.k==='mix'||q.k==='nmc'){const right=q.k==='mix'?q.parts[1].a:q.a;document.querySelectorAll('[data-o]').forEach(b=>{const j=+b.dataset.o;if(j===right||(j===a.v&&(q.alt||[]).includes(j)))b.classList.add('ok');else if(j===a.v)b.classList.add('bad');});}
   document.querySelectorAll('#ans input').forEach(i=>i.classList.add((d.ok||[]).includes(i.id)?'ok':'bad'));
   if(q.k==='frac')document.querySelectorAll('#ans input').forEach(i=>{i.classList.remove('ok','bad');i.classList.add(d.simple?'ok':'bad')});
   if(d.sel)q.p.forEach((p,j)=>document.querySelectorAll(`[data-sel="${j}"]`).forEach(b=>{const o=q.opts[+b.dataset.k];if(o===p.a)b.classList.add('ok');else if(o===a['s'+j])b.classList.add('bad');}));
