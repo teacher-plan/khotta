@@ -91,6 +91,18 @@ const AR = (n: number | string) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥
 const TTS_VOICE_DEFAULT = "etJo0VNXVmjmd5XDR7lJ";   // Ahmed - intellectual, Calm & Educational (سعودي/خليجي)
 const TTS_MODEL_DEFAULT = "eleven_multilingual_v2";
 const TTS_FN = "talib_tts";
+// أداء عاطفي كسلسلة «٤٠ من ٤٠» (blocks.py → tone): وسوم eleven_v4 تُضاف عند التوليد فقط ولا تظهر للطالب
+function tone(t: string): string {
+  if (/^\s*\[/.test(t)) return t;
+  const plain = t.replace(/[\u064B-\u0652\u0670]/g, "");
+  if (/^(أهلا|أهلاً|اهلا|مرحب|السلام)/.test(plain.trim())) return "[warmly] [happy] " + t;
+  if (/(ممتاز|أحسنت|رائع|برافو|صح عليك|إجابة صحيحة)/.test(plain)) return "[happy] " + t;
+  if (/(تحدّي|تحدي|جرّب بنفسك|دورك)/.test(plain)) return "[excited] " + t;
+  if (/(انتبه|احذر|خطأ شائع|لا تخلط)/.test(plain)) return "[cautiously] " + t;
+  if (/^(إذن|اذن|إذاً|إذًا)/.test(plain.trim())) return "[happy] " + t;
+  if (/[؟?]\s*$/.test(plain)) return "[curious] " + t;
+  return "[warmly] " + t;
+}
 const EDGE_VOICE_DEFAULT = "ar-EG-ShakirNeural";   // صوت سلسلة يوتيوب
 // مفتاح العامل: سرّ VOICE_WORKER_KEY إن وُجد، وإلا ai_settings.talib_voice_key (غير مقروء للعموم)
 async function edgeTts(text: string, voice: string, k: string): Promise<Uint8Array | null> {
@@ -537,17 +549,20 @@ Deno.serve(async (req) => {
       const st = await settings(admin);
       const edge = (st.talib_tts_provider || "edge") === "edge";
       const voice = edge ? (st.talib_edge_voice || EDGE_VOICE_DEFAULT) : (st.talib_tts_voice || TTS_VOICE_DEFAULT);
+      const model = st.talib_tts_model || TTS_MODEL_DEFAULT;
+      // مجلد الحفظ باسم الصوت والنموذج: مقاطع النموذج القديم البارد لا تُعاد مع eleven_v4
+      const vdir = edge || model === TTS_MODEL_DEFAULT ? voice : `${voice}-${model}`;
       const id = parseInt(b.id), i = parseInt(b.i);
       let text = "", key = "";
       if (id && i >= 0) {
         text = await stepText(admin, id, i);
         if (!text) return json({ error: "no_text" }, 404);
         // المفتاح يتضمّن تجزئة النصّ: إن عُدّل الشرح وُلِّد صوتُه الجديد
-        key = `library-files/talib/voice/v1/${voice}/${id}/${i}-${(await sha(text)).slice(0, 8)}.mp3`;
+        key = `library-files/talib/voice/v1/${vdir}/${id}/${i}-${(await sha(text)).slice(0, 8)}.mp3`;
       } else {
         text = s(b.text, 600).trim();
         if (!text) return json({ error: "no_text" }, 400);
-        key = `library-files/talib/voice/v1/${voice}/q/${await sha(text)}.mp3`;
+        key = `library-files/talib/voice/v1/${vdir}/q/${await sha(text)}.mp3`;
       }
       if (await r2Exists(key)) return json({ url: r2PublicUrl(key), cached: true });
       if (edge) {
@@ -566,7 +581,7 @@ Deno.serve(async (req) => {
         r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${edge ? (st.talib_tts_voice || TTS_VOICE_DEFAULT) : voice}?output_format=mp3_44100_64`, {
           method: "POST", signal: AbortSignal.timeout(60000),
           headers: { "xi-api-key": xi, "Content-Type": "application/json", Accept: "audio/mpeg" },
-          body: JSON.stringify({ text, model_id: st.talib_tts_model || TTS_MODEL_DEFAULT,
+          body: JSON.stringify({ text: /eleven_v[34]/.test(model) ? tone(text) : text, model_id: model,
             voice_settings: { stability: 0.5, similarity_boost: 0.8, style: 0, use_speaker_boost: true,
               speed: Math.min(1.2, Math.max(0.7, parseFloat(st.talib_tts_speed || "1") || 1)) } }),
         });
@@ -574,7 +589,7 @@ Deno.serve(async (req) => {
       if (!r.ok) { console.error("tts", r.status, (await r.text()).slice(0, 200)); return json({ error: r.status === 401 ? "no_tts" : r.status === 429 ? "busy" : "tts_error" }, 502); }
       const audio = new Uint8Array(await r.arrayBuffer());
       await admin.from("ai_cost_log").insert({ user_id: null, function_name: TTS_FN, kind: "tts", model: `elevenlabs:${voice}:${text.length}ch`, cost_usd: null });
-      if (edge) key = key.replace(`/v1/${voice}/`, `/v1/${st.talib_tts_voice || TTS_VOICE_DEFAULT}/`);  // الاحتياط لا يُحفظ باسم شاكر
+      if (edge) key = key.replace(`/v1/${vdir}/`, `/v1/${st.talib_tts_voice || TTS_VOICE_DEFAULT}/`);  // الاحتياط لا يُحفظ باسم شاكر
       if (!(await r2Put(key, audio, "audio/mpeg"))) return json({ error: "store" }, 502);
       return json({ url: r2PublicUrl(key), cached: false });
     }
