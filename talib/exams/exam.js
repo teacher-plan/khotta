@@ -15,7 +15,6 @@
 //  cells شبكة مربعات للتظليل {r,c,fixed:[خلايا مظلّلة سلفاً], ok:[الخلايا المقبولة], n:عدد ما يُظلَّل}
 //  nmc   حقول أعداد ثم اختيار {p:[{l,a,m}], l2, o:[…], a, m2}
 //  cells.lab نص كل مربع · cells.tiers درجة حسب (الصحيح − الخطأ)
-//  rev   بطاقة مراجعة بلا درجة (m:0) {a:'النص'} — مثل أسئلة التسميع: يسمّع الطالب لنفسه ثم يعرض النص
 //  txt   إجابة مكتوبة {p:[{l,a:'الإجابة النموذجية',m,acc?:[كلمات مقبولة]}]} — acc تُصحَّح آلياً، والباقي يقيّمه الطالب بنفسه بعد رؤية الإجابة
 //  nums.fn(قيم) تحقق مخصّص (مثل: أي ثلاثة أعداد فردية) · pick.lab أسماء بدل الأرقام · pick.all الكل أو لا شيء
 (function(){
@@ -54,7 +53,6 @@ function mathify(root){
   list.forEach(n=>{const sp=document.createElement('span');sp.innerHTML=mathFmt(esc(n.nodeValue));n.replaceWith(...sp.childNodes);});
 }
 const Q=EX.Q,TOTAL=Q.reduce((s,q)=>s+q.m,0),KEY='khx-'+EX.id;
-const GQ=Q.filter(q=>q.k!=='rev').length; // المفردات ذات الدرجة (بطاقات المراجعة لا تُعدّ)
 const fmt=x=>ar(Math.round(x*10)/10);
 let st={i:-1,ans:{},score:{},checked:{}};
 try{const sv=JSON.parse(localStorage.getItem(KEY)||'null');if(sv&&sv.ans)st=sv;}catch(_){}
@@ -90,7 +88,7 @@ function render(){
     const any=Object.keys(st.checked).length;
     app.innerHTML=`<section class="sheet intro"><span class="pill">وزارة التربية والتعليم · سلطنة عُمان</span>
       <h1>${EX.h1}</h1><p>${EX.sub}</p>
-      <div class="facts"><div><b>${ar(GQ)}</b><span>مفردة</span></div><div><b>${ar(TOTAL)}</b><span>درجة</span></div><div><b>${ar(EX.mins||90)}</b><span>دقيقة</span></div></div>
+      <div class="facts"><div><b>${ar(Q.length)}</b><span>مفردة</span></div><div><b>${ar(TOTAL)}</b><span>درجة</span></div><div><b>${ar(EX.mins||90)}</b><span>دقيقة</span></div></div>
       <p>أجب عن كل سؤال ثم اضغط <b>تحقّق</b>؛ ستعرف درجتك فوراً مع خطوات الحل من نموذج الإجابة. وإن لم تستطع حلّ سؤالٍ (مثل أسئلة الرسم) فاضغط <b>تخطَّ</b> وانتقل إلى الذي يليه.${EX.calc?' يُسمح باستخدام الآلة الحاسبة.':''}</p>${EX.note?`<p class="xnote">${EX.note}</p>`:''}</section>`;
     dock.innerHTML=`<button class="btn" id="go0">${any?'متابعة الاختبار':'ابدأ الاختبار'}</button>${any?'<button class="btn sec" id="rst">من جديد</button>':''}`;
     $('#go0').onclick=()=>{startTimer();go(any?firstOpen():0);};if(any)$('#rst').onclick=resetAll;
@@ -98,14 +96,13 @@ function render(){
   if(st.i>=Q.length)return renderEnd();
   const q=Q[st.i],n=st.i+1;
   $('#meta').textContent=`${ar(n)} / ${ar(Q.length)}`;
-  app.innerHTML=`<section class="sheet" aria-live="polite"><div class="qno"><b>${ar(n)})</b><span>${q.k==='rev'?'[مراجعة بلا درجة]':`[${ar(q.m)} ${q.m>2?'درجات':q.m==2?'درجتان':'درجة'}]`}</span></div>
+  app.innerHTML=`<section class="sheet" aria-live="polite"><div class="qno"><b>${ar(n)})</b><span>[${ar(q.m)} ${q.m>2?'درجات':q.m==2?'درجتان':'درجة'}]</span></div>
     <div class="stem">${q.t}</div>${q.f||''}<div id="ans">${body(q)}</div><div class="fb" id="fb"></div></section>`;
   bind(q);
   if(st.checked[st.i])showFb(q);
   mathify($('#app'));
   // «تخطَّ» (١٩ ديسمبر): لا يُجبَر الطالب على الإجابة قبل الانتقال (أسئلة الرسم مثلاً لا تُحلّ في الصفحة)؛ السؤال المتخطّى درجته صفر ويظهر في النتيجة.
-  if(q.k==='rev'){const b=$('#rvb');if(b)b.onclick=()=>{A().shown=1;save();render();};}
-  dock.innerHTML=`<button class="btn sec" id="prev">السابق</button>`+(st.checked[st.i]||q.k==='rev'?`<button class="btn" id="next">${st.i==Q.length-1?'النتيجة':'التالي'}</button>`:`<button class="btn sec" id="skip">${st.i==Q.length-1?'النتيجة':'تخطَّ'}</button><button class="btn" id="chk">تحقّق</button>`);
+  dock.innerHTML=`<button class="btn sec" id="prev">السابق</button>`+(st.checked[st.i]?`<button class="btn" id="next">${st.i==Q.length-1?'النتيجة':'التالي'}</button>`:`<button class="btn sec" id="skip">${st.i==Q.length-1?'النتيجة':'تخطَّ'}</button><button class="btn" id="chk">تحقّق</button>`);
   $('#prev').onclick=()=>go(st.i-1);
   if($('#next'))$('#next').onclick=()=>go(st.i+1);
   if($('#skip'))$('#skip').onclick=()=>go(st.i+1);
@@ -116,7 +113,6 @@ const chipsRow=(key,vals,sel,lab)=>`<div class="chips">${vals.map(v=>`<button cl
 const labs=(q,arr)=>arr.slice().sort((a,b)=>a-b).map(v=>q.lab?q.lab[v]:ar(v)).join(' ، ')||'…';
 function body(q){
   const A=st.ans[st.i]||{};
-  if(q.k==='rev')return A.shown?`<div class="rvt">${q.a}</div>`:`<p class="rvh">سمِّع لنفسك أولاً، ثم اعرض النص وتأكّد من حفظك.</p><button class="btn sec" id="rvb" type="button">اعرض النص</button>`;
   if(q.k==='mc')return `<div class="opts ${q.one?'one':''}">${q.o.map((o,j)=>`<button class="opt" data-o="${j}" aria-pressed="${A.v===j}">${o}</button>`).join('')}</div>`;
   if(q.k==='nums'){
     if(q.vec)return `<div class="row" style="justify-content:center"><span>المتجه</span><span style="font-size:60px;font-weight:300">(</span><div style="display:grid;gap:8px">${q.p.map((p,j)=>`<div style="display:flex;gap:6px">${inp('n'+j,1,A['n'+j])}</div>`).join('')}</div><span style="font-size:60px;font-weight:300">)</span></div><p style="text-align:center;color:var(--ink2);font-size:15px;margin:4px 0 0">الأعلى: الإزاحة الأفقية · الأسفل: الإزاحة الرأسية</p>`;
@@ -222,21 +218,21 @@ function showFb(q){
   fb.innerHTML=`<h4>${title} · ${fmt(sc)} من ${ar(q.m)}</h4>${extra}${q.s&&q.s.length?`<b>${q.k==='txt'?'ملاحظات التصحيح':'خطوات الحل'}:</b><ol>${q.s.map(x=>`<li>${x}</li>`).join('')}</ol>`:''}${q.per?`<p style="margin:6px 0 0;font-size:16px;color:var(--ink2)">توزيع الدرجة: ${q.per}</p>`:''}`;
   fb.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{const A2=st.ans[st.i]=st.ans[st.i]||{};A2['g'+b.dataset.g]=+b.dataset.v;st.score[st.i]=grade(q,A2)[0];save();render();});
 }
-function firstOpen(){for(let i=0;i<Q.length;i++)if(!st.checked[i]&&Q[i].k!=='rev')return i;return Q.length}
+function firstOpen(){for(let i=0;i<Q.length;i++)if(!st.checked[i])return i;return Q.length}
 function go(i){st.i=Math.max(-1,Math.min(Q.length,i));save();render();window.scrollTo({top:0,behavior:'smooth'});}
 function resetAll(){st={i:-1,ans:{},score:{},checked:{}};save();render();}
 if(st.t0&&!st.end)startTimer();
 function renderEnd(){
   if(st.t0&&!st.end){st.end=Math.min(Date.now(),st.t0+LIM);save();}tick();
   $('#meta').textContent='النتيجة';
-  const tot=Q.reduce((s,q,i)=>s+(st.score[i]||0),0),done=Object.keys(st.checked).filter(i=>Q[i]&&Q[i].k!=='rev').length,pct=tot/TOTAL;
+  const tot=Q.reduce((s,q,i)=>s+(st.score[i]||0),0),done=Object.keys(st.checked).length,pct=tot/TOTAL;
   const msg=pct>=.9?'ممتاز! أداء يستحق الفخر.':pct>=.75?'جيد جداً، راجع الأسئلة الملوّنة لتصل إلى الدرجة الكاملة.':pct>=.5?'جيد، وتستطيع أفضل. راجع خطوات حل الأسئلة الحمراء.':'لا بأس، ابدأ بمراجعة خطوات الحل لكل سؤال ثم أعد المحاولة.';
   $('#app').innerHTML=`<section class="sheet score"><div class="qno" style="justify-content:center"><b>نتيجتك</b></div>
     <div class="big">${fmt(tot)} <small>/ ${ar(TOTAL)}</small></div><p style="font-family:Harmattan;font-size:22px;margin:4px 0 0">${msg}</p>
-    ${done<GQ?`<p style="color:var(--warn);font-weight:700">لم تتحقّق من ${ar(GQ-done)} ${GQ-done>2?'أسئلة':'سؤال'} بعد.</p>`:''}
-    <div class="rv">${Q.map((q,i)=>{if(q.k==='rev')return '';const s=st.score[i],c=!st.checked[i]?'':s>=q.m?'g':s>0?'p':'n';return `<button class="${c}" data-go="${i}" aria-label="السؤال ${i+1}">${ar(i+1)}<small>${st.checked[i]?fmt(s)+'/'+ar(q.m):'—'}</small></button>`}).join('')}</div></section>`;
+    ${done<Q.length?`<p style="color:var(--warn);font-weight:700">لم تتحقّق من ${ar(Q.length-done)} ${Q.length-done>2?'أسئلة':'سؤال'} بعد.</p>`:''}
+    <div class="rv">${Q.map((q,i)=>{const s=st.score[i],c=!st.checked[i]?'':s>=q.m?'g':s>0?'p':'n';return `<button class="${c}" data-go="${i}" aria-label="السؤال ${i+1}">${ar(i+1)}<small>${st.checked[i]?fmt(s)+'/'+ar(q.m):'—'}</small></button>`}).join('')}</div></section>`;
   document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(+b.dataset.go));
-  $('#dock').innerHTML=`<button class="btn" id="rst">أعد الاختبار</button>${done<GQ?`<button class="btn sec" id="cont">أكمل</button>`:''}`;
+  $('#dock').innerHTML=`<button class="btn" id="rst">أعد الاختبار</button>${done<Q.length?`<button class="btn sec" id="cont">أكمل</button>`:''}`;
   $('#rst').onclick=resetAll;if($('#cont'))$('#cont').onclick=()=>go(firstOpen());
 }
 // للاختبار الآلي
