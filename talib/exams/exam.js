@@ -3,6 +3,7 @@
 // أنواع المفردات:
 //  mc    اختيار من متعدد {o:[…], a, one?, alt?:[إجابات أخرى مقبولة]}
 //  nums  حقول أعداد {p:[{l,a,neg?,u?,m?}], any?, steps?, vec?, line?}
+//  order.each درجة لكل عنصر في موضعه الصحيح (نصف درجة مثلاً)
 //  sels  قوائم {opts, p:[{l,a}], each?}  (each: درجة لكل قائمة، وإلا الكل أو لا شيء)
 //  sets  مجموعات بأزرار الأرقام {p:[{l,a:[…]}], max?}
 //  pick  اختيار أرقام {l, a:[…], max?} درجة لكل صحيح ناقص الخطأ
@@ -170,7 +171,7 @@ function grade(q,a){
   if(q.k==='yn'){const r=q.p.map((p,j)=>a['y'+j]===p.a);if(q.tiers)return [q.tiers[r.filter(Boolean).length],{yn:r}];return [q.each?r.filter(Boolean).length*q.m/q.p.length:(r.every(Boolean)?q.m:0),{yn:r}];}
   if(q.k==='fracs'){const r=q.p.map((p,j)=>{const n=num(a['f'+j+'a']),d=num(a['f'+j+'b']);return Number.isInteger(n)&&Number.isInteger(d)&&d>0&&n*p.a[1]===d*p.a[0];});return [r.filter(Boolean).length*q.m/q.p.length,{fr:r}];}
   if(q.k==='frac'){const n=num(a.f0),d=num(a.f1),ok=Number.isInteger(n)&&Number.isInteger(d)&&d>0&&n*q.a[1]===d*q.a[0],simple=ok&&(q.eqOk||n===q.a[0]);return [simple?q.m:ok?(q.partial??q.m-1):0,{frac:ok,simple}];}
-  if(q.k==='order'){const o=a.ord||[],r=o.map((v,i)=>v===i),k=r.filter(Boolean).length;return [k===o.length?q.m:(q.full?0:(k>=(q.part||2)?1:0)),{ord:r}];}
+  if(q.k==='order'){const o=a.ord||[],r=o.map((v,i)=>v===i),k=r.filter(Boolean).length;return [q.each?k*q.m/o.length:k===o.length?q.m:(q.full?0:(k>=(q.part||2)?1:0)),{ord:r}];}
   if(q.k==='nmc'){const r=q.p.map((p,j)=>Math.abs(num(a['n'+j])-p.a)<=(p.tol||1e-9));return [r.reduce((s,x,j)=>s+(x?q.p[j].m:0),0)+(a.v===q.a?q.m2:0),{ok:q.p.map((p,j)=>r[j]?'n'+j:null).filter(Boolean)}];}
   if(q.k==='mix'){const c=eq(num(a.n0),q.parts[0].p[0].a)&&eq(num(a.n1),q.parts[0].p[1].a),f=a.v===q.parts[1].a;return [(c?q.parts[0].m:0)+(f?q.parts[1].m:0),{ok:c?['n0','n1']:[]}];}
   if(q.k==='shade'){const n=(a.sh||[]).length;return [n===q.a?q.m:0,{}];}
