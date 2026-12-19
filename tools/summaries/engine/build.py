@@ -11,7 +11,7 @@ AR = str.maketrans('0123456789', '٠١٢٣٤٥٦٧٨٩')
 LET = 'أبجد'
 
 CSS = r'''
-@page{size:A4;margin:0}
+@page{size:A4;margin:16mm 15mm 20mm}
 :root{--ink:#13232f;--teal:#0d8f80;--teal2:#0a6f64;--mint:#cfeee8;--amber:#f2a73b;--amber2:#fff1d6;--bg:#eef7f3;--coral:#e8664f;--violet:#6b5bd2}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--ink);font-family:'Readex Pro','Cairo',sans-serif;font-size:11pt;line-height:1.95;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -209,7 +209,7 @@ parts = []
 units_html = ''.join(f'<div><b>الوحدة {U["no"]}</b>{U["title"]}</div>' for U in UNITS)
 import base64,os
 if os.environ.get('FLAT'):
-    parts.append('<div class="cov3f" style="border-radius:22px;overflow:hidden;text-align:center"><img src="data:image/jpeg;base64,'+base64.b64encode(open(os.path.join(W,'cover_flat.jpg'),'rb').read()).decode()+'" style="height:266mm;width:auto;display:block;margin:0 auto"></div>')
+    parts.append('<div class="cov3f" style="border-radius:22px;overflow:hidden;text-align:center"><img src="data:image/jpeg;base64,'+base64.b64encode(open(os.path.join(W,'cover_flat.jpg'),'rb').read()).decode()+'" style="height:257mm;width:auto;display:block;margin:0 auto"></div>')
 else:
     from cover2 import COVER
     parts.append(COVER)
