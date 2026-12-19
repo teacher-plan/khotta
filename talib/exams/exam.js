@@ -1,0 +1,166 @@
+// محرّك اختبارات «خُطّة الطالب» التفاعلية (١٩ ديسمبر).
+// كل صفحة امتحان تعرّف window.EXAM = {id, h1, sub, mins, Q:[…]} قبل تحميل هذا الملف.
+// أنواع المفردات:
+//  mc    اختيار من متعدد {o:[…], a, one?}
+//  nums  حقول أعداد {p:[{l,a,neg?,u?,m?}], any?, steps?, vec?, line?}
+//  sels  قوائم {opts, p:[{l,a}], each?}  (each: درجة لكل قائمة، وإلا الكل أو لا شيء)
+//  sets  مجموعات بأزرار الأرقام {p:[{l,a:[…]}], max?}
+//  pick  اختيار أرقام {l, a:[…], max?} درجة لكل صحيح ناقص الخطأ
+//  yn    جدول نعم/لا أو صح/خطأ {p:[{l,a}], each?, cols?}
+//  frac  كسر {a:[بسط,مقام], pre?}
+//  order ترتيب {items, full?}  (الترتيب الصحيح هو ترتيب items)
+//  mix   مركز ومعامل تكبير (خاص)
+//  tiers: [درجة عند ٠ صحيح، ١، ٢…] لتوزيع نموذج الإجابة المتدرّج (nums/sels/yn)
+//  shade تظليل {groups:[عدد الأجزاء…], a:عدد المظلّل}
+(function(){
+const EX=window.EXAM;
+const AR='٠١٢٣٤٥٦٧٨٩';
+const ar=s=>String(s).replace(/\d/g,d=>AR[d]).replace(/\./g,'٫');
+function num(v){
+  if(v==null)return NaN;
+  let s=String(v).trim().replace(/[٠-٩]/g,d=>AR.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+    .replace(/[٫,،]/g,'.').replace(/[−–—]/g,'-').replace(/\s+/g,'');
+  if(/^-?\d+\/\d+$/.test(s)){const[a,b]=s.split('/');return Number(a)/Number(b);}
+  return s===''?NaN:Number(s);
+}
+const eq=(a,b)=>Math.abs(a-b)<1e-9;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const Q=EX.Q,TOTAL=Q.reduce((s,q)=>s+q.m,0),KEY='khx-'+EX.id;
+const fmt=x=>ar(Math.round(x*10)/10);
+let st={i:-1,ans:{},score:{},checked:{}};
+try{const sv=JSON.parse(localStorage.getItem(KEY)||'null');if(sv&&sv.ans)st=sv;}catch(_){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st));}catch(_){}};
+
+function render(){
+  const app=$('#app'),dock=$('#dock');
+  $('#prog').style.width=(st.i<0?0:st.i>=Q.length?100:(st.i/Q.length*100))+'%';
+  if(st.i<0){
+    $('#meta').textContent=ar(TOTAL)+' درجة';
+    const any=Object.keys(st.checked).length;
+    app.innerHTML=`<section class="sheet intro"><span class="pill">وزارة التربية والتعليم · سلطنة عُمان</span>
+      <h1>${EX.h1}</h1><p>${EX.sub}</p>
+      <div class="facts"><div><b>${ar(Q.length)}</b><span>مفردة</span></div><div><b>${ar(TOTAL)}</b><span>درجة</span></div><div><b>${ar(EX.mins||90)}</b><span>دقيقة</span></div></div>
+      <p>أجب عن كل سؤال ثم اضغط <b>تحقّق</b>؛ ستعرف درجتك فوراً مع خطوات الحل من نموذج الإجابة.${EX.calc?' يُسمح باستخدام الآلة الحاسبة.':''}</p></section>`;
+    dock.innerHTML=`<button class="btn" id="go0">${any?'متابعة الاختبار':'ابدأ الاختبار'}</button>${any?'<button class="btn sec" id="rst">من جديد</button>':''}`;
+    $('#go0').onclick=()=>go(any?firstOpen():0);if(any)$('#rst').onclick=resetAll;
+    return;}
+  if(st.i>=Q.length)return renderEnd();
+  const q=Q[st.i],n=st.i+1;
+  $('#meta').textContent=`${ar(n)} / ${ar(Q.length)}`;
+  app.innerHTML=`<section class="sheet" aria-live="polite"><div class="qno"><b>${ar(n)})</b><span>[${ar(q.m)} ${q.m>2?'درجات':q.m==2?'درجتان':'درجة'}]</span></div>
+    <div class="stem">${q.t}</div>${q.f||''}<div id="ans">${body(q)}</div><div class="fb" id="fb"></div></section>`;
+  bind(q);
+  if(st.checked[st.i])showFb(q);
+  dock.innerHTML=`<button class="btn sec" id="prev">السابق</button>`+(st.checked[st.i]?`<button class="btn" id="next">${st.i==Q.length-1?'النتيجة':'التالي'}</button>`:`<button class="btn" id="chk">تحقّق</button>`);
+  $('#prev').onclick=()=>go(st.i-1);
+  if($('#next'))$('#next').onclick=()=>go(st.i+1);
+  if($('#chk'))$('#chk').onclick=check;
+}
+function inp(id,neg,val){return `${neg?`<button class="neg" type="button" data-neg="${id}" aria-pressed="${String(val||'').startsWith('-')}" aria-label="سالب">−</button>`:''}<input class="in" id="${id}" inputmode="decimal" autocomplete="off" value="${esc(ar(String(val||'').replace(/^-/,'')))}">`}
+const chipsRow=(key,vals,sel)=>`<div class="chips">${vals.map(v=>`<button class="chip" data-c="${key}" data-v="${v}" aria-pressed="${(sel||[]).includes(v)}">${ar(v)}</button>`).join('')}</div>`;
+function body(q){
+  const A=st.ans[st.i]||{};
+  if(q.k==='mc')return `<div class="opts ${q.one?'one':''}">${q.o.map((o,j)=>`<button class="opt" data-o="${j}" aria-pressed="${A.v===j}">${o}</button>`).join('')}</div>`;
+  if(q.k==='nums'){
+    if(q.vec)return `<div class="row" style="justify-content:center"><span>المتجه</span><span style="font-size:60px;font-weight:300">(</span><div style="display:grid;gap:8px">${q.p.map((p,j)=>`<div style="display:flex;gap:6px">${inp('n'+j,1,A['n'+j])}</div>`).join('')}</div><span style="font-size:60px;font-weight:300">)</span></div><p style="text-align:center;color:var(--ink2);font-size:15px;margin:4px 0 0">الأعلى: الإزاحة الأفقية · الأسفل: الإزاحة الرأسية</p>`;
+    if(q.line)return `<div class="row"><span>ص =</span>${inp('n0',0,A.n0)}<span>س +</span>${inp('n1',1,A.n1)}</div>`;
+    return q.p.map((p,j)=>`<div class="row"><label for="n${j}">${p.l}</label>${inp('n'+j,p.neg,A['n'+j])}${p.u?`<span>${p.u}</span>`:''}</div>`).join('');}
+  if(q.k==='sels')return q.p.map((p,j)=>`<div class="row"><label for="s${j}">${p.l}</label><select class="sel" id="s${j}"><option value="">اختر…</option>${q.opts.map(o=>`<option ${A['s'+j]===o?'selected':''}>${o}</option>`).join('')}</select></div>`).join('');
+  if(q.k==='sets')return q.p.map((p,j)=>`<div class="set">${p.l} = { <span id="sv${j}">${(A['c'+j]||[]).slice().sort((a,b)=>a-b).map(ar).join(' ، ')||'…'}</span> }${chipsRow(j,q.vals||[1,2,3,4,5,6,7,8,9],A['c'+j])}</div>`).join('');
+  if(q.k==='pick')return `<div class="set">${q.l} <span id="sv0">${(A.c0||[]).slice().sort((a,b)=>a-b).map(ar).join(' ، ')||'…'}</span>${chipsRow(0,q.vals||[1,2,3,4,5,6,7,8,9],A.c0)}</div>`;
+  if(q.k==='yn'){const c=q.cols||['نعم','لا'];return `<table class="yn"><tr><th>العبارة</th><th>${c[0]}</th><th>${c[1]}</th></tr>${q.p.map((p,j)=>`<tr><td>${p.l}</td>${[1,0].map(v=>`<td><button class="chip" data-y="${j}" data-v="${v}" aria-pressed="${A['y'+j]===v}" aria-label="${v?c[0]:c[1]}">${A['y'+j]===v?'✓':''}</button></td>`).join('')}</tr>`).join('')}</table>`;}
+  if(q.k==='frac')return `<div class="row" style="justify-content:center"><span>${q.pre||''}</span><div style="display:grid;gap:6px;justify-items:center">${inp('f0',0,A.f0)}<div style="height:3px;width:110px;background:var(--ink);border-radius:2px"></div>${inp('f1',0,A.f1)}</div></div>`;
+  if(q.k==='order'){const ord=A.ord||shuffle(q.items.map((_,j)=>j));st.ans[st.i]=Object.assign(A,{ord});
+    return `${q.hint?`<p style="margin:10px 0 0;color:var(--ink2);font-size:16px">${q.hint}</p>`:''}<ol class="order">${ord.map((j,pos)=>`<li><span class="n">${ar(pos+1)}</span><span>${q.items[j]}</span><span class="mv"><button data-up="${pos}" aria-label="أعلى">▲</button><button data-dn="${pos}" aria-label="أسفل">▼</button></span></li>`).join('')}</ol>`;}
+  if(q.k==='mix')return `<div class="row"><span>مركز التكبير هو (س ، ص):</span></div>${q.parts[0].p.map((p,j)=>`<div class="row"><label for="n${j}">${p.l}</label>${inp('n'+j,1,A['n'+j])}</div>`).join('')}<div class="row"><span>${q.parts[1].l}</span></div><div class="opts">${q.parts[1].o.map((o,j)=>`<button class="opt" data-o="${j}" aria-pressed="${A.v===j}">${o}</button>`).join('')}</div>`;
+  if(q.k==='shade'){const sh=A.sh||[];let k=0;return `<div class="shade">${q.groups.map(n=>`<div class="sg">${Array.from({length:n},()=>{const id=k++;return `<button class="sc" data-sh="${id}" aria-pressed="${sh.includes(id)}" aria-label="جزء ${id+1}"></button>`}).join('')}</div>`).join('')}</div><p style="text-align:center;margin:6px 0 0;color:var(--ink2);font-size:15px">اضغط على الجزء لتظليله</p>`;}
+  return '';
+}
+function shuffle(a){let s=a.slice();do{for(let i=s.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[s[i],s[j]]=[s[j],s[i]];}}while(s.length>1&&s.every((v,i)=>v===i));return s}
+const A=()=>st.ans[st.i]=st.ans[st.i]||{};
+function bind(q){
+  if(st.checked[st.i]){document.querySelectorAll('#ans button,#ans input,#ans select').forEach(e=>e.disabled=true);return;}
+  document.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{A().v=+b.dataset.o;document.querySelectorAll('[data-o]').forEach(x=>x.setAttribute('aria-pressed',x===b));save();});
+  document.querySelectorAll('#ans input').forEach(i=>i.oninput=()=>{const c=i.selectionStart;i.value=i.value.replace(/\d/g,d=>AR[d]).replace(/\./g,'٫');try{i.setSelectionRange(c,c)}catch(_){}
+    const nb=document.querySelector(`[data-neg="${i.id}"]`);A()[i.id]=(nb&&nb.getAttribute('aria-pressed')==='true'?'-':'')+i.value;save();});
+  document.querySelectorAll('[data-neg]').forEach(b=>b.onclick=()=>{b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');document.getElementById(b.dataset.neg).oninput();});
+  document.querySelectorAll('#ans select').forEach(s=>s.onchange=()=>{A()[s.id]=s.value;save();});
+  document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{const k='c'+b.dataset.c,v=+b.dataset.v,arr=A()[k]=A()[k]||[];const i=arr.indexOf(v);i<0?arr.push(v):arr.splice(i,1);b.setAttribute('aria-pressed',i<0);const sv=$('#sv'+b.dataset.c);if(sv)sv.textContent=arr.slice().sort((a,b)=>a-b).map(ar).join(' ، ')||'…';save();});
+  document.querySelectorAll('[data-y]').forEach(b=>b.onclick=()=>{A()['y'+b.dataset.y]=+b.dataset.v;document.querySelectorAll(`[data-y="${b.dataset.y}"]`).forEach(x=>{const on=x===b;x.setAttribute('aria-pressed',on);x.textContent=on?'✓':'';});save();});
+  document.querySelectorAll('[data-up],[data-dn]').forEach(b=>b.onclick=()=>{const o=A().ord,p=+(b.dataset.up??b.dataset.dn),t=b.dataset.up!=null?p-1:p+1;if(t<0||t>=o.length)return;[o[p],o[t]]=[o[t],o[p]];save();$('#ans').innerHTML=body(q);bind(q);});
+  document.querySelectorAll('[data-sh]').forEach(b=>b.onclick=()=>{const arr=A().sh=A().sh||[],v=+b.dataset.sh,i=arr.indexOf(v);i<0?arr.push(v):arr.splice(i,1);b.setAttribute('aria-pressed',i<0);save();});
+}
+function grade(q,a){
+  a=a||{};
+  if(q.k==='mc')return [a.v===q.a?q.m:0,{}];
+  if(q.k==='nums'){
+    if(q.any){const got=q.p.map((p,j)=>num(a['n'+j])),used=[];let hit=0;q.p.forEach(p=>{const k=got.findIndex((g,i)=>!used.includes(i)&&eq(g,p.a));if(k>=0){hit++;used.push(k);}});
+      return [hit*q.m/q.p.length,{ok:used.map(i=>'n'+i)}];}
+    const res=q.p.map((p,j)=>Math.abs(num(a['n'+j])-p.a)<=(p.tol||1e-9)),per=q.p.map(p=>p.m!=null?p.m:q.m/q.p.length);
+    let sc=q.tiers?q.tiers[res.filter(Boolean).length]:res.reduce((s,r,j)=>s+(r?per[j]:0),0);
+    if(q.steps&&res[res.length-1])sc=Math.max(sc,q.steps);
+    return [Math.min(q.m,sc),{ok:q.p.map((p,j)=>res[j]?'n'+j:null).filter(Boolean)}];}
+  if(q.k==='sels'){const r=q.p.map((p,j)=>a['s'+j]===p.a);if(q.tiers)return [q.tiers[r.filter(Boolean).length],{sel:r}];return [q.each?r.filter(Boolean).length*q.m/q.p.length:(r.every(Boolean)?q.m:0),{sel:r}];}
+  if(q.k==='sets'){const r=q.p.map((p,j)=>{const s=(a['c'+j]||[]).slice().sort((x,y)=>x-y),w=p.a.slice().sort((x,y)=>x-y);return s.length===w.length&&s.every((v,i)=>v===w[i]);});return [r.filter(Boolean).length*q.m/q.p.length,{sets:r}];}
+  if(q.k==='pick'){const s=a.c0||[],good=s.filter(v=>q.a.includes(v)).length,bad=s.length-good;return [Math.max(0,Math.min(q.m,(good-bad)*q.m/q.a.length)),{}];}
+  if(q.k==='yn'){const r=q.p.map((p,j)=>a['y'+j]===p.a);if(q.tiers)return [q.tiers[r.filter(Boolean).length],{yn:r}];return [q.each?r.filter(Boolean).length*q.m/q.p.length:(r.every(Boolean)?q.m:0),{yn:r}];}
+  if(q.k==='frac'){const n=num(a.f0),d=num(a.f1),ok=Number.isInteger(n)&&Number.isInteger(d)&&d>0&&n*q.a[1]===d*q.a[0],simple=ok&&(q.eqOk||n===q.a[0]);return [simple?q.m:ok?(q.partial??q.m-1):0,{frac:ok,simple}];}
+  if(q.k==='order'){const o=a.ord||[],r=o.map((v,i)=>v===i),k=r.filter(Boolean).length;return [k===o.length?q.m:(q.full?0:(k>=2?1:0)),{ord:r}];}
+  if(q.k==='mix'){const c=eq(num(a.n0),q.parts[0].p[0].a)&&eq(num(a.n1),q.parts[0].p[1].a),f=a.v===q.parts[1].a;return [(c?q.parts[0].m:0)+(f?q.parts[1].m:0),{ok:c?['n0','n1']:[]}];}
+  if(q.k==='shade'){const n=(a.sh||[]).length;return [n===q.a?q.m:0,{}];}
+  return [0,{}];
+}
+function answered(q,a){
+  const filled=k=>String(a[k]||'').replace('-','')!=='';
+  if(q.k==='mc')return a.v!=null;
+  if(q.k==='nums')return q.p.every((p,j)=>filled('n'+j));
+  if(q.k==='sels')return q.p.every((p,j)=>a['s'+j]);
+  if(q.k==='sets')return q.p.every((p,j)=>(a['c'+j]||[]).length);
+  if(q.k==='pick')return (a.c0||[]).length;
+  if(q.k==='yn')return q.p.every((p,j)=>a['y'+j]!=null);
+  if(q.k==='frac')return filled('f0')&&filled('f1');
+  if(q.k==='order')return true;
+  if(q.k==='mix')return filled('n0')&&filled('n1')&&a.v!=null;
+  if(q.k==='shade')return (a.sh||[]).length;
+}
+function check(){
+  const q=Q[st.i],a=st.ans[st.i]||{};
+  if(!answered(q,a)){const b=$('#chk');b.textContent='أجب أولاً';setTimeout(()=>{if($('#chk'))$('#chk').textContent='تحقّق'},1300);return;}
+  st.checked[st.i]=1;st.score[st.i]=grade(q,a)[0];save();render();
+}
+function showFb(q){
+  const a=st.ans[st.i]||{},[sc,d]=grade(q,a),fb=$('#fb');
+  if(q.k==='mc'||q.k==='mix'){const right=q.k==='mix'?q.parts[1].a:q.a;document.querySelectorAll('[data-o]').forEach(b=>{const j=+b.dataset.o;if(j===right)b.classList.add('ok');else if(j===a.v)b.classList.add('bad');});}
+  document.querySelectorAll('#ans input').forEach(i=>i.classList.add((d.ok||[]).includes(i.id)?'ok':'bad'));
+  if(q.k==='frac')document.querySelectorAll('#ans input').forEach(i=>{i.classList.remove('ok','bad');i.classList.add(d.simple?'ok':'bad')});
+  if(d.sel)document.querySelectorAll('#ans select').forEach((s,j)=>s.classList.add(d.sel[j]?'ok':'bad'));
+  if(d.yn)q.p.forEach((p,j)=>document.querySelectorAll(`[data-y="${j}"]`).forEach(b=>{if(+b.dataset.v===p.a)b.style.borderColor='var(--ok)';}));
+  if(d.ord)document.querySelectorAll('.order li').forEach((li,i)=>li.classList.add(d.ord[i]?'ok':'bad'));
+  const cls=sc>=q.m?'good':sc>0?'part':'no',title=sc>=q.m?'إجابة صحيحة':sc>0?'إجابة صحيحة جزئياً':'راجع الحل';
+  let extra='';
+  if(q.k==='sets')extra=`<p style="margin:0 0 4px">${q.p.map((p,j)=>`${p.l}: ${d.sets[j]?'✓':'✗'}`).join(' · ')}</p>`;
+  if(q.k==='order')extra=`<p style="margin:0 0 4px">الترتيب الصحيح:</p><ol>${q.items.map(t=>`<li>${t}</li>`).join('')}</ol>`;
+  if(q.k==='frac'&&d.frac&&!d.simple)extra='<p style="margin:0 0 4px">كسرك يساوي الناتج، لكنه ليس في أبسط صورة.</p>';
+  fb.className='fb show '+cls;
+  fb.innerHTML=`<h4>${title} · ${fmt(sc)} من ${ar(q.m)}</h4>${extra}<b>خطوات الحل:</b><ol>${q.s.map(x=>`<li>${x}</li>`).join('')}</ol>${q.per?`<p style="margin:6px 0 0;font-size:16px;color:var(--ink2)">توزيع الدرجة: ${q.per}</p>`:''}`;
+}
+function firstOpen(){for(let i=0;i<Q.length;i++)if(!st.checked[i])return i;return Q.length}
+function go(i){st.i=Math.max(-1,Math.min(Q.length,i));save();render();window.scrollTo({top:0,behavior:'smooth'});}
+function resetAll(){st={i:-1,ans:{},score:{},checked:{}};save();render();}
+function renderEnd(){
+  $('#meta').textContent='النتيجة';
+  const tot=Q.reduce((s,q,i)=>s+(st.score[i]||0),0),done=Object.keys(st.checked).length,pct=tot/TOTAL;
+  const msg=pct>=.9?'ممتاز! أداء يستحق الفخر.':pct>=.75?'جيد جداً، راجع الأسئلة الملوّنة لتصل إلى الدرجة الكاملة.':pct>=.5?'جيد، وتستطيع أفضل. راجع خطوات حل الأسئلة الحمراء.':'لا بأس، ابدأ بمراجعة خطوات الحل لكل سؤال ثم أعد المحاولة.';
+  $('#app').innerHTML=`<section class="sheet score"><div class="qno" style="justify-content:center"><b>نتيجتك</b></div>
+    <div class="big">${fmt(tot)} <small>/ ${ar(TOTAL)}</small></div><p style="font-family:Harmattan;font-size:22px;margin:4px 0 0">${msg}</p>
+    ${done<Q.length?`<p style="color:var(--warn);font-weight:700">لم تتحقّق من ${ar(Q.length-done)} ${Q.length-done>2?'أسئلة':'سؤال'} بعد.</p>`:''}
+    <div class="rv">${Q.map((q,i)=>{const s=st.score[i],c=!st.checked[i]?'':s>=q.m?'g':s>0?'p':'n';return `<button class="${c}" data-go="${i}" aria-label="السؤال ${i+1}">${ar(i+1)}<small>${st.checked[i]?fmt(s)+'/'+ar(q.m):'—'}</small></button>`}).join('')}</div></section>`;
+  document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(+b.dataset.go));
+  $('#dock').innerHTML=`<button class="btn" id="rst">أعد الاختبار</button>${done<Q.length?`<button class="btn sec" id="cont">أكمل</button>`:''}`;
+  $('#rst').onclick=resetAll;if($('#cont'))$('#cont').onclick=()=>go(firstOpen());
+}
+// للاختبار الآلي
+window.__khx={get st(){return st},Q,TOTAL};
+render();
+})();
