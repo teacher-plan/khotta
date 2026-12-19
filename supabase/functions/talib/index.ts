@@ -567,7 +567,8 @@ Deno.serve(async (req) => {
           method: "POST", signal: AbortSignal.timeout(60000),
           headers: { "xi-api-key": xi, "Content-Type": "application/json", Accept: "audio/mpeg" },
           body: JSON.stringify({ text, model_id: st.talib_tts_model || TTS_MODEL_DEFAULT,
-            voice_settings: { stability: 0.5, similarity_boost: 0.8, style: 0, use_speaker_boost: true } }),
+            voice_settings: { stability: 0.5, similarity_boost: 0.8, style: 0, use_speaker_boost: true,
+              speed: Math.min(1.2, Math.max(0.7, parseFloat(st.talib_tts_speed || "1") || 1)) } }),
         });
       } catch (e) { console.error("tts", String(e)); return json({ error: "busy" }, 504); }
       if (!r.ok) { console.error("tts", r.status, (await r.text()).slice(0, 200)); return json({ error: r.status === 401 ? "no_tts" : r.status === 429 ? "busy" : "tts_error" }, 502); }
