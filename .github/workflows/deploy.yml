@@ -70,8 +70,18 @@ jobs:
           fi
       # مجلد مهارات Claude (.claude) للعمل داخل المستودع فقط — بعضها مهاراتٌ من حسابٍ مسجَّل
       # (Skillry) لا يجوز نشرها للعامّة، فلا يُرفع إلى الموقع
+      # ١٥ ديسمبر (تقرير الفحص): كان الموقع ينشر المستودع كله تقريباً، فصار مصدر دوال الخادم
+      # وبرومبتاتها والهجرات والأدوات والتوثيق (وفيه رمز تلغرام) قابلاً للتنزيل من khotati.com.
+      # لا صفحة تحمّل شيئاً من هذه (فحصتُ مراجع الصفحات وsw.js)، فتُحذف من نسخة الموقع وحدها.
       - name: Exclude private folders from the site
-        run: rm -rf .claude preview/.claude
+        run: |
+          for r in . preview; do
+            [ -d "$r" ] || continue
+            ( cd "$r" && rm -rf .claude .github .gstack supabase tools drafts khotah-skill exam-khotta-skill \
+                test-agents.sh skills-lock.json loop-budget.md loop-constraints.md && \
+              find . -maxdepth 1 -type f \( -name '*.md' -o -name '*.sql' -o -name '*.sh' -o -name '*.py' \) -delete )
+          done
+          echo "site: $(ls | wc -l) entries"; ls
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact
