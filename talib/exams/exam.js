@@ -52,8 +52,30 @@ let st={i:-1,ans:{},score:{},checked:{}};
 try{const sv=JSON.parse(localStorage.getItem(KEY)||'null');if(sv&&sv.ans)st=sv;}catch(_){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st));}catch(_){}};
 
+// ═════ مؤقّت الوقت الحقيقي للامتحان (يبدأ عند «ابدأ الاختبار» ويُحفظ مع الحل) ═════
+const LIM=(EX.mins||90)*60000;let TI=null;
+const left=()=>st.t0?Math.max(0,LIM-(Date.now()-st.t0)):LIM;
+const clock=ms=>{const t=Math.ceil(ms/1000),h=Math.floor(t/3600),m=Math.floor(t%3600/60),x=t%60;return ar((h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0'));};
+function tick(){
+  const el=$('#timer');if(!el)return;
+  const on=st.t0&&!st.end&&st.i>=0&&st.i<Q.length;
+  el.hidden=!st.t0;
+  if(!st.t0)return;
+  const l=st.end?Math.max(0,LIM-(st.end-st.t0)):left();
+  el.classList.toggle('warn',!st.end&&l<=5*60000);
+  el.classList.toggle('done',!!st.end);
+  const ck=ms=>'<bdi dir="ltr">'+clock(ms)+'</bdi>';
+  el.querySelector('b').innerHTML=st.end?(l>0?'الوقت المستغرق '+ck(st.end-st.t0):'انتهى الوقت'):ck(l);
+  el.querySelector('i').style.width=(l/LIM*100)+'%';
+  if(on&&l<=0){st.end=st.t0+LIM;save();go(Q.length);}
+}
+function startTimer(){if(!st.t0){st.t0=Date.now();save();}if(!TI)TI=setInterval(tick,1000);tick();}
+(function(){const t=document.createElement('div');t.id='timer';t.className='timer';t.hidden=true;t.setAttribute('role','timer');t.setAttribute('aria-live','off');
+  t.innerHTML='<span class="ic" aria-hidden="true">⏱</span><b></b><span class="tl">من '+ar(EX.mins||90)+' دقيقة</span><i></i>';
+  const h=document.querySelector('header');h.parentNode.insertBefore(t,h.nextSibling);})();
+
 function render(){
-  const app=$('#app'),dock=$('#dock');
+  const app=$('#app'),dock=$('#dock');tick();
   $('#prog').style.width=(st.i<0?0:st.i>=Q.length?100:(st.i/Q.length*100))+'%';
   if(st.i<0){
     $('#meta').textContent=ar(TOTAL)+' درجة';
@@ -63,7 +85,7 @@ function render(){
       <div class="facts"><div><b>${ar(Q.length)}</b><span>مفردة</span></div><div><b>${ar(TOTAL)}</b><span>درجة</span></div><div><b>${ar(EX.mins||90)}</b><span>دقيقة</span></div></div>
       <p>أجب عن كل سؤال ثم اضغط <b>تحقّق</b>؛ ستعرف درجتك فوراً مع خطوات الحل من نموذج الإجابة.${EX.calc?' يُسمح باستخدام الآلة الحاسبة.':''}</p></section>`;
     dock.innerHTML=`<button class="btn" id="go0">${any?'متابعة الاختبار':'ابدأ الاختبار'}</button>${any?'<button class="btn sec" id="rst">من جديد</button>':''}`;
-    $('#go0').onclick=()=>go(any?firstOpen():0);if(any)$('#rst').onclick=resetAll;
+    $('#go0').onclick=()=>{startTimer();go(any?firstOpen():0);};if(any)$('#rst').onclick=resetAll;
     return;}
   if(st.i>=Q.length)return renderEnd();
   const q=Q[st.i],n=st.i+1;
@@ -86,11 +108,13 @@ function body(q){
   if(q.k==='nums'){
     if(q.vec)return `<div class="row" style="justify-content:center"><span>المتجه</span><span style="font-size:60px;font-weight:300">(</span><div style="display:grid;gap:8px">${q.p.map((p,j)=>`<div style="display:flex;gap:6px">${inp('n'+j,1,A['n'+j])}</div>`).join('')}</div><span style="font-size:60px;font-weight:300">)</span></div><p style="text-align:center;color:var(--ink2);font-size:15px;margin:4px 0 0">الأعلى: الإزاحة الأفقية · الأسفل: الإزاحة الرأسية</p>`;
     if(q.line)return `<div class="row"><span>ص =</span>${inp('n0',0,A.n0)}<span>س +</span>${inp('n1',1,A.n1)}</div>`;
+    if(q.tpl)return `<div class="row tpl">${q.tpl.replace(/\{(\d)\}/g,(m,j)=>inp('n'+j,q.p[+j].neg,A['n'+j]))}</div>`;
     return q.p.map((p,j)=>`<div class="row"><label for="n${j}">${p.l}</label>${inp('n'+j,p.neg,A['n'+j])}${p.u?`<span>${p.u}</span>`:''}</div>`).join('');}
   if(q.k==='sels')return q.p.map((p,j)=>`<div class="srow"><div class="sl">${p.l}</div><div class="sopts" role="radiogroup">${q.opts.map((o,k)=>`<button class="sopt" data-sel="${j}" data-k="${k}" role="radio" aria-checked="${A['s'+j]===o}">${o}</button>`).join('')}</div></div>`).join('');
   if(q.k==='sets')return q.p.map((p,j)=>`<div class="set">${p.l} = { <span id="sv${j}">${(A['c'+j]||[]).slice().sort((a,b)=>a-b).map(ar).join(' ، ')||'…'}</span> }${chipsRow(j,q.vals||[1,2,3,4,5,6,7,8,9],A['c'+j])}</div>`).join('');
   if(q.k==='pick')return `<div class="set">${q.l} <span id="sv0">${(A.c0||[]).slice().sort((a,b)=>a-b).map(ar).join(' ، ')||'…'}</span>${chipsRow(0,q.vals||[1,2,3,4,5,6,7,8,9],A.c0)}</div>`;
   if(q.k==='yn'){const c=q.cols||['نعم','لا'];return `<table class="yn"><tr><th>العبارة</th><th>${c[0]}</th><th>${c[1]}</th></tr>${q.p.map((p,j)=>`<tr><td>${p.l}</td>${[1,0].map(v=>`<td><button class="chip" data-y="${j}" data-v="${v}" aria-pressed="${A['y'+j]===v}" aria-label="${v?c[0]:c[1]}">${A['y'+j]===v?'✓':''}</button></td>`).join('')}</tr>`).join('')}</table>`;}
+  if(q.k==='fracs')return q.p.map((p,j)=>`<div class="row"><span class="math">${p.l}</span><div style="display:grid;gap:6px;justify-items:center">${inp('f'+j+'a',0,A['f'+j+'a'])}<div style="height:3px;width:110px;background:var(--ink);border-radius:2px"></div>${inp('f'+j+'b',0,A['f'+j+'b'])}</div></div>`).join('');
   if(q.k==='frac')return `<div class="row" style="justify-content:center"><span>${q.pre||''}</span><div style="display:grid;gap:6px;justify-items:center">${inp('f0',0,A.f0)}<div style="height:3px;width:110px;background:var(--ink);border-radius:2px"></div>${inp('f1',0,A.f1)}</div></div>`;
   if(q.k==='order'){const ord=A.ord||shuffle(q.items.map((_,j)=>j));st.ans[st.i]=Object.assign(A,{ord});
     return `${q.hint?`<p style="margin:10px 0 0;color:var(--ink2);font-size:16px">${q.hint}</p>`:''}<ol class="order">${ord.map((j,pos)=>`<li><span class="n">${ar(pos+1)}</span><span>${q.items[j]}</span><span class="mv"><button data-up="${pos}" aria-label="أعلى">▲</button><button data-dn="${pos}" aria-label="أسفل">▼</button></span></li>`).join('')}</ol>`;}
@@ -126,8 +150,9 @@ function grade(q,a){
   if(q.k==='sets'){const r=q.p.map((p,j)=>{const s=(a['c'+j]||[]).slice().sort((x,y)=>x-y),w=p.a.slice().sort((x,y)=>x-y);return s.length===w.length&&s.every((v,i)=>v===w[i]);});return [r.filter(Boolean).length*q.m/q.p.length,{sets:r}];}
   if(q.k==='pick'){const s=a.c0||[],good=s.filter(v=>q.a.includes(v)).length,bad=s.length-good;return [Math.max(0,Math.min(q.m,(good-bad)*q.m/q.a.length)),{}];}
   if(q.k==='yn'){const r=q.p.map((p,j)=>a['y'+j]===p.a);if(q.tiers)return [q.tiers[r.filter(Boolean).length],{yn:r}];return [q.each?r.filter(Boolean).length*q.m/q.p.length:(r.every(Boolean)?q.m:0),{yn:r}];}
+  if(q.k==='fracs'){const r=q.p.map((p,j)=>{const n=num(a['f'+j+'a']),d=num(a['f'+j+'b']);return Number.isInteger(n)&&Number.isInteger(d)&&d>0&&n*p.a[1]===d*p.a[0];});return [r.filter(Boolean).length*q.m/q.p.length,{fr:r}];}
   if(q.k==='frac'){const n=num(a.f0),d=num(a.f1),ok=Number.isInteger(n)&&Number.isInteger(d)&&d>0&&n*q.a[1]===d*q.a[0],simple=ok&&(q.eqOk||n===q.a[0]);return [simple?q.m:ok?(q.partial??q.m-1):0,{frac:ok,simple}];}
-  if(q.k==='order'){const o=a.ord||[],r=o.map((v,i)=>v===i),k=r.filter(Boolean).length;return [k===o.length?q.m:(q.full?0:(k>=2?1:0)),{ord:r}];}
+  if(q.k==='order'){const o=a.ord||[],r=o.map((v,i)=>v===i),k=r.filter(Boolean).length;return [k===o.length?q.m:(q.full?0:(k>=(q.part||2)?1:0)),{ord:r}];}
   if(q.k==='mix'){const c=eq(num(a.n0),q.parts[0].p[0].a)&&eq(num(a.n1),q.parts[0].p[1].a),f=a.v===q.parts[1].a;return [(c?q.parts[0].m:0)+(f?q.parts[1].m:0),{ok:c?['n0','n1']:[]}];}
   if(q.k==='shade'){const n=(a.sh||[]).length;return [n===q.a?q.m:0,{}];}
   return [0,{}];
@@ -140,6 +165,7 @@ function answered(q,a){
   if(q.k==='sets')return q.p.every((p,j)=>(a['c'+j]||[]).length);
   if(q.k==='pick')return (a.c0||[]).length;
   if(q.k==='yn')return q.p.every((p,j)=>a['y'+j]!=null);
+  if(q.k==='fracs')return q.p.every((p,j)=>filled('f'+j+'a')&&filled('f'+j+'b'));
   if(q.k==='frac')return filled('f0')&&filled('f1');
   if(q.k==='order')return true;
   if(q.k==='mix')return filled('n0')&&filled('n1')&&a.v!=null;
@@ -169,7 +195,9 @@ function showFb(q){
 function firstOpen(){for(let i=0;i<Q.length;i++)if(!st.checked[i])return i;return Q.length}
 function go(i){st.i=Math.max(-1,Math.min(Q.length,i));save();render();window.scrollTo({top:0,behavior:'smooth'});}
 function resetAll(){st={i:-1,ans:{},score:{},checked:{}};save();render();}
+if(st.t0&&!st.end)startTimer();
 function renderEnd(){
+  if(st.t0&&!st.end){st.end=Math.min(Date.now(),st.t0+LIM);save();}tick();
   $('#meta').textContent='النتيجة';
   const tot=Q.reduce((s,q,i)=>s+(st.score[i]||0),0),done=Object.keys(st.checked).length,pct=tot/TOTAL;
   const msg=pct>=.9?'ممتاز! أداء يستحق الفخر.':pct>=.75?'جيد جداً، راجع الأسئلة الملوّنة لتصل إلى الدرجة الكاملة.':pct>=.5?'جيد، وتستطيع أفضل. راجع خطوات حل الأسئلة الحمراء.':'لا بأس، ابدأ بمراجعة خطوات الحل لكل سؤال ثم أعد المحاولة.';
@@ -184,5 +212,4 @@ function renderEnd(){
 // للاختبار الآلي
 window.__khx={get st(){return st},Q,TOTAL};
 render();
-if(window.khPV)window.khPV('talib-exam:'+EX.id);
 })();
