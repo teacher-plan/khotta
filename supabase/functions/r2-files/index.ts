@@ -107,6 +107,12 @@ Deno.serve(async (req) => {
     const size = Number(b.size) || 0;
     if (size <= 0 || size > MAX) return json({ error: "bad_size" }, 400);
     const key = `${bucket}/${paths[0]}`;
+    // أمان (١٨ ديسمبر): المعلّم يرفع إلى مكتبة الزملاء ملفاً جديداً فقط، ولا يستبدل ملف غيره.
+    if (!isAdmin && paths[0].startsWith("c1-library/")) {
+      if (!/^c1-library\/[A-Za-z0-9_\-]+\/\d{10,}_[A-Za-z0-9._\-]{1,200}$/.test(paths[0])) return json({ error: "bad_path" }, 400);
+      const h = await r2.fetch(objUrl(key), { method: "HEAD" }).catch(() => null);
+      if (h && h.ok) return json({ error: "exists" }, 409);
+    }
     const type = String(b.contentType || "application/octet-stream").slice(0, 120);
     const cache = String(b.cacheControl || "public, max-age=3600").slice(0, 80);
     const u = new URL(objUrl(key));
