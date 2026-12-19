@@ -26,6 +26,26 @@ function num(v){
 const eq=(a,b)=>Math.abs(a-b)<1e-9;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+// ═════ كتابة الرياضيات (١٩ ديسمبر) ═════
+// تُحوَّل النصوص: الأس (²، ⁻³، ^(…)) إلى أسٍّ مرفوع بأرقام عربية، والجذر (√ ، ∛) إلى جذرٍ
+// مقلوب على الطريقة العربية فوق المقدار خطّ، والكسر (أ⁄ب) إلى بسطٍ فوق مقام.
+const SUP={'⁰':'٠','¹':'١','²':'٢','³':'٣','⁴':'٤','⁵':'٥','⁶':'٦','⁷':'٧','⁸':'٨','⁹':'٩','⁻':'−'};
+const TOK='[٠-٩0-9٫.]+[ء-ي]*|[ء-ي]+';
+function mathFmt(t){
+  let h=t.replace(/\^\(([^()]*)\)/g,'<sup>$1</sup>').replace(/\^([−\-]?[٠-٩0-9ء-ي]+)/g,'<sup>$1</sup>');
+  h=h.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+/g,m=>'<sup>'+[...m].map(c=>SUP[c]).join('')+'</sup>');
+  const rad=(idx,v)=>`<span class="mrt">${idx?`<i class="mri">${idx}</i>`:''}<span class="mrs">√</span><span class="mrv">${v}</span></span>`;
+  h=h.replace(new RegExp('([∛√])\\(([^()]*)\\)','g'),(m,s,v)=>rad(s==='∛'?'٣':'',v));
+  h=h.replace(new RegExp('([∛√])('+TOK+')','g'),(m,s,v)=>rad(s==='∛'?'٣':'',v));
+  h=h.replace(new RegExp('('+TOK+')⁄('+TOK+')','g'),'<span class="fr"><i>$1</i><i>$2</i></span>');
+  return h;
+}
+function mathify(root){
+  const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>/[√∛⁄⁰¹²³⁴⁵⁶⁷⁸⁹⁻^]/.test(n.nodeValue)&&!n.parentElement.closest('svg,script,style,input,option,textarea')?1:2});
+  const list=[];while(w.nextNode())list.push(w.currentNode);
+  list.forEach(n=>{const sp=document.createElement('span');sp.innerHTML=mathFmt(esc(n.nodeValue));n.replaceWith(...sp.childNodes);});
+}
 const Q=EX.Q,TOTAL=Q.reduce((s,q)=>s+q.m,0),KEY='khx-'+EX.id;
 const fmt=x=>ar(Math.round(x*10)/10);
 let st={i:-1,ans:{},score:{},checked:{}};
@@ -52,6 +72,7 @@ function render(){
     <div class="stem">${q.t}</div>${q.f||''}<div id="ans">${body(q)}</div><div class="fb" id="fb"></div></section>`;
   bind(q);
   if(st.checked[st.i])showFb(q);
+  mathify($('#app'));
   dock.innerHTML=`<button class="btn sec" id="prev">السابق</button>`+(st.checked[st.i]?`<button class="btn" id="next">${st.i==Q.length-1?'النتيجة':'التالي'}</button>`:`<button class="btn" id="chk">تحقّق</button>`);
   $('#prev').onclick=()=>go(st.i-1);
   if($('#next'))$('#next').onclick=()=>go(st.i+1);
@@ -66,7 +87,7 @@ function body(q){
     if(q.vec)return `<div class="row" style="justify-content:center"><span>المتجه</span><span style="font-size:60px;font-weight:300">(</span><div style="display:grid;gap:8px">${q.p.map((p,j)=>`<div style="display:flex;gap:6px">${inp('n'+j,1,A['n'+j])}</div>`).join('')}</div><span style="font-size:60px;font-weight:300">)</span></div><p style="text-align:center;color:var(--ink2);font-size:15px;margin:4px 0 0">الأعلى: الإزاحة الأفقية · الأسفل: الإزاحة الرأسية</p>`;
     if(q.line)return `<div class="row"><span>ص =</span>${inp('n0',0,A.n0)}<span>س +</span>${inp('n1',1,A.n1)}</div>`;
     return q.p.map((p,j)=>`<div class="row"><label for="n${j}">${p.l}</label>${inp('n'+j,p.neg,A['n'+j])}${p.u?`<span>${p.u}</span>`:''}</div>`).join('');}
-  if(q.k==='sels')return q.p.map((p,j)=>`<div class="row"><label for="s${j}">${p.l}</label><select class="sel" id="s${j}"><option value="">اختر…</option>${q.opts.map(o=>`<option ${A['s'+j]===o?'selected':''}>${o}</option>`).join('')}</select></div>`).join('');
+  if(q.k==='sels')return q.p.map((p,j)=>`<div class="srow"><div class="sl">${p.l}</div><div class="sopts" role="radiogroup">${q.opts.map((o,k)=>`<button class="sopt" data-sel="${j}" data-k="${k}" role="radio" aria-checked="${A['s'+j]===o}">${o}</button>`).join('')}</div></div>`).join('');
   if(q.k==='sets')return q.p.map((p,j)=>`<div class="set">${p.l} = { <span id="sv${j}">${(A['c'+j]||[]).slice().sort((a,b)=>a-b).map(ar).join(' ، ')||'…'}</span> }${chipsRow(j,q.vals||[1,2,3,4,5,6,7,8,9],A['c'+j])}</div>`).join('');
   if(q.k==='pick')return `<div class="set">${q.l} <span id="sv0">${(A.c0||[]).slice().sort((a,b)=>a-b).map(ar).join(' ، ')||'…'}</span>${chipsRow(0,q.vals||[1,2,3,4,5,6,7,8,9],A.c0)}</div>`;
   if(q.k==='yn'){const c=q.cols||['نعم','لا'];return `<table class="yn"><tr><th>العبارة</th><th>${c[0]}</th><th>${c[1]}</th></tr>${q.p.map((p,j)=>`<tr><td>${p.l}</td>${[1,0].map(v=>`<td><button class="chip" data-y="${j}" data-v="${v}" aria-pressed="${A['y'+j]===v}" aria-label="${v?c[0]:c[1]}">${A['y'+j]===v?'✓':''}</button></td>`).join('')}</tr>`).join('')}</table>`;}
@@ -85,7 +106,7 @@ function bind(q){
   document.querySelectorAll('#ans input').forEach(i=>i.oninput=()=>{const c=i.selectionStart;i.value=i.value.replace(/\d/g,d=>AR[d]).replace(/\./g,'٫');try{i.setSelectionRange(c,c)}catch(_){}
     const nb=document.querySelector(`[data-neg="${i.id}"]`);A()[i.id]=(nb&&nb.getAttribute('aria-pressed')==='true'?'-':'')+i.value;save();});
   document.querySelectorAll('[data-neg]').forEach(b=>b.onclick=()=>{b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');document.getElementById(b.dataset.neg).oninput();});
-  document.querySelectorAll('#ans select').forEach(s=>s.onchange=()=>{A()[s.id]=s.value;save();});
+  document.querySelectorAll('[data-sel]').forEach(b=>b.onclick=()=>{const j=b.dataset.sel;A()['s'+j]=q.opts[+b.dataset.k];document.querySelectorAll(`[data-sel="${j}"]`).forEach(x=>x.setAttribute('aria-checked',x===b));save();});
   document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{const k='c'+b.dataset.c,v=+b.dataset.v,arr=A()[k]=A()[k]||[];const i=arr.indexOf(v);i<0?arr.push(v):arr.splice(i,1);b.setAttribute('aria-pressed',i<0);const sv=$('#sv'+b.dataset.c);if(sv)sv.textContent=arr.slice().sort((a,b)=>a-b).map(ar).join(' ، ')||'…';save();});
   document.querySelectorAll('[data-y]').forEach(b=>b.onclick=()=>{A()['y'+b.dataset.y]=+b.dataset.v;document.querySelectorAll(`[data-y="${b.dataset.y}"]`).forEach(x=>{const on=x===b;x.setAttribute('aria-pressed',on);x.textContent=on?'✓':'';});save();});
   document.querySelectorAll('[data-up],[data-dn]').forEach(b=>b.onclick=()=>{const o=A().ord,p=+(b.dataset.up??b.dataset.dn),t=b.dataset.up!=null?p-1:p+1;if(t<0||t>=o.length)return;[o[p],o[t]]=[o[t],o[p]];save();$('#ans').innerHTML=body(q);bind(q);});
@@ -134,7 +155,7 @@ function showFb(q){
   if(q.k==='mc'||q.k==='mix'){const right=q.k==='mix'?q.parts[1].a:q.a;document.querySelectorAll('[data-o]').forEach(b=>{const j=+b.dataset.o;if(j===right)b.classList.add('ok');else if(j===a.v)b.classList.add('bad');});}
   document.querySelectorAll('#ans input').forEach(i=>i.classList.add((d.ok||[]).includes(i.id)?'ok':'bad'));
   if(q.k==='frac')document.querySelectorAll('#ans input').forEach(i=>{i.classList.remove('ok','bad');i.classList.add(d.simple?'ok':'bad')});
-  if(d.sel)document.querySelectorAll('#ans select').forEach((s,j)=>s.classList.add(d.sel[j]?'ok':'bad'));
+  if(d.sel)q.p.forEach((p,j)=>document.querySelectorAll(`[data-sel="${j}"]`).forEach(b=>{const o=q.opts[+b.dataset.k];if(o===p.a)b.classList.add('ok');else if(o===a['s'+j])b.classList.add('bad');}));
   if(d.yn)q.p.forEach((p,j)=>document.querySelectorAll(`[data-y="${j}"]`).forEach(b=>{if(+b.dataset.v===p.a)b.style.borderColor='var(--ok)';}));
   if(d.ord)document.querySelectorAll('.order li').forEach((li,i)=>li.classList.add(d.ord[i]?'ok':'bad'));
   const cls=sc>=q.m?'good':sc>0?'part':'no',title=sc>=q.m?'إجابة صحيحة':sc>0?'إجابة صحيحة جزئياً':'راجع الحل';
