@@ -6,7 +6,9 @@
 //   explain  {id}                شرح الدرس كاملاً على السبورة: يُنشأ مرة واحدة من صفحات الكتاب
 //                                ومستخلصه، ثم يُحفظ فيأخذه كل طالب بعده بلا تكلفة
 //   ask      {q, img?, id?}      أي سؤال يكتبه الطالب أو يصوّره، يُجاب بخطوات على السبورة
-//   tts      {id, i} | {text}    صوت الخطوة من ElevenLabs (١٥ ديسمبر، قرار الأستاذ عيسى: صوت «أحمد»):
+//   tts      {id, i} | {text}    صوت الخطوة (١٩ ديسمبر، قرار الأستاذ عيسى): صوت سلسلة يوتيوب «شاكر» المصري
+//                                (+10% / -2Hz) عبر العامل voice.khotati.com (workers/voice) بلا تكلفة؛
+//                                و«أحمد» من ElevenLabs احتياطٌ فقط إن ضُبط ai_settings.talib_tts_fallback='eleven'.
 //                                للدرس يُولَّد مرة واحدة لكل خطوة ويُحفظ في R2 فيسمعه كل طالب بعده بلا تكلفة،
 //                                وللسؤال الحرّ يُحفظ بتجزئة نصّه. سقفٌ يومي مستقلّ (talib_tts_daily_cap).
 //
@@ -89,6 +91,19 @@ const AR = (n: number | string) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥
 const TTS_VOICE_DEFAULT = "etJo0VNXVmjmd5XDR7lJ";   // Ahmed - intellectual, Calm & Educational (سعودي/خليجي)
 const TTS_MODEL_DEFAULT = "eleven_multilingual_v2";
 const TTS_FN = "talib_tts";
+const EDGE_VOICE_DEFAULT = "ar-EG-ShakirNeural";   // صوت سلسلة يوتيوب
+// مفتاح العامل: سرّ VOICE_WORKER_KEY إن وُجد، وإلا ai_settings.talib_voice_key (غير مقروء للعموم)
+async function edgeTts(text: string, voice: string, k: string): Promise<Uint8Array | null> {
+  if (!k) return null;
+  try {
+    const r = await fetch("https://voice.khotati.com/", { method: "POST", signal: AbortSignal.timeout(45000),
+      headers: { "x-key": k, "content-type": "application/json" },
+      body: JSON.stringify({ text, voice, rate: "+10%", pitch: "-2Hz" }) });
+    if (!r.ok) { console.error("edge tts", r.status, (await r.text()).slice(0, 160)); return null; }
+    const a = new Uint8Array(await r.arrayBuffer());
+    return a.length > 500 ? a : null;
+  } catch (e) { console.error("edge tts", String(e)); return null; }
+}
 const SITE = "https://talib.khotati.com";
 async function sha(t: string) {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
@@ -520,7 +535,8 @@ Deno.serve(async (req) => {
     // ── صوت الخطوة ──
     if (action === "tts") {
       const st = await settings(admin);
-      const voice = st.talib_tts_voice || TTS_VOICE_DEFAULT;
+      const edge = (st.talib_tts_provider || "edge") === "edge";
+      const voice = edge ? (st.talib_edge_voice || EDGE_VOICE_DEFAULT) : (st.talib_tts_voice || TTS_VOICE_DEFAULT);
       const id = parseInt(b.id), i = parseInt(b.i);
       let text = "", key = "";
       if (id && i >= 0) {
@@ -534,12 +550,20 @@ Deno.serve(async (req) => {
         key = `library-files/talib/voice/v1/${voice}/q/${await sha(text)}.mp3`;
       }
       if (await r2Exists(key)) return json({ url: r2PublicUrl(key), cached: true });
+      if (edge) {
+        const a = await edgeTts(text, voice, Deno.env.get("VOICE_WORKER_KEY") || String(st.talib_voice_key || ""));
+        if (a) {
+          if (!(await r2Put(key, a, "audio/mpeg"))) return json({ error: "store" }, 502);
+          return json({ url: r2PublicUrl(key), cached: false });
+        }
+        if (st.talib_tts_fallback !== "eleven") return json({ error: "tts_error" }, 502);
+      }
       const xi = Deno.env.get("ELEVENLABS_API_KEY") || "";
       if (!xi) return json({ error: "no_tts" }, 503);
       if (await overTtsCap(admin, st)) return json({ error: "cap" }, 429);
       let r: Response;
       try {
-        r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voice}?output_format=mp3_44100_64`, {
+        r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${edge ? (st.talib_tts_voice || TTS_VOICE_DEFAULT) : voice}?output_format=mp3_44100_64`, {
           method: "POST", signal: AbortSignal.timeout(60000),
           headers: { "xi-api-key": xi, "Content-Type": "application/json", Accept: "audio/mpeg" },
           body: JSON.stringify({ text, model_id: st.talib_tts_model || TTS_MODEL_DEFAULT,
@@ -549,6 +573,7 @@ Deno.serve(async (req) => {
       if (!r.ok) { console.error("tts", r.status, (await r.text()).slice(0, 200)); return json({ error: r.status === 401 ? "no_tts" : r.status === 429 ? "busy" : "tts_error" }, 502); }
       const audio = new Uint8Array(await r.arrayBuffer());
       await admin.from("ai_cost_log").insert({ user_id: null, function_name: TTS_FN, kind: "tts", model: `elevenlabs:${voice}:${text.length}ch`, cost_usd: null });
+      if (edge) key = key.replace(`/v1/${voice}/`, `/v1/${st.talib_tts_voice || TTS_VOICE_DEFAULT}/`);  // الاحتياط لا يُحفظ باسم شاكر
       if (!(await r2Put(key, audio, "audio/mpeg"))) return json({ error: "store" }, 502);
       return json({ url: r2PublicUrl(key), cached: false });
     }
