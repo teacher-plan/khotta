@@ -1,4 +1,4 @@
-// «خُطّة الطالب» (talib.khotati.com) — ١٣ ديسمبر، فكرة الأستاذ عيسى.
+// «خُطّة الطالب» (talib.khotati.com) — ١٣ ديسمبر، فكرة الأستاذ عيسى. (v2 «المعلّم الخاص» بنموذجٍ أقوى: ١٨ ديسمبر)
 // منصّة الطلاب منفصلة عن منصّة المعلّمين: بلا تسجيل دخول، وتقرأ «مستودع الملفات» نفسه
 // (curriculum + book_sources + صفحات الكتب في R2 + مستخلصات الدروس).
 //
@@ -6,7 +6,9 @@
 //   explain  {id}                شرح الدرس كاملاً على السبورة: يُنشأ مرة واحدة من صفحات الكتاب
 //                                ومستخلصه، ثم يُحفظ فيأخذه كل طالب بعده بلا تكلفة
 //   ask      {q, img?, id?}      أي سؤال يكتبه الطالب أو يصوّره، يُجاب بخطوات على السبورة
-//   tts      {id, i} | {text}    صوت الخطوة من ElevenLabs (١٥ ديسمبر، قرار الأستاذ عيسى: صوت «أحمد»):
+//   tts      {id, i} | {text}    صوت الخطوة (١٩ ديسمبر، قرار الأستاذ عيسى): صوت سلسلة يوتيوب «شاكر» المصري
+//                                (+10% / -2Hz) عبر العامل voice.khotati.com (workers/voice) بلا تكلفة؛
+//                                و«أحمد» من ElevenLabs احتياطٌ فقط إن ضُبط ai_settings.talib_tts_fallback='eleven'.
 //                                للدرس يُولَّد مرة واحدة لكل خطوة ويُحفظ في R2 فيسمعه كل طالب بعده بلا تكلفة،
 //                                وللسؤال الحرّ يُحفظ بتجزئة نصّه. سقفٌ يومي مستقلّ (talib_tts_daily_cap).
 //
@@ -89,6 +91,31 @@ const AR = (n: number | string) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥
 const TTS_VOICE_DEFAULT = "etJo0VNXVmjmd5XDR7lJ";   // Ahmed - intellectual, Calm & Educational (سعودي/خليجي)
 const TTS_MODEL_DEFAULT = "eleven_multilingual_v2";
 const TTS_FN = "talib_tts";
+// أداء عاطفي كسلسلة «٤٠ من ٤٠» (blocks.py → tone): وسوم eleven_v4 تُضاف عند التوليد فقط ولا تظهر للطالب
+function tone(t: string): string {
+  if (/^\s*\[/.test(t)) return t;
+  const plain = t.replace(/[\u064B-\u0652\u0670]/g, "");
+  if (/^(أهلا|أهلاً|اهلا|مرحب|السلام)/.test(plain.trim())) return "[warmly] [happy] " + t;
+  if (/(ممتاز|أحسنت|رائع|برافو|صح عليك|إجابة صحيحة)/.test(plain)) return "[happy] " + t;
+  if (/(تحدّي|تحدي|جرّب بنفسك|دورك)/.test(plain)) return "[excited] " + t;
+  if (/(انتبه|احذر|خطأ شائع|لا تخلط)/.test(plain)) return "[cautiously] " + t;
+  if (/^(إذن|اذن|إذاً|إذًا)/.test(plain.trim())) return "[happy] " + t;
+  if (/[؟?]\s*$/.test(plain)) return "[curious] " + t;
+  return "[warmly] " + t;
+}
+const EDGE_VOICE_DEFAULT = "ar-EG-ShakirNeural";   // صوت سلسلة يوتيوب
+// مفتاح العامل: سرّ VOICE_WORKER_KEY إن وُجد، وإلا ai_settings.talib_voice_key (غير مقروء للعموم)
+async function edgeTts(text: string, voice: string, k: string): Promise<Uint8Array | null> {
+  if (!k) return null;
+  try {
+    const r = await fetch("https://voice.khotati.com/", { method: "POST", signal: AbortSignal.timeout(45000),
+      headers: { "x-key": k, "content-type": "application/json" },
+      body: JSON.stringify({ text, voice, rate: "+10%", pitch: "-2Hz" }) });
+    if (!r.ok) { console.error("edge tts", r.status, (await r.text()).slice(0, 160)); return null; }
+    const a = new Uint8Array(await r.arrayBuffer());
+    return a.length > 500 ? a : null;
+  } catch (e) { console.error("edge tts", String(e)); return null; }
+}
 const SITE = "https://talib.khotati.com";
 async function sha(t: string) {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
@@ -194,17 +221,17 @@ async function overCap(admin: Any, st: Record<string, string>) {
   return (count || 0) >= cap;
 }
 
-async function callModel(st: Record<string, string>, system: string, content: Any[], maxTokens: number) {
+async function callModel(st: Record<string, string>, system: string, content: Any[], maxTokens: number, jsonMode = true) {
   const model = ensureVision(st.model_talib || DEFAULT_MODEL, DEFAULT_MODEL);
   let r: Response;
   try { r = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-    signal: AbortSignal.timeout(140000),
+    signal: AbortSignal.timeout(jsonMode ? 140000 : 138000),
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${Deno.env.get("OPENROUTER_API_KEY") || ""}`,
       "HTTP-Referer": "https://talib.khotati.com", "X-Title": "Khotta Talib" },
     body: JSON.stringify({
       model, max_tokens: maxTokens, temperature: 0.3, usage: { include: true },
-      response_format: { type: "json_object" },
+      ...(jsonMode ? { response_format: { type: "json_object" } } : {}),
       messages: [{ role: "system", content: system }, { role: "user", content }],
     }),
   }); } catch (e) { console.error("talib model", String(e)); return { error: "busy", status: 504, model }; }
@@ -220,6 +247,199 @@ const SYSTEM = `أنت معلّم عُماني خبير يشرح لطالبٍ ف
 تدرّج: من الفكرة إلى المثال المحلول بخطواته، ثم تنبيه على الخطأ الشائع، ثم تمرين يحاوله الطالب، ثم خلاصة.
 كل خطوة صغيرة: فكرة واحدة. الحسابات صحيحة تماماً — راجع كل ناتج قبل كتابته.
 ${OPS_SPEC}`;
+
+
+// ══ الشرح المتكامل v2 (١٨ ديسمبر، قرار الأستاذ عيسى): «المعلّم الخاص» بنموذجٍ أقوى (افتراضه Claude Opus 5.5) ══
+// يُكتب الدرس على ثلاثة أجزاء (حدّ الدالة الزمني في الخطة المجانية ١٥٠ ثانية)، ثم يُحفظ في talib/explain/v2/{id}.json لكل طالب بعده بلا تكلفة.
+// لا يعمل إلا للدروس المسموح بها في ai_settings.talib_v2 ('all' أو أرقام مفصولة بفواصل)، والنموذج model_talib_v2.
+const V2_MODEL = "anthropic/claude-opus-5.5";
+const v2Key = (id: number | string) => `talib/explain/v2/${id}.json`;
+const v2Draft = (id: number | string) => `talib/explain/v2-draft/${id}.json`;
+const v2Lock = (id: number | string) => `talib/explain/v2-lock/${id}.json`;
+const v2Allowed = (st: Record<string, string>, id: number) => {
+  const v = String(st.talib_v2 || "").trim();
+  return v === "all" || v.split(/[\s,]+/).includes(String(id));
+};
+const PHS = ["hook", "recall", "goal", "learn", "model", "guided", "practice", "mistakes", "map", "exit", "end"];
+const COLORS = new Set(["red", "blue", "green", "orange", "purple", "yellow", "ink"]);
+const num = (v: unknown, lo: number, hi: number, d = 0) => { const n = Number(v); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, Math.round(n * 10) / 10)) : d; };
+const int = (v: unknown, lo: number, hi: number, d = 0) => { const n = parseInt(String(v)); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
+const pt = (v: Any) => Array.isArray(v) && v.length === 2 ? [num(v[0], -20, 220), num(v[1], -20, 220)] : null;
+const col = (v: unknown) => (COLORS.has(String(v)) ? { color: String(v) } : {});
+function cleanItems(arr: Any): Any[] {
+  const out: Any[] = [];
+  for (const it of (Array.isArray(arr) ? arr : []).slice(0, 36)) {
+    const k = String(it?.k || "");
+    if (k === "poly") {
+      const pts = (Array.isArray(it.pts) ? it.pts : []).map(pt).filter(Boolean).slice(0, 10);
+      if (pts.length < 2) continue;
+      const fill = COLORS.has(String(it.fill)) || it.fill === "none" ? { fill: String(it.fill) } : {};
+      out.push({ k, pts, ...fill, ...col(it.color), labels: (Array.isArray(it.labels) ? it.labels : []).slice(0, 10).map((x: Any) => s(x, 6)) });
+    } else if (k === "side" || k === "tick") {
+      out.push({ k, p: int(it.p, 0, 12), s: int(it.s, 0, 12), ...(k === "tick" ? { n: int(it.n, 1, 3, 1) } : {}), ...col(it.color), ...(it.label ? { label: s(it.label, 24) } : {}) });
+    } else if (k === "right" || k === "arc") {
+      out.push({ k, p: int(it.p, 0, 12), v: int(it.v, 0, 12), ...(k === "arc" ? { n: int(it.n, 1, 3, 1) } : {}), ...col(it.color), ...(it.label ? { label: s(it.label, 24) } : {}) });
+    } else if (k === "seg") {
+      const a = pt(it.a), b = pt(it.b); if (!a || !b) continue;
+      out.push({ k, a, b, ...col(it.color), ...(it.dash ? { dash: true } : {}), ...(it.arrow ? { arrow: true } : {}), ...(it.label ? { label: s(it.label, 24) } : {}) });
+    } else if (k === "text") {
+      const at = pt(it.at); if (!at || !it.text) continue;
+      out.push({ k, at, text: s(it.text, 40), ...col(it.color), ...(it.size ? { size: num(it.size, .5, 2, .9) } : {}) });
+    } else if (k === "move") {
+      out.push({ k, p: int(it.p, 0, 12), to: int(it.to, 0, 12), rot: num(it.rot, -360, 360), ...col(it.color) });
+    }
+  }
+  return out;
+}
+function cleanOp(o: Any): Any | null {
+  const t = String(o?.t || "");
+  const tx = (v: unknown, n = 400) => s(v, n).trim();
+  switch (t) {
+    case "title": case "text": case "q": case "math": case "box": case "note": case "idea": case "warn": {
+      const text = tx(o.text); if (!text) return null;
+      return { t, text, ...(t === "text" && o.muted ? { muted: true } : {}), ...(t === "title" && o.small ? { small: true } : {}) };
+    }
+    case "sep": return { t };
+    case "term": { const term = tx(o.term, 80); if (!term) return null; return { t, term, ...(o.en ? { en: tx(o.en, 60) } : {}), def: tx(o.def, 320) }; }
+    case "why": { const so = tx(o.so, 300); if (!so) return null; return { t, ...(o.because ? { because: tx(o.because, 300) } : {}), so }; }
+    case "goal": { const items = (Array.isArray(o.items) ? o.items : []).map((x: Any) => tx(x, 160)).filter(Boolean).slice(0, 5); return items.length ? { t, items } : null; }
+    case "table": {
+      const head = Array.isArray(o.head) ? o.head.slice(0, 5).map((x: Any) => tx(x, 60)) : undefined;
+      const rows = (Array.isArray(o.rows) ? o.rows : []).slice(0, 8).map((r: Any) => (Array.isArray(r) ? r : []).slice(0, 5).map((x: Any) => tx(x, 60)));
+      return rows.length ? { t, ...(head ? { head } : {}), rows } : null;
+    }
+    case "fig": {
+      const items = cleanItems(o.items); if (!items.length) return null;
+      return { t, id: tx(o.id, 12) || "f", w: num(o.w, 30, 200, 100), h: num(o.h, 20, 200, 60), ...(o.fs ? { fs: num(o.fs, 2, 9, 5) } : {}), ...(o.cap ? { cap: tx(o.cap, 140) } : {}), items };
+    }
+    case "mark": { const items = cleanItems(o.items); return items.length ? { t, fig: tx(o.fig, 12), items } : null; }
+    case "map": {
+      const root = tx(o.root, 60); const kids = (Array.isArray(o.kids) ? o.kids : []).slice(0, 6).map((k: Any) => ({ t: tx(k?.t, 50), sub: tx(k?.sub, 140), ...(COLORS.has(String(k?.c)) ? { c: String(k.c) } : {}) })).filter((k: Any) => k.t);
+      return root && kids.length ? { t, root, kids } : null;
+    }
+    case "bar": case "line": { const v = cleanScript({ steps: [{ say: "x", ops: [o] }] }); return v?.steps?.[0]?.ops?.[0] || null; }
+  }
+  return null;
+}
+function cleanSteps(arr: Any, max: number, inRemedy = false): Any[] {
+  const out: Any[] = [];
+  for (const st of (Array.isArray(arr) ? arr : []).slice(0, max)) {
+    const ops = (Array.isArray(st?.ops) ? st.ops : []).map(cleanOp).filter(Boolean).slice(0, 4);
+    const say = s(st?.say, 700).trim();
+    const step: Any = { ...(inRemedy ? {} : { ph: PHS.includes(st?.ph) ? st.ph : "learn" }), say, ops };
+    const c = st?.check;
+    if (!inRemedy && c && c.q && Array.isArray(c.choices)) {
+      const choices = c.choices.slice(0, 4).map((x: Any) => ({ t: s(x?.t, 140).trim(), ...(x?.ok === true ? { ok: true } : {}), fb: s(x?.fb, 260).trim() })).filter((x: Any) => x.t);
+      if (choices.length >= 2 && choices.filter((x: Any) => x.ok).length === 1) {
+        step.check = { q: s(c.q, 300).trim(), choices, ...(c.hint ? { hint: s(c.hint, 260).trim() } : {}), ...(c.exit ? { exit: true } : {}),
+          ...(Array.isArray(c.remedy) && c.remedy.length ? { remedy: cleanSteps(c.remedy, 3, true) } : {}) };
+      }
+    }
+    if (!say && !ops.length && !step.check) continue;
+    out.push(step);
+  }
+  return out;
+}
+const SYSTEM_V2 = `أنت أمهر معلّم خصوصي عُماني، تُعِدّ درساً تفاعلياً على سبورة رقمية لطالبٍ واحد يجلس أمامك (لا لفصل كامل) في منصّة «خُطّة الطالب».
+السبورة صفحة دفتر: ما في "ops" يُكتب بالقلم كلمةً كلمة ويُرسم أمام الطالب، وما في "say" يقوله المعلّم بصوته في الوقت نفسه.
+
+المحتوى: من الكتاب المدرسي الرسمي (منهج سلطنة عُمان) المرفقة صفحاته ومن مستخلص الدرس فقط: بأمثلته المحلولة وأعداده ومصطلحاته ورموزه وأسماء أشكاله كما هي. لا تخترع قاعدة أو تعريفاً ليس في الكتاب. احسب كل ناتج مرتين قبل كتابته.
+
+التسلسل التربوي (حقل "ph" لكل خطوة، وبهذا الترتيب):
+hook تهيئة تشدّ الطالب (موقف من حياته أو صورة من الكتاب) ← recall تذكّر متطلّب سابق مع سؤال سريع ← goal أهداف الدرس (عنصر goal واحد، ٢–٤ أهداف بلغة الطالب) ←
+learn الفكرة الجديدة: رسم أو نموذج أولاً ثم المصطلح (term) ثم القاعدة (box) ← model «شاهدني أحلّ»: مثال الكتاب المحلول خطوةً خطوة مع التفكير بصوت عالٍ ولماذا كل خطوة (why) ←
+guided «نحلّ معاً»: مثال يجيب فيه الطالب عن جزء (check) ← practice «دورك الآن»: تمرين من الكتاب يحلّه وحده (check مع remedy) ← mistakes «احذر الخطأ»: الخطأ الشائع من دليل المعلّم (warn) مع سؤال يكشفه ←
+map الخريطة المفاهيمية للدرس (map واحدة) ← exit تذكرة الخروج: ٢–٣ أسئلة "exit":true تقيس الأهداف ← end خلاصة وواجب من الكتاب.
+
+أسلوب المعلّم الخاص: خاطب الطالب بالمفرد (أنت، لاحظ، جرّب)، وامدحه بصدق، واربط بما قاله قبل قليل. كل خطوة فكرة واحدة: "say" جملة إلى ثلاث جمل، و"ops" عنصر إلى ثلاثة.
+"say" يُقرأ بصوت عالٍ: لا رموز فيه؛ اكتب الأعداد بالكلمات («ستة فاصلة خمسة») وانطق أسماء الحروف («ألف باء جيم») والكسور («ثلاثة أرباع»).
+الأسئلة (check): ٢–٤ خيارات، واحد صحيح "ok":true، ولكل خيار خاطئ "fb" يشرح الخطأ نفسه الذي وقع فيه الطالب (من أخطاء الطلاب الشائعة، لا «خطأ» فقط)، و"hint" تلميح لا يكشف الجواب، و"remedy" (في practice وguided) خطوتان أو ثلاث تعيد الشرح بطريقة أخرى لمن أخطأ مرتين.
+
+الرسوم (fig) كثيرة ودقيقة: كل درس فيه شكل أو نموذج يُرسم (مضلّعات، مستقيمات، خط أعداد، أشرطة كسور، جداول). الإحداثيات في مربع w×h (افتراضه 100×60) والمحور y للأسفل؛ فاحسب الرؤوس لتكون الأطوال والزوايا متناسبة مع القيم الحقيقية. أعطِ كل رسم "id" ثم أبرز أجزاءه في خطوات لاحقة بـ mark (side/arc/tick/right) بالألوان: الأحمر والأخضر والبرتقالي والأزرق للعناصر المتناظرة.
+الخريطة المفاهيمية (map): جذر = مفهوم الدرس، و٣–٥ فروع لكل منها "sub" جملة قصيرة، وألوان مختلفة.
+
+صيغة النصوص: [a/b] كسر مكدّس، و{6} رقم دوري، و_أب_ اسم قطعة مستقيمة بخطٍّ فوقها. الأرقام بالأرقام الغربية 0-9 (تُحوَّل تلقائياً) والكسر العشري بنقطة. الرياضيات من اليمين لليسار كالكتاب. لا Markdown ولا LaTeX ولا HTML.
+المخرَج JSON فقط: {"title":"…","minutes":عدد,"steps":[{"ph":"…","say":"…","ops":[…],"check":{…}?}]}
+أنواع ops المسموحة: title text q math box note idea warn sep term why goal table fig mark map bar line، وعناصر الرسم: poly side right arc tick seg text move — بالحقول نفسها التي في المثال المرفق تماماً.`;
+
+// ثلاثة أجزاء، كل جزء أقلّ من دقيقتين وأقل من ٨٠٠٠ رمز (العربية كثيرة الرموز؛ جزءان كانا يُقطعان)
+const V2_PARTS = [
+  { ph: ["hook", "recall", "goal", "learn"], n: "8 إلى 11", note: "غطِّ كل أفكار الدرس الجديدة ومصطلحاته وقواعده بالرسوم." },
+  { ph: ["model", "guided", "practice"], n: "8 إلى 11", note: "أمثلة الكتاب المحلولة ثم تمرين مع الطالب ثم تمرين وحده." },
+  { ph: ["mistakes", "map", "exit", "end"], n: "7 إلى 10", note: "أنهِ بخلاصة وواجب من الكتاب." },
+];
+// يقرأ JSON المخرَج، وإن قُطع في آخره أنقذ الخطوات الكاملة قبله
+function parseV2(text: string): Any | null {
+  const p = parseAiJson<Any>(text);
+  if (p.ok && Array.isArray(p.value?.steps)) return p.value;
+  const t = String(text || ""); const a = t.indexOf('"steps"'); if (a < 0) return null;
+  const pre = t.slice(0, a); const meta: Any = {};
+  const mt = pre.match(/"title"\s*:\s*"([^"]*)"/); if (mt) meta.title = mt[1];
+  const mm = pre.match(/"minutes"\s*:\s*(\d+)/); if (mm) meta.minutes = +mm[1];
+  let cut = t.length;
+  for (let k = 0; k < 400; k++) {
+    cut = t.lastIndexOf('}', cut - 1); if (cut <= a) break;
+    try { const v = JSON.parse(t.slice(t.indexOf("[", a), cut + 1) + "]"); if (Array.isArray(v) && v.length) return { ...meta, steps: v }; } catch { /* */ }
+  }
+  return null;
+}
+async function v2Example(): Promise<string> {
+  try { const r = await fetch(`${SITE}/lessons/9986.json`); if (r.ok) { const j = await r.json(); return JSON.stringify({ title: j.lesson, minutes: j.minutes, steps: j.steps }); } } catch { /* */ }
+  return "";
+}
+async function putJson(admin: Any, key: string, obj: unknown) {
+  await admin.storage.from("library-files").upload(key, new Blob([JSON.stringify(obj)], { type: "application/json" }), { upsert: true, contentType: "application/json" });
+}
+async function explainV2(admin: Any, st: Record<string, string>, cur: Any): Promise<Response> {
+  const id = cur.id;
+  const lock = await readCache(admin, v2Lock(id));
+  if (lock?.at && Date.now() - lock.at < 170000) return json({ pending: true, wait: true, part: lock.part || 1, of: V2_PARTS.length });
+  if (await overCap(admin, st)) return json({ error: "cap", message: "اكتمل عدد الشروح الجديدة لهذا اليوم. جرّب غداً." }, 429);
+  const draft = await readCache(admin, v2Draft(id));
+  const part = draft?.steps?.length ? Math.min(V2_PARTS.length, (draft.part || 1) + 1) : 1;
+  const P = V2_PARTS[part - 1], last = part === V2_PARTS.length;
+  await putJson(admin, v2Lock(id), { at: Date.now(), part });
+  try {
+    const imgs = await lessonBookImages(admin, cur, 10);
+    if (!imgs.length) return json({ error: "no_pages", message: "صفحات هذا الدرس غير متوفّرة بعد." }, 404);
+    const ex = await readCache(admin, bookKey(id));
+    const exText = ex?.summary ? `\n\nمستخلص الدرس (من الكتاب ودليل المعلّم):\n${String(ex.summary).slice(0, 7000)}` +
+      (ex.exam ? `\n\nتفاصيل المحتوى:\n${JSON.stringify(ex.exam).slice(0, 9000)}` : "") : "";
+    const sample = await v2Example();
+    const head = `الدرس لطالب الصف ${AR(cur.grade)} في مادة ${cur.subject} (${cur.semester}).\nالوحدة: ${cur.unit}\nالدرس: ${cur.lesson}\nصفحات الدرس من كتاب الطالب مرفقة بالترتيب.${exText}` +
+      (sample ? `\n\nمثالٌ لدرسٍ آخر مكتوب بهذه الصيغة بالجودة المطلوبة (لا تنقل محتواه، بل صيغته وأسلوبه ومستوى رسومه):\n${sample}` : "");
+    const ask = (part > 1 ? `\n\nهذا ما كتبتَه من الدرس حتى الآن:\n${JSON.stringify({ steps: draft.steps })}\n\nأكمِل من حيث انتهيت، بلا تكرار، وبأرقام id جديدة للرسوم.` : "") +
+      `\n\nاكتب الآن **الجزء ${AR(part)} من ${AR(V2_PARTS.length)}** فقط: المراحل ${P.ph.join(" و")} (${AR(P.n)} خطوات تقريباً). ${P.note}` +
+      (part === 1 ? ` أعطِ "title" و"minutes" (مدة الدرس كاملاً تقريباً).` : "");
+    const content: Any[] = [{ type: "text", text: head + ask }, ...imgs.map((url) => ({ type: "image_url", image_url: { url } }))];
+    const r = await callModel({ ...st, model_talib: st.model_talib_v2 || V2_MODEL }, SYSTEM_V2, content, 8000, false);
+    if (r.error) return json({ error: r.error, message: "تعذّر إعداد الشرح الآن. حاول بعد قليل." }, 502);
+    await logAiCost(admin, null, FN, "text", r.model, r.usage);
+    const p = parseV2(r.out || "");
+    const steps = p ? cleanSteps(p.steps, 30) : [];
+    const cost = [...(draft?.cost || []), (r.usage as Any)?.cost ?? null];
+    if (steps.length < 3) {
+      // نحفظ المخرَج الخام لنعرف السبب بلا إعادة دفع
+      await putJson(admin, `talib/explain/v2-debug/${id}-${part}.json`, { out: String(r.out || "").slice(0, 300000), usage: r.usage });
+      return json({ error: "bad_output", message: "تعذّر إعداد الشرح. حاول مرة أخرى." }, 502);
+    }
+    if (!last) {
+      await putJson(admin, v2Draft(id), { part, steps: [...(draft?.steps || []), ...steps], title: draft?.title || s(p.title, 120),
+        minutes: draft?.minutes || int(p.minutes, 5, 40, 15), cost, model: r.model });
+      return json({ pending: true, part: part + 1, of: V2_PARTS.length });
+    }
+    const out = {
+      v: 2, id: String(id), grade: cur.grade, subject: cur.subject, semester: cur.semester, unit: cur.unit, lesson: cur.lesson,
+      minutes: draft.minutes || 15, source: `كتاب الطالب (${AR(imgs.length)} صفحات)` + (ex?.summary ? " ومستخلص الدرس" : ""),
+      steps: [...draft.steps, ...steps], model: r.model, cost, at: new Date().toISOString(),
+    };
+    await putJson(admin, v2Key(id), out);
+    await admin.storage.from("library-files").remove([v2Draft(id)]);
+    return json({ ...out, cached: false });
+  } finally {
+    await admin.storage.from("library-files").remove([v2Lock(id)]);
+  }
+}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -258,11 +478,15 @@ Deno.serve(async (req) => {
     if (action === "explain") {
       const id = parseInt(b.id);
       if (!id) return json({ error: "bad_id" }, 400);
-      const cached = await readCache(admin, cacheKey(id));
+      const c2 = await readCache(admin, v2Key(id));
+      if (c2?.steps?.length) return json({ ...c2, cached: true });
+      const st = await settings(admin);
+      const allowV2 = v2Allowed(st, id);
+      const cached = allowV2 ? null : await readCache(admin, cacheKey(id));
       if (cached?.steps?.length) return json({ ...cached, cached: true });
       const { data: cur } = await admin.from("curriculum").select("id,grade,semester,subject,unit,lesson,sort,page,book_no").eq("id", id).maybeSingle();
       if (!cur) return json({ error: "not_found", message: "الدرس غير موجود." }, 404);
-      const st = await settings(admin);
+      if (allowV2) return await explainV2(admin, st, cur);
       if (await overCap(admin, st)) return json({ error: "cap", message: "اكتمل عدد الشروح الجديدة لهذا اليوم. جرّب غداً." }, 429);
       const imgs = await lessonBookImages(admin, cur, 10);
       if (!imgs.length) return json({ error: "no_pages", message: "صفحات هذا الدرس غير متوفّرة بعد." }, 404);
@@ -323,37 +547,63 @@ Deno.serve(async (req) => {
     // ── صوت الخطوة ──
     if (action === "tts") {
       const st = await settings(admin);
-      const voice = st.talib_tts_voice || TTS_VOICE_DEFAULT;
+      const edge = (st.talib_tts_provider || "edge") === "edge";
+      const voice = edge ? (st.talib_edge_voice || EDGE_VOICE_DEFAULT) : (st.talib_tts_voice || TTS_VOICE_DEFAULT);
+      const model = st.talib_tts_model || TTS_MODEL_DEFAULT;
+      // مجلد الحفظ باسم الصوت والنموذج: مقاطع النموذج القديم البارد لا تُعاد مع eleven_v4
+      const vdir = edge || model === TTS_MODEL_DEFAULT ? voice : `${voice}-${model}`;
       const id = parseInt(b.id), i = parseInt(b.i);
       let text = "", key = "";
       if (id && i >= 0) {
         text = await stepText(admin, id, i);
         if (!text) return json({ error: "no_text" }, 404);
         // المفتاح يتضمّن تجزئة النصّ: إن عُدّل الشرح وُلِّد صوتُه الجديد
-        key = `library-files/talib/voice/v1/${voice}/${id}/${i}-${(await sha(text)).slice(0, 8)}.mp3`;
+        key = `library-files/talib/voice/v1/${vdir}/${id}/${i}-${(await sha(text)).slice(0, 8)}.mp3`;
       } else {
         text = s(b.text, 600).trim();
         if (!text) return json({ error: "no_text" }, 400);
-        key = `library-files/talib/voice/v1/${voice}/q/${await sha(text)}.mp3`;
+        key = `library-files/talib/voice/v1/${vdir}/q/${await sha(text)}.mp3`;
       }
       if (await r2Exists(key)) return json({ url: r2PublicUrl(key), cached: true });
+      if (edge) {
+        const a = await edgeTts(text, voice, Deno.env.get("VOICE_WORKER_KEY") || String(st.talib_voice_key || ""));
+        if (a) {
+          if (!(await r2Put(key, a, "audio/mpeg"))) return json({ error: "store" }, 502);
+          return json({ url: r2PublicUrl(key), cached: false });
+        }
+        if (st.talib_tts_fallback !== "eleven") return json({ error: "tts_error" }, 502);
+      }
       const xi = Deno.env.get("ELEVENLABS_API_KEY") || "";
       if (!xi) return json({ error: "no_tts" }, 503);
       if (await overTtsCap(admin, st)) return json({ error: "cap" }, 429);
       let r: Response;
       try {
-        r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voice}?output_format=mp3_44100_64`, {
+        r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${edge ? (st.talib_tts_voice || TTS_VOICE_DEFAULT) : voice}?output_format=mp3_44100_64`, {
           method: "POST", signal: AbortSignal.timeout(60000),
           headers: { "xi-api-key": xi, "Content-Type": "application/json", Accept: "audio/mpeg" },
-          body: JSON.stringify({ text, model_id: st.talib_tts_model || TTS_MODEL_DEFAULT,
-            voice_settings: { stability: 0.5, similarity_boost: 0.8, style: 0, use_speaker_boost: true } }),
+          body: JSON.stringify({ text: /eleven_v[34]/.test(model) ? tone(text) : text, model_id: model,
+            voice_settings: { stability: 0.5, similarity_boost: 0.8, style: 0, use_speaker_boost: true,
+              speed: Math.min(1.2, Math.max(0.7, parseFloat(st.talib_tts_speed || "1") || 1)) } }),
         });
       } catch (e) { console.error("tts", String(e)); return json({ error: "busy" }, 504); }
       if (!r.ok) { console.error("tts", r.status, (await r.text()).slice(0, 200)); return json({ error: r.status === 401 ? "no_tts" : r.status === 429 ? "busy" : "tts_error" }, 502); }
       const audio = new Uint8Array(await r.arrayBuffer());
       await admin.from("ai_cost_log").insert({ user_id: null, function_name: TTS_FN, kind: "tts", model: `elevenlabs:${voice}:${text.length}ch`, cost_usd: null });
+      if (edge) key = key.replace(`/v1/${vdir}/`, `/v1/${st.talib_tts_voice || TTS_VOICE_DEFAULT}/`);  // الاحتياط لا يُحفظ باسم شاكر
       if (!(await r2Put(key, audio, "audio/mpeg"))) return json({ error: "store" }, 502);
       return json({ url: r2PublicUrl(key), cached: false });
+    }
+
+    // ── رصيد OpenRouter (للصيانة فقط): يتطلّب رمزاً مؤقتاً يُكتب في ai_settings.talib_ops_token ثم يُمسح ──
+    if (action === "credits") {
+      const st = await settings(admin);
+      const tok = String(st.talib_ops_token || "");
+      if (tok.length < 24 || String(b.token || "") !== tok) return json({ error: "forbidden" }, 403);
+      const r = await fetch("https://openrouter.ai/api/v1/credits", { headers: { Authorization: `Bearer ${Deno.env.get("OPENROUTER_API_KEY") || ""}` } });
+      const j: Any = await r.json().catch(() => ({}));
+      if (!r.ok) return json({ error: "provider", status: r.status }, 502);
+      const total = Number(j?.data?.total_credits ?? 0), used = Number(j?.data?.total_usage ?? 0);
+      return json({ total, used, remaining: Math.max(0, total - used) });
     }
 
     return json({ error: "unknown_action" }, 400);
