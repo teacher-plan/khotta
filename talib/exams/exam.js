@@ -212,4 +212,5 @@ function renderEnd(){
 // للاختبار الآلي
 window.__khx={get st(){return st},Q,TOTAL};
 render();
+if(window.khPV)window.khPV('talib-exam:'+EX.id);
 })();
