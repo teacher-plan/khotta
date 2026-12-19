@@ -4448,17 +4448,18 @@ async function paLoad(d){
 // ══ خُطّة الطالب: كم طالباً اختبر في كل مادة وصف (١٩ ديسمبر) ══
 // كل فتحٍ لامتحان = صفٌّ في page_views (page='talib-exam:g<الصف><حرف المادة>-…'، ref='v:<رمز الجهاز>').
 // الطالب = جهازه (بلا أسماء)، ويُعدّ مرة واحدة في كل مادة وصف مهما تكرّر دخوله.
+// الزيارات القديمة بلا رمز جهاز (قبل ١٩ ديسمبر ١٠:١٩ ت.ع، أو من متصفّحٍ يحتفظ بالنسخة القديمة) تُعدّ كلٌّ منها طالباً.
 const TX_SUBJ={m:'الرياضيات',s:'العلوم',a:'اللغة العربية',e:'اللغة الإنجليزية',i:'التربية الإسلامية',h:'الدراسات الاجتماعية'};
 const TX_GR=['','الأول','الثاني','الثالث','الرابع','الخامس','السادس','السابع','الثامن','التاسع','العاشر','الحادي عشر','الثاني عشر'];
 async function paTalibLoad(d){
   try{
     const since=new Date(Date.now()-d*864e5).toISOString(),M=new Map();
     for(let i=0;i<20;i++){
-      const{data,error}=await sb.from('page_views').select('ref,page').like('page','talib-exam:%').like('ref','v:%')
+      const{data,error}=await sb.from('page_views').select('id,ref,page').like('page','talib-exam:%')
         .gte('created_at',since).order('id',{ascending:true}).range(i*1000,i*1000+999);
       if(error)return null;
       data.forEach(r=>{const m=/^talib-exam:g(\d+)([a-z])/.exec(r.page);if(!m)return;
-        const k=m[2]+'|'+(+m[1]);if(!M.has(k))M.set(k,new Set());M.get(k).add(r.ref);});
+        const k=m[2]+'|'+(+m[1]);if(!M.has(k))M.set(k,new Set());M.get(k).add(r.ref||('#'+r.id));});
       if(data.length<1000)break;
     }
     return [...M].map(([k,set])=>{const[sj,g]=k.split('|');return{sj:TX_SUBJ[sj]||sj,g:+g,n:set.size};})
