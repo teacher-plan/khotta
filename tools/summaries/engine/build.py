@@ -176,6 +176,9 @@ FLASK = '''<svg class="doodle" style="{pos}" width="{w}" viewBox="0 0 100 120"><
 ATOM = '''<svg class="doodle" style="{pos}" width="{w}" viewBox="0 0 120 120"><g fill="none" stroke="#13232f" stroke-width="4"><ellipse cx="60" cy="60" rx="50" ry="18"/><ellipse cx="60" cy="60" rx="50" ry="18" transform="rotate(60 60 60)"/><ellipse cx="60" cy="60" rx="50" ry="18" transform="rotate(-60 60 60)"/></g><circle cx="60" cy="60" r="10" fill="#e8664f" stroke="#13232f" stroke-width="3"/><circle cx="110" cy="60" r="6" fill="#0d8f80" stroke="#13232f" stroke-width="2"/></svg>'''
 HEX = '''<svg class="doodle" style="{pos}" width="{w}" viewBox="0 0 100 100"><polygon points="50,6 90,28 90,72 50,94 10,72 10,28" fill="#cfeee8" stroke="#13232f" stroke-width="5"/><circle cx="50" cy="6" r="7" fill="#f2a73b" stroke="#13232f" stroke-width="3"/><circle cx="90" cy="72" r="7" fill="#f2a73b" stroke="#13232f" stroke-width="3"/><circle cx="10" cy="72" r="7" fill="#f2a73b" stroke="#13232f" stroke-width="3"/></svg>'''
 
+LEAF = '''<svg class="doodle" style="{pos}" width="{w}" viewBox="0 0 120 120"><path d="M20 100C20 50 55 18 108 14c-2 52-36 88-88 86z" fill="#cfeee8" stroke="#13232f" stroke-width="5"/><path d="M20 100L88 34M46 74l-2-22M62 58l20 2" fill="none" stroke="#13232f" stroke-width="4" stroke-linecap="round"/></svg>'''
+DOODLE = LEAF if C.get('doodle') == 'leaf' else ATOM
+
 def qhtml(qs):
     out = []
     for i, (kind, text, opts, ok, ans) in enumerate(qs, 1):
@@ -199,7 +202,7 @@ def lesson(U, L_):
 
 def unit_opener(U):
     lis = ''.join(f'<li><bdi dir="ltr">{l["code"]}</bdi> {l["title"]}</li>' for l in U['lessons'])
-    return f'<div class="opener">{ATOM.format(pos="left:14px;top:12px;opacity:.25;filter:invert(1)", w=90)}<small>الوحدة {U["no"]}</small><h2>{U["title"]}</h2><i>{U["en"]}</i><ul>{lis}</ul></div>'
+    return f'<div class="opener">{DOODLE.format(pos="left:14px;top:12px;opacity:.25;filter:invert(1)", w=90)}<small>الوحدة {U["no"]}</small><h2>{U["title"]}</h2><i>{U["en"]}</i><ul>{lis}</ul></div>'
 
 parts = []
 # cover
@@ -234,6 +237,6 @@ parts.append('<div class="page akey"><h2 class="sec">مفتاح الإجابات
 FOOT = '<div class="foot"><span>إعداد: '+C['teacher']+' — '+C['role']+'</span><span>'+C['subject']+' · '+C['grade']+' · '+C['semester_short']+'</span></div>'
 doc = f'''<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>ملخّص {C['subject']} — {C['grade']}</title>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@700;800;900&family=Readex+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
-<style>{CSS}</style></head><body>{FOOT}{''.join(parts)}</body></html>'''
+<style>{CSS}{C.get('extra_css','')}</style></head><body>{FOOT}{''.join(parts)}</body></html>'''
 open(sys.argv[1], 'w').write(doc)
 print('ok', len(doc))
