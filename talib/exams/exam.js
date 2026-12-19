@@ -112,7 +112,7 @@ function body(q){
   if(q.k==='mc')return `<div class="opts ${q.one?'one':''}">${q.o.map((o,j)=>`<button class="opt" data-o="${j}" aria-pressed="${A.v===j}">${o}</button>`).join('')}</div>`;
   if(q.k==='nums'){
     if(q.vec)return `<div class="row" style="justify-content:center"><span>المتجه</span><span style="font-size:60px;font-weight:300">(</span><div style="display:grid;gap:8px">${q.p.map((p,j)=>`<div style="display:flex;gap:6px">${inp('n'+j,1,A['n'+j])}</div>`).join('')}</div><span style="font-size:60px;font-weight:300">)</span></div><p style="text-align:center;color:var(--ink2);font-size:15px;margin:4px 0 0">الأعلى: الإزاحة الأفقية · الأسفل: الإزاحة الرأسية</p>`;
-    if(q.line)return `<div class="row"><span>ص =</span>${inp('n0',0,A.n0)}<span>س +</span>${inp('n1',1,A.n1)}</div>`;
+    if(q.line)return `<div class="row ln"><span>ص =</span>${inp('n0',0,A.n0)}<span>س +</span>${inp('n1',1,A.n1)}</div>`;
     if(q.tpl)return `<div class="row tpl">${q.tpl.replace(/\{(\d)\}/g,(m,j)=>inp('n'+j,q.p[+j].neg,A['n'+j]))}</div>`;
     return q.p.map((p,j)=>`<div class="row"><label for="n${j}">${p.l}</label>${inp('n'+j,p.neg,A['n'+j])}${p.u?`<span>${p.u}</span>`:''}</div>`).join('');}
   if(q.k==='sels')return q.p.map((p,j)=>`<div class="srow"><div class="sl">${p.l}</div><div class="sopts" role="radiogroup">${q.opts.map((o,k)=>`<button class="sopt" data-sel="${j}" data-k="${k}" role="radio" aria-checked="${A['s'+j]===o}">${o}</button>`).join('')}</div></div>`).join('');
