@@ -1,7 +1,7 @@
 // محرّك اختبارات «خُطّة الطالب» التفاعلية (١٩ ديسمبر).
 // كل صفحة امتحان تعرّف window.EXAM = {id, h1, sub, mins, Q:[…]} قبل تحميل هذا الملف.
 // أنواع المفردات:
-//  mc    اختيار من متعدد {o:[…], a, one?}
+//  mc    اختيار من متعدد {o:[…], a, one?, alt?:[إجابات أخرى مقبولة]}
 //  nums  حقول أعداد {p:[{l,a,neg?,u?,m?}], any?, steps?, vec?, line?}
 //  sels  قوائم {opts, p:[{l,a}], each?}  (each: درجة لكل قائمة، وإلا الكل أو لا شيء)
 //  sets  مجموعات بأزرار الأرقام {p:[{l,a:[…]}], max?}
@@ -15,6 +15,7 @@
 //  cells شبكة مربعات للتظليل {r,c,fixed:[خلايا مظلّلة سلفاً], ok:[الخلايا المقبولة], n:عدد ما يُظلَّل}
 //  nmc   حقول أعداد ثم اختيار {p:[{l,a,m}], l2, o:[…], a, m2}
 //  cells.lab نص كل مربع · cells.tiers درجة حسب (الصحيح − الخطأ)
+//  txt   إجابة مكتوبة {p:[{l,a:'الإجابة النموذجية',m,acc?:[كلمات مقبولة]}]} — acc تُصحَّح آلياً، والباقي يقيّمه الطالب بنفسه بعد رؤية الإجابة
 //  nums.fn(قيم) تحقق مخصّص (مثل: أي ثلاثة أعداد فردية) · pick.lab أسماء بدل الأرقام · pick.all الكل أو لا شيء
 (function(){
 const EX=window.EXAM;
@@ -29,6 +30,7 @@ function num(v){
 }
 const eq=(a,b)=>Math.abs(a-b)<1e-9;
 const $=s=>document.querySelector(s);
+const nrm=s=>String(s||'').replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/(^|\s)ال/g,'$1').replace(/[^\u0621-\u064A0-9٠-٩a-z]/gi,'');
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
 // ═════ كتابة الرياضيات (١٩ ديسمبر) ═════
@@ -127,14 +129,16 @@ function body(q){
   if(q.k==='order'){const ord=A.ord||shuffle(q.items.map((_,j)=>j));st.ans[st.i]=Object.assign(A,{ord});
     return `${q.hint?`<p style="margin:10px 0 0;color:var(--ink2);font-size:16px">${q.hint}</p>`:''}<ol class="order">${ord.map((j,pos)=>`<li><span class="n">${ar(pos+1)}</span><span>${q.items[j]}</span><span class="mv"><button data-up="${pos}" aria-label="أعلى">▲</button><button data-dn="${pos}" aria-label="أسفل">▼</button></span></li>`).join('')}</ol>`;}
   if(q.k==='mix')return `<div class="row"><span>مركز التكبير هو (س ، ص):</span></div>${q.parts[0].p.map((p,j)=>`<div class="row"><label for="n${j}">${p.l}</label>${inp('n'+j,1,A['n'+j])}</div>`).join('')}<div class="row"><span>${q.parts[1].l}</span></div><div class="opts">${q.parts[1].o.map((o,j)=>`<button class="opt" data-o="${j}" aria-pressed="${A.v===j}">${o}</button>`).join('')}</div>`;
-  if(q.k==='nmc')return q.p.map((p,j)=>`<div class="row"><label for="n${j}">${p.l}</label>${inp('n'+j,p.neg,A['n'+j])}${p.u?`<span>${p.u}</span>`:''}</div>`).join('')+`<div class="row"><span>${q.l2}</span></div><div class="opts one">${q.o.map((o,j)=>`<button class="opt" data-o="${j}" aria-pressed="${A.v===j}">${o}</button>`).join('')}</div>`;
+  if(q.k==='txt')return q.p.map((p,j)=>`<div class="tx">${p.l?`<label for="t${j}">${p.l}</label>`:''}<textarea id="t${j}" data-t="${j}" rows="${p.rows||2}" placeholder="اكتب إجابتك هنا">${esc(A['t'+j]||'')}</textarea></div>`).join('');
+  if(q.k==='nmc')return q.p.map((p,j)=>`<div class="row"><label for="n${j}">${p.l}</label>${inp('n'+j,p.neg,A['n'+j])}${p.u?`<span>${p.u}</span>`:''}</div>`).join('')+`<div class="row"><span style="flex:1 1 auto;white-space:normal">${q.l2}</span></div><div class="opts one">${q.o.map((o,j)=>`<button class="opt" data-o="${j}" aria-pressed="${A.v===j}">${o}</button>`).join('')}</div>`;
   if(q.k==='shade'){const sh=A.sh||[];let k=0;return `<div class="shade">${q.groups.map(n=>`<div class="sg">${Array.from({length:n},()=>{const id=k++;return `<button class="sc" data-sh="${id}" aria-pressed="${sh.includes(id)}" aria-label="جزء ${id+1}"></button>`}).join('')}</div>`).join('')}</div><p style="text-align:center;margin:6px 0 0;color:var(--ink2);font-size:15px">اضغط على الجزء لتظليله</p>`;}
   return '';
 }
 function shuffle(a){let s=a.slice();do{for(let i=s.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[s[i],s[j]]=[s[j],s[i]];}}while(s.length>1&&s.every((v,i)=>v===i));return s}
 const A=()=>st.ans[st.i]=st.ans[st.i]||{};
 function bind(q){
-  if(st.checked[st.i]){document.querySelectorAll('#ans button,#ans input,#ans select').forEach(e=>e.disabled=true);return;}
+  if(st.checked[st.i]){document.querySelectorAll('#ans button,#ans input,#ans select,#ans textarea').forEach(e=>e.disabled=true);return;}
+  document.querySelectorAll('[data-t]').forEach(t=>t.oninput=()=>{A()['t'+t.dataset.t]=t.value;save();});
   document.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{A().v=+b.dataset.o;document.querySelectorAll('[data-o]').forEach(x=>x.setAttribute('aria-pressed',x===b));save();});
   document.querySelectorAll('#ans input').forEach(i=>i.oninput=()=>{const c=i.selectionStart;i.value=i.value.replace(/\d/g,d=>AR[d]).replace(/\./g,'٫');try{i.setSelectionRange(c,c)}catch(_){}
     const nb=document.querySelector(`[data-neg="${i.id}"]`);A()[i.id]=(nb&&nb.getAttribute('aria-pressed')==='true'?'-':'')+i.value;save();});
@@ -147,7 +151,8 @@ function bind(q){
 }
 function grade(q,a){
   a=a||{};
-  if(q.k==='mc')return [a.v===q.a?q.m:0,{}];
+  if(q.k==='mc')return [a.v===q.a||(q.alt||[]).includes(a.v)?q.m:0,{}];
+  if(q.k==='txt'){const r=q.p.map((p,j)=>p.acc?(p.acc.some(w=>nrm(a['t'+j]).includes(nrm(w)))?1:0):(a['g'+j]===1?1:a['g'+j]===0?0:null));return [r.reduce((x,v,j)=>x+(v===1?(q.p[j].m||1):0),0),{tx:r}];}
   if(q.k==='nums'){
     if(q.any){const got=q.p.map((p,j)=>num(a['n'+j])),used=[];let hit=0;q.p.forEach(p=>{const k=got.findIndex((g,i)=>!used.includes(i)&&eq(g,p.a));if(k>=0){hit++;used.push(k);}});
       return [q.tiers?q.tiers[hit]:q.all?(hit===q.p.length?q.m:0):hit*q.m/q.p.length,{ok:used.map(i=>'n'+i)}];}
@@ -185,6 +190,7 @@ function answered(q,a){
   if(q.k==='mix')return filled('n0')&&filled('n1')&&a.v!=null;
   if(q.k==='nmc')return q.p.every((p,j)=>filled('n'+j))&&a.v!=null;
   if(q.k==='shade'||q.k==='cells')return (a.sh||[]).length;
+  if(q.k==='txt')return q.p.every((p,j)=>String(a['t'+j]||'').trim());
 }
 function check(){
   const q=Q[st.i],a=st.ans[st.i]||{};
@@ -193,20 +199,24 @@ function check(){
 }
 function showFb(q){
   const a=st.ans[st.i]||{},[sc,d]=grade(q,a),fb=$('#fb');
-  if(q.k==='mc'||q.k==='mix'||q.k==='nmc'){const right=q.k==='mix'?q.parts[1].a:q.a;document.querySelectorAll('[data-o]').forEach(b=>{const j=+b.dataset.o;if(j===right)b.classList.add('ok');else if(j===a.v)b.classList.add('bad');});}
+  if(q.k==='mc'||q.k==='mix'||q.k==='nmc'){const right=q.k==='mix'?q.parts[1].a:q.a;document.querySelectorAll('[data-o]').forEach(b=>{const j=+b.dataset.o;if(j===right||(j===a.v&&(q.alt||[]).includes(j)))b.classList.add('ok');else if(j===a.v)b.classList.add('bad');});}
   document.querySelectorAll('#ans input').forEach(i=>i.classList.add((d.ok||[]).includes(i.id)?'ok':'bad'));
   if(q.k==='frac')document.querySelectorAll('#ans input').forEach(i=>{i.classList.remove('ok','bad');i.classList.add(d.simple?'ok':'bad')});
   if(d.sel)q.p.forEach((p,j)=>document.querySelectorAll(`[data-sel="${j}"]`).forEach(b=>{const o=q.opts[+b.dataset.k];if(o===p.a)b.classList.add('ok');else if(o===a['s'+j])b.classList.add('bad');}));
   if(d.yn)q.p.forEach((p,j)=>document.querySelectorAll(`[data-y="${j}"]`).forEach(b=>{if(+b.dataset.v===p.a)b.style.borderColor='var(--ok)';}));
   if(d.cells)document.querySelectorAll('.cells [data-sh]').forEach(b=>{const v=+b.dataset.sh;if(q.ok.includes(v)&&!(a.sh||[]).includes(v))b.classList.add('can');else if((a.sh||[]).includes(v))b.classList.add(q.ok.includes(v)?'ok':'bad');});
   if(d.ord)document.querySelectorAll('.order li').forEach((li,i)=>li.classList.add(d.ord[i]?'ok':'bad'));
-  const cls=sc>=q.m?'good':sc>0?'part':'no',title=sc>=q.m?'إجابة صحيحة':sc>0?'إجابة صحيحة جزئياً':'راجع الحل';
+  const pend=q.k==='txt'&&d.tx.includes(null);
+  const cls=pend?'part':sc>=q.m?'good':sc>0?'part':'no',title=pend?'قارن إجابتك بالإجابة النموذجية وقيّمها':sc>=q.m?'إجابة صحيحة':sc>0?'إجابة صحيحة جزئياً':'راجع الحل';
   let extra='';
   if(q.k==='sets')extra=`<p style="margin:0 0 4px">${q.p.map((p,j)=>`${p.l}: ${d.sets[j]?'✓':'✗'}`).join(' · ')}</p>`;
   if(q.k==='order')extra=`<p style="margin:0 0 4px">الترتيب الصحيح:</p><ol>${q.items.map(t=>`<li>${t}</li>`).join('')}</ol>`;
   if(q.k==='frac'&&d.frac&&!d.simple)extra='<p style="margin:0 0 4px">كسرك يساوي الناتج، لكنه ليس في أبسط صورة.</p>';
+  if(q.k==='txt'){document.querySelectorAll('#ans textarea').forEach((t,j)=>{if(q.p[j].acc)t.classList.add(d.tx[j]?'ok':'bad');});
+    extra=`<div class="mdls">${q.p.map((p,j)=>`<div class="mdl">${q.p.length>1?`<b>${p.l?p.l.replace(/<[^>]+>/g,''):'الجزء '+ar(j+1)}</b>`:''}<p>الإجابة النموذجية: ${p.a}</p>${p.acc?`<span class="st ${d.tx[j]?'y':'n'}">${d.tx[j]?'✓ صحيحة':'✗ غير مطابقة'}</span>`:`<div class="sgr"><span>قارن إجابتك بالنموذجية:</span><button data-g="${j}" data-v="1" aria-pressed="${a['g'+j]===1}">✓ أصبت</button><button data-g="${j}" data-v="0" aria-pressed="${a['g'+j]===0}">✗ لم أصب</button></div>`}</div>`).join('')}</div>`;}
   fb.className='fb show '+cls;
-  fb.innerHTML=`<h4>${title} · ${fmt(sc)} من ${ar(q.m)}</h4>${extra}<b>خطوات الحل:</b><ol>${q.s.map(x=>`<li>${x}</li>`).join('')}</ol>${q.per?`<p style="margin:6px 0 0;font-size:16px;color:var(--ink2)">توزيع الدرجة: ${q.per}</p>`:''}`;
+  fb.innerHTML=`<h4>${title} · ${fmt(sc)} من ${ar(q.m)}</h4>${extra}${q.s&&q.s.length?`<b>${q.k==='txt'?'ملاحظات التصحيح':'خطوات الحل'}:</b><ol>${q.s.map(x=>`<li>${x}</li>`).join('')}</ol>`:''}${q.per?`<p style="margin:6px 0 0;font-size:16px;color:var(--ink2)">توزيع الدرجة: ${q.per}</p>`:''}`;
+  fb.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{const A2=st.ans[st.i]=st.ans[st.i]||{};A2['g'+b.dataset.g]=+b.dataset.v;st.score[st.i]=grade(q,A2)[0];save();render();});
 }
 function firstOpen(){for(let i=0;i<Q.length;i++)if(!st.checked[i])return i;return Q.length}
 function go(i){st.i=Math.max(-1,Math.min(Q.length,i));save();render();window.scrollTo({top:0,behavior:'smooth'});}
