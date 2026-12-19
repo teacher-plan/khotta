@@ -149,7 +149,7 @@ function grade(q,a){
   if(q.k==='nums'){
     if(q.any){const got=q.p.map((p,j)=>num(a['n'+j])),used=[];let hit=0;q.p.forEach(p=>{const k=got.findIndex((g,i)=>!used.includes(i)&&eq(g,p.a));if(k>=0){hit++;used.push(k);}});
       return [q.tiers?q.tiers[hit]:q.all?(hit===q.p.length?q.m:0):hit*q.m/q.p.length,{ok:used.map(i=>'n'+i)}];}
-    if(q.fn){const v=q.p.map((p,j)=>num(a['n'+j])),ok=v.every(x=>!isNaN(x))&&q.fn(v);return [ok?q.m:0,{ok:ok?q.p.map((p,j)=>'n'+j):[]}];}
+    if(q.fn){const v=q.p.map((p,j)=>num(a['n'+j])),r=q.fn(v),sc=typeof r==='number'?r:(r&&v.every(x=>!isNaN(x))?q.m:0);return [Math.min(q.m,sc),{ok:sc>=q.m?q.p.map((p,j)=>'n'+j):[]}];}
     const res=q.p.map((p,j)=>Math.abs(num(a['n'+j])-p.a)<=(p.tol||1e-9)),per=q.p.map(p=>p.m!=null?p.m:q.m/q.p.length);
     let sc=q.tiers?q.tiers[res.filter(Boolean).length]:res.reduce((s,r,j)=>s+(r?per[j]:0),0);
     if(q.steps&&res[res.length-1])sc=Math.max(sc,q.steps);
