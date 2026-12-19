@@ -1245,6 +1245,12 @@ input,textarea,select{font-size:16px !important;}
 .pa-air .b{height:6px;background:#F0E9DC;border-radius:99px;margin-top:5px;overflow:hidden;display:flex}
 .pa-air .b i{background:var(--ac);border-radius:99px}
 /* الإنتاج والصفوف */
+.tx-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:#fff}
+.tx-t{width:100%;border-collapse:collapse;font-size:13.5px}
+.tx-t th{background:var(--acs);color:#6B3A22;font-weight:900;padding:10px 12px;text-align:start;white-space:nowrap}
+.tx-t td{padding:10px 12px;border-top:1px solid var(--line);font-weight:700;white-space:nowrap}
+.tx-t td b{font-size:16px;font-variant-numeric:tabular-nums}
+.tx-t tfoot td{background:var(--acs);color:#6B3A22;font-weight:900;border-top:2px solid #E6C7B4}
 .pa-prod{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .pa-prod div{background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px}
 .pa-prod b{display:block;font-size:26px;font-weight:900;font-variant-numeric:tabular-nums}
@@ -4440,31 +4446,33 @@ async function paLoad(d){
   if(error||!data){box.innerHTML='<div class="pa-card pa-load">تعذّر التحميل'+(error?': '+escHtml(error.message):'')+'</div>';return;}
   PA.data=data;PA.lim=25;paRender();
 }
-// ══ خُطّة الطالب: زيارات الاختبارات التفاعلية (١٩ ديسمبر) ══
-// من page_views: الفهرس 'talib-exams' وكل امتحان 'talib-exam:<id>'. الإجمالي يشمل أي امتحانٍ يُضاف لاحقاً.
-const TX_PG=[['talib-exams','صفحة الاختبارات (الفهرس)'],['talib-exam:g5m-24am','الصف الخامس · صباحي'],['talib-exam:g6m-24am','الصف السادس'],
-  ['talib-exam:g7m-24am','الصف السابع · صباحي'],['talib-exam:g8m-24am','الصف الثامن · صباحي'],['talib-exam:g9m-24am','الصف التاسع · صباحي'],['talib-exam:g9m-24pm','الصف التاسع · مسائي']];
+// ══ خُطّة الطالب: كم طالباً اختبر في كل مادة وصف (١٩ ديسمبر) ══
+// كل فتحٍ لامتحان = صفٌّ في page_views (page='talib-exam:g<الصف><حرف المادة>-…'، ref='v:<رمز الجهاز>').
+// الطالب = جهازه (بلا أسماء)، ويُعدّ مرة واحدة في كل مادة وصف مهما تكرّر دخوله.
+// الزيارات القديمة بلا رمز جهاز (قبل ١٩ ديسمبر ١٠:١٩ ت.ع، أو من متصفّحٍ يحتفظ بالنسخة القديمة) تُعدّ كلٌّ منها طالباً.
+const TX_SUBJ={m:'الرياضيات',s:'الدراسات الاجتماعية',c:'العلوم',a:'اللغة العربية',e:'اللغة الإنجليزية',i:'التربية الإسلامية'};   // حرف المادة في رمز الامتحان (g5s-… = دراسات اجتماعية)
+const TX_GR=['','الأول','الثاني','الثالث','الرابع','الخامس','السادس','السابع','الثامن','التاسع','العاشر','الحادي عشر','الثاني عشر'];
 async function paTalibLoad(d){
   try{
-    const now=Date.now(),since=new Date(now-d*864e5).toISOString(),prev=new Date(now-2*d*864e5).toISOString();
-    const day=new Date();day.setHours(0,0,0,0);
-    const q=()=>sb.from('page_views').select('id',{count:'exact',head:true}),sec=()=>q().like('page','talib-exam%');
-    const r=await Promise.all([sec(),sec().gte('created_at',since),sec().gte('created_at',prev).lt('created_at',since),sec().gte('created_at',day.toISOString()),
-      ...TX_PG.map(([p])=>q().eq('page',p).gte('created_at',since))]);
-    if(r.some(x=>x.error))return null;
-    const c=r.map(x=>x.count||0);
-    return{all:c[0],cur:c[1],prev:c[2],today:c[3],pages:TX_PG.map(([p,l],i)=>({p,l,n:c[4+i]}))};
+    const since=new Date(Date.now()-d*864e5).toISOString(),M=new Map();
+    for(let i=0;i<20;i++){
+      const{data,error}=await sb.from('page_views').select('id,ref,page').like('page','talib-exam:%')
+        .gte('created_at',since).order('id',{ascending:true}).range(i*1000,i*1000+999);
+      if(error)return null;
+      data.forEach(r=>{const m=/^talib-exam:g(\d+)([a-z])/.exec(r.page);if(!m)return;
+        const k=m[2]+'|'+(+m[1]);if(!M.has(k))M.set(k,new Set());M.get(k).add(r.ref||('#'+r.id));});
+      if(data.length<1000)break;
+    }
+    return [...M].map(([k,set])=>{const[sj,g]=k.split('|');return{sj:TX_SUBJ[sj]||sj,g:+g,n:set.size};})
+      .sort((x,y)=>x.sj.localeCompare(y.sj,'ar')||x.g-y.g);
   }catch(e){return null;}
 }
 function paTalibCard(per){
   const X=PA.talib;if(!X)return '';
-  const known=X.pages.reduce((a,x)=>a+x.n,0),pg=[...X.pages];
-  if(X.cur>known)pg.push({l:'اختبارات أخرى',n:X.cur-known});
-  const mx=Math.max(1,...pg.map(x=>x.n));
-  return `<div class="pa-card"><h3>خُطّة الطالب: الاختبارات التفاعلية</h3><p class="pa-sub">زيارات talib.khotati.com/exams ${per}. تُعدّ الزيارة مرة واحدة لكل صفحة في الجلسة.</p>
-    <div class="pa-prod" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div><b>${paN(X.cur)}</b><span>زيارة ${per}</span></div><div><b>${paN(X.today)}</b><span>زيارة اليوم</span></div><div><b>${paN(X.all)}</b><span>منذ إطلاق العدّاد</span></div></div>
-    <div style="margin:10px 0 14px">${paDelta(X.cur,X.prev)}</div>
-    <div class="pa-fun">${pg.map(x=>`<div class="pa-fs${x.n/mx<.45?' lo':''}"><i style="width:${Math.max(3,x.n/mx*100)}%"></i><div><span>${escHtml(x.l)}</span><span>${paN(x.n)}</span></div></div>`).join('')}</div></div>`;
+  return `<div class="pa-card"><h3>خُطّة الطالب: الاختبارات</h3><p class="pa-sub">عدد الطلاب الذين اختبروا ${per}. الطالب يُعدّ مرة واحدة مهما تكرّر دخوله.</p>
+    ${X.length?`<div class="tx-wrap"><table class="tx-t"><thead><tr><th>المادة</th><th>الصف</th><th>عدد الطلاب</th></tr></thead><tbody>`
+      +X.map(x=>`<tr><td>${escHtml(x.sj)}</td><td>${TX_GR[x.g]||paN(x.g)}</td><td><b>${paN(x.n)}</b></td></tr>`).join('')
+      +`</tbody><tfoot><tr><td colspan="2">المجموع</td><td><b>${paN(X.reduce((a,x)=>a+x.n,0))}</b></td></tr></tfoot></table></div>`:'<p class="pa-sub">لم يختبر أحد بعد.</p>'}</div>`;
 }
 const PA_ST={a:['نشط','#3E8E4A'],w:['فاتر','#D4972A'],o:['غائب','#C0533A'],x:['انتهى اشتراكه','#8C7F6C'],n:['لم يدخل','#C9BDA8']};
 const PA_IC={plan:'M4 4h16v4H4zM4 10h10v10H4zM16 10h4v10h-4z',yawmi:'M7 2v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2V2h-2v2H9V2zm-2 8h14v10H5z',

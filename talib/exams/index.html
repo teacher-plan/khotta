@@ -12,11 +12,30 @@
 <style>
 .list{display:grid;gap:12px;margin-top:16px}
 .ex{display:flex;align-items:center;gap:14px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;text-decoration:none;color:var(--ink);box-shadow:0 6px 18px rgba(29,43,79,.06)}
-.ex:focus-visible{outline:3px solid rgba(31,60,158,.35);outline-offset:2px}
+.ex:focus-visible,.pk:focus-visible,.back:focus-visible{outline:3px solid rgba(31,60,158,.35);outline-offset:2px}
 .ex .g{width:54px;height:54px;border-radius:14px;background:var(--brand);color:#fff;display:grid;place-items:center;font-family:'Harmattan',sans-serif;font-size:28px;font-weight:700;flex:none}
 .ex b{display:block;font-size:18px}
 .ex span{font-size:14px;color:var(--ink2)}
 .ex .go{margin-inline-start:auto;font-size:22px;color:var(--brand)}
+/* الاختيار خطوة خطوة: الصف ← المادة ← الاختبار */
+.steps{display:flex;gap:6px;margin:16px 0 4px;font-size:13px;font-weight:700;color:var(--muted)}
+.steps i{flex:1;height:6px;border-radius:99px;background:rgba(29,43,79,.1)}
+.steps i.on{background:var(--brand)}
+.q{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:14px 0 2px}
+.q h2{margin:0;font-family:'Harmattan',sans-serif;font-size:27px;color:var(--brand-d)}
+.back{border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 14px;font-size:14px;font-weight:800;color:var(--ink2);cursor:pointer}
+.crumb{font-size:14px;color:var(--ink2);font-weight:700;margin-bottom:6px}
+.grades{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:12px;margin-top:12px}
+.pk{border:2px solid var(--line);background:#fff;border-radius:18px;cursor:pointer;color:var(--ink);text-align:center;padding:14px 8px;box-shadow:0 6px 18px rgba(29,43,79,.06);transition:border-color .15s,transform .1s}
+.pk:active{transform:scale(.97)}
+.pk b{display:block;font-family:'Harmattan',sans-serif;font-size:40px;line-height:1;color:var(--brand)}
+.pk span{display:block;font-size:15px;font-weight:800;margin-top:6px}
+.pk small{display:block;font-size:12.5px;color:var(--muted);font-weight:700;margin-top:2px}
+.subjs{display:grid;gap:12px;margin-top:12px}
+.subjs .pk{display:flex;align-items:center;gap:14px;text-align:start;padding:14px 16px}
+.subjs .pk .ic{width:54px;height:54px;border-radius:14px;background:var(--brand-l);color:var(--brand);display:grid;place-items:center;font-family:'Harmattan',sans-serif;font-size:26px;font-weight:700;flex:none}
+.subjs .pk span{margin:0;font-size:19px}
+@media (prefers-reduced-motion:reduce){.pk{transition:none}.pk:active{transform:none}}
 </style>
 </head>
 <body>
@@ -24,9 +43,10 @@
   <header><a class="brand" href="/" aria-label="خُطّة الطالب"><span class="lg">خ</span>خُطّة الطالب</a><span class="pill">الفصل الأول</span></header>
   <section class="sheet intro">
     <h1>اختبارات <em>الوزارة</em> التفاعلية</h1>
-    <p>امتحانات الوزارة الرسمية للفصل الدراسي الأول (الرياضيات والدراسات الاجتماعية)، تحلّها من هاتفك وتعرف درجتك فوراً مع الحل أو الإجابة النموذجية لكل سؤال.</p>
+    <p>امتحانات الوزارة الرسمية للفصل الدراسي الأول، تحلّها من هاتفك وتعرف درجتك فوراً مع الحل أو الإجابة النموذجية لكل سؤال.</p>
   </section>
-  <nav class="list" aria-label="الاختبارات">
+  <div id="pick" hidden></div>
+  <nav class="list" id="all" aria-label="الاختبارات">
     <a class="ex" href="g5-math-2025-s1-am"><span class="g">٥</span><div><b>الرياضيات · الصف الخامس</b><span>٢٠٢٥/٢٠٢٦ · الفترة الصباحية · ٣٣ مفردة · ٤٠ درجة</span></div><span class="go" aria-hidden="true">←</span></a>
     <a class="ex" href="g5-math-2024-s1-am"><span class="g">٥</span><div><b>الرياضيات · الصف الخامس</b><span>٢٠٢٤/٢٠٢٥ · الفترة الصباحية · ٣٣ مفردة · ٤٠ درجة</span></div><span class="go" aria-hidden="true">←</span></a>
     <a class="ex" href="g6-math-2025-s1-am"><span class="g">٦</span><div><b>الرياضيات · الصف السادس</b><span>٢٠٢٥/٢٠٢٦ · الفترة الصباحية · ٣٣ مفردة · ٤٠ درجة</span></div><span class="go" aria-hidden="true">←</span></a>
@@ -52,6 +72,43 @@
   <p class="note">الأسئلة منقولة من امتحانات وزارة التربية والتعليم، والدرجات وفق نماذج الإجابة الرسمية.</p>
   <p class="by">إعداد: أ. عيسى الحارثي</p>
 </div>
+<script>
+// الاختيار خطوة خطوة (١٩ ديسمبر): الصف ← المواد المتوفّرة له ← الاختبار.
+// المصدر هو روابط القائمة أعلاه نفسها (g{الصف}-{المادة}-{العام}-s1-{الفترة})، فأي اختبار يُضاف إليها يظهر في مكانه تلقائياً.
+(function(){
+const AR='٠١٢٣٤٥٦٧٨٩',ar=n=>String(n).replace(/\d/g,d=>AR[d]);
+const GR=['','الأول','الثاني','الثالث','الرابع','الخامس','السادس','السابع','الثامن','التاسع','العاشر','الحادي عشر','الثاني عشر'];
+const SJ={math:['الرياضيات','∑'],soc:['الدراسات الاجتماعية','🌍'],sci:['العلوم','🔬'],ar:['اللغة العربية','ض'],arb:['اللغة العربية','ض'],
+  en:['اللغة الإنجليزية','A'],eng:['اللغة الإنجليزية','A'],isl:['التربية الإسلامية','☪'],ict:['تقنية المعلومات','💻']};
+const nav=document.getElementById('all'),box=document.getElementById('pick');
+const X=[...nav.querySelectorAll('a.ex')].map(a=>{const m=/^g(\d+)-([a-z]+)-/.exec(a.getAttribute('href')||'');return m?{g:+m[1],s:m[2],a}:null;}).filter(Boolean);
+if(!X.length)return;
+nav.style.display='none';box.hidden=false;
+const sjName=s=>(SJ[s]||[s])[0],sjIc=s=>(SJ[s]||[,'✎'])[1];
+const cnt=n=>n===1?'اختبار واحد':n===2?'اختباران':ar(n)+(n<11?' اختبارات':' اختباراً');
+function render(){
+  const [g0,s0]=location.hash.slice(1).split('/');const g=+g0||0;
+  const inG=X.filter(x=>x.g===g),subs=[...new Set(inG.map(x=>x.s))];
+  const s=subs.includes(s0)?s0:'';
+  const step=!inG.length?1:!s?2:3;
+  let h=`<div class="steps" aria-hidden="true"><i class="on"></i><i class="${step>1?'on':''}"></i><i class="${step>2?'on':''}"></i></div>`;
+  if(step===1){
+    const gs=[...new Set(X.map(x=>x.g))].sort((a,b)=>a-b);
+    h+=`<div class="q"><h2>اختر صفّك</h2></div><div class="grades">`+gs.map(n=>`<button class="pk" data-h="${n}"><b>${ar(n)}</b><span>${GR[n]||ar(n)}</span><small>${cnt(X.filter(x=>x.g===n).length)}</small></button>`).join('')+'</div>';
+  }else if(step===2){
+    h+=`<div class="q"><h2>اختر المادة</h2><button class="back" data-h="">→ الصفوف</button></div><div class="crumb">الصف ${GR[g]||ar(g)}</div><div class="subjs">`
+      +subs.map(k=>`<button class="pk" data-h="${g}/${k}"><span class="ic" aria-hidden="true">${sjIc(k)}</span><span>${sjName(k)}<small>${cnt(inG.filter(x=>x.s===k).length)}</small></span></button>`).join('')+'</div>';
+  }else{
+    h+=`<div class="q"><h2>اختر الاختبار</h2><button class="back" data-h="${g}">→ المواد</button></div><div class="crumb">الصف ${GR[g]||ar(g)} · ${sjName(s)}</div><div class="list"></div>`;
+  }
+  box.innerHTML=h;
+  if(step===3){const l=box.querySelector('.list');inG.filter(x=>x.s===s).forEach(x=>l.appendChild(x.a.cloneNode(true)));}
+  box.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{location.hash=b.dataset.h;});
+}
+addEventListener('hashchange',()=>{render();scrollTo({top:0});});
+render();
+})();
+</script>
 <script src="pv.js"></script>
 <script>khPV('talib-exams');</script>
 </body>

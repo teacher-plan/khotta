@@ -89,7 +89,7 @@ function render(){
     app.innerHTML=`<section class="sheet intro"><span class="pill">وزارة التربية والتعليم · سلطنة عُمان</span>
       <h1>${EX.h1}</h1><p>${EX.sub}</p>
       <div class="facts"><div><b>${ar(Q.length)}</b><span>مفردة</span></div><div><b>${ar(TOTAL)}</b><span>درجة</span></div><div><b>${ar(EX.mins||90)}</b><span>دقيقة</span></div></div>
-      <p>أجب عن كل سؤال ثم اضغط <b>تحقّق</b>؛ ستعرف درجتك فوراً مع خطوات الحل من نموذج الإجابة.${EX.calc?' يُسمح باستخدام الآلة الحاسبة.':''}</p></section>`;
+      <p>أجب عن كل سؤال ثم اضغط <b>تحقّق</b>؛ ستعرف درجتك فوراً مع خطوات الحل من نموذج الإجابة. وإن لم تستطع حلّ سؤالٍ (مثل أسئلة الرسم) فاضغط <b>تخطَّ</b> وانتقل إلى الذي يليه.${EX.calc?' يُسمح باستخدام الآلة الحاسبة.':''}</p></section>`;
     dock.innerHTML=`<button class="btn" id="go0">${any?'متابعة الاختبار':'ابدأ الاختبار'}</button>${any?'<button class="btn sec" id="rst">من جديد</button>':''}`;
     $('#go0').onclick=()=>{startTimer();go(any?firstOpen():0);};if(any)$('#rst').onclick=resetAll;
     return;}
@@ -101,9 +101,11 @@ function render(){
   bind(q);
   if(st.checked[st.i])showFb(q);
   mathify($('#app'));
-  dock.innerHTML=`<button class="btn sec" id="prev">السابق</button>`+(st.checked[st.i]?`<button class="btn" id="next">${st.i==Q.length-1?'النتيجة':'التالي'}</button>`:`<button class="btn" id="chk">تحقّق</button>`);
+  // «تخطَّ» (١٩ ديسمبر): لا يُجبَر الطالب على الإجابة قبل الانتقال (أسئلة الرسم مثلاً لا تُحلّ في الصفحة)؛ السؤال المتخطّى درجته صفر ويظهر في النتيجة.
+  dock.innerHTML=`<button class="btn sec" id="prev">السابق</button>`+(st.checked[st.i]?`<button class="btn" id="next">${st.i==Q.length-1?'النتيجة':'التالي'}</button>`:`<button class="btn sec" id="skip">${st.i==Q.length-1?'النتيجة':'تخطَّ'}</button><button class="btn" id="chk">تحقّق</button>`);
   $('#prev').onclick=()=>go(st.i-1);
   if($('#next'))$('#next').onclick=()=>go(st.i+1);
+  if($('#skip'))$('#skip').onclick=()=>go(st.i+1);
   if($('#chk'))$('#chk').onclick=check;
 }
 function inp(id,neg,val){return `${neg?`<button class="neg" type="button" data-neg="${id}" aria-pressed="${String(val||'').startsWith('-')}" aria-label="سالب">−</button>`:''}<input class="in" id="${id}" inputmode="decimal" autocomplete="off" value="${esc(ar(String(val||'').replace(/^-/,'')))}">`}
