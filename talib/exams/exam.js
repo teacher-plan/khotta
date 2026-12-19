@@ -12,6 +12,10 @@
 //  mix   مركز ومعامل تكبير (خاص)
 //  tiers: [درجة عند ٠ صحيح، ١، ٢…] لتوزيع نموذج الإجابة المتدرّج (nums/sels/yn)
 //  shade تظليل {groups:[عدد الأجزاء…], a:عدد المظلّل}
+//  cells شبكة مربعات للتظليل {r,c,fixed:[خلايا مظلّلة سلفاً], ok:[الخلايا المقبولة], n:عدد ما يُظلَّل}
+//  nmc   حقول أعداد ثم اختيار {p:[{l,a,m}], l2, o:[…], a, m2}
+//  cells.lab نص كل مربع · cells.tiers درجة حسب (الصحيح − الخطأ)
+//  nums.fn(قيم) تحقق مخصّص (مثل: أي ثلاثة أعداد فردية) · pick.lab أسماء بدل الأرقام · pick.all الكل أو لا شيء
 (function(){
 const EX=window.EXAM;
 const AR='٠١٢٣٤٥٦٧٨٩';
@@ -101,24 +105,27 @@ function render(){
   if($('#chk'))$('#chk').onclick=check;
 }
 function inp(id,neg,val){return `${neg?`<button class="neg" type="button" data-neg="${id}" aria-pressed="${String(val||'').startsWith('-')}" aria-label="سالب">−</button>`:''}<input class="in" id="${id}" inputmode="decimal" autocomplete="off" value="${esc(ar(String(val||'').replace(/^-/,'')))}">`}
-const chipsRow=(key,vals,sel)=>`<div class="chips">${vals.map(v=>`<button class="chip" data-c="${key}" data-v="${v}" aria-pressed="${(sel||[]).includes(v)}">${ar(v)}</button>`).join('')}</div>`;
+const chipsRow=(key,vals,sel,lab)=>`<div class="chips">${vals.map(v=>`<button class="chip" data-c="${key}" data-v="${v}" aria-pressed="${(sel||[]).includes(v)}">${lab?lab[v]:ar(v)}</button>`).join('')}</div>`;
+const labs=(q,arr)=>arr.slice().sort((a,b)=>a-b).map(v=>q.lab?q.lab[v]:ar(v)).join(' ، ')||'…';
 function body(q){
   const A=st.ans[st.i]||{};
   if(q.k==='mc')return `<div class="opts ${q.one?'one':''}">${q.o.map((o,j)=>`<button class="opt" data-o="${j}" aria-pressed="${A.v===j}">${o}</button>`).join('')}</div>`;
   if(q.k==='nums'){
     if(q.vec)return `<div class="row" style="justify-content:center"><span>المتجه</span><span style="font-size:60px;font-weight:300">(</span><div style="display:grid;gap:8px">${q.p.map((p,j)=>`<div style="display:flex;gap:6px">${inp('n'+j,1,A['n'+j])}</div>`).join('')}</div><span style="font-size:60px;font-weight:300">)</span></div><p style="text-align:center;color:var(--ink2);font-size:15px;margin:4px 0 0">الأعلى: الإزاحة الأفقية · الأسفل: الإزاحة الرأسية</p>`;
-    if(q.line)return `<div class="row"><span>ص =</span>${inp('n0',0,A.n0)}<span>س +</span>${inp('n1',1,A.n1)}</div>`;
+    if(q.line)return `<div class="row ln"><span>ص =</span>${inp('n0',0,A.n0)}<span>س +</span>${inp('n1',1,A.n1)}</div>`;
     if(q.tpl)return `<div class="row tpl">${q.tpl.replace(/\{(\d)\}/g,(m,j)=>inp('n'+j,q.p[+j].neg,A['n'+j]))}</div>`;
     return q.p.map((p,j)=>`<div class="row"><label for="n${j}">${p.l}</label>${inp('n'+j,p.neg,A['n'+j])}${p.u?`<span>${p.u}</span>`:''}</div>`).join('');}
   if(q.k==='sels')return q.p.map((p,j)=>`<div class="srow"><div class="sl">${p.l}</div><div class="sopts" role="radiogroup">${q.opts.map((o,k)=>`<button class="sopt" data-sel="${j}" data-k="${k}" role="radio" aria-checked="${A['s'+j]===o}">${o}</button>`).join('')}</div></div>`).join('');
   if(q.k==='sets')return q.p.map((p,j)=>`<div class="set">${p.l} = { <span id="sv${j}">${(A['c'+j]||[]).slice().sort((a,b)=>a-b).map(ar).join(' ، ')||'…'}</span> }${chipsRow(j,q.vals||[1,2,3,4,5,6,7,8,9],A['c'+j])}</div>`).join('');
-  if(q.k==='pick')return `<div class="set">${q.l} <span id="sv0">${(A.c0||[]).slice().sort((a,b)=>a-b).map(ar).join(' ، ')||'…'}</span>${chipsRow(0,q.vals||[1,2,3,4,5,6,7,8,9],A.c0)}</div>`;
+  if(q.k==='pick')return `<div class="set">${q.l} <span id="sv0">${labs(q,A.c0||[])}</span>${chipsRow(0,q.vals||[1,2,3,4,5,6,7,8,9],A.c0,q.lab)}</div>`;
+  if(q.k==='cells'){const sh=A.sh||[];return `<div class="cells" style="grid-template-columns:repeat(${q.c},${q.w||46}px);--cw:${q.w||46}px">${Array.from({length:q.r*q.c},(_,id)=>q.fixed.includes(id)?`<span class="cl fx"></span>`:`<button class="cl${q.lab?' lb':''}" data-sh="${id}" aria-pressed="${sh.includes(id)}" aria-label="${q.lab?q.lab[id]:'مربع '+(id+1)}">${q.lab?q.lab[id]:''}</button>`).join('')}</div><p style="text-align:center;margin:6px 0 0;color:var(--ink2);font-size:15px">اضغط على المربع لتظليله</p>`;}
   if(q.k==='yn'){const c=q.cols||['نعم','لا'];return `<table class="yn"><tr><th>العبارة</th><th>${c[0]}</th><th>${c[1]}</th></tr>${q.p.map((p,j)=>`<tr><td>${p.l}</td>${[1,0].map(v=>`<td><button class="chip" data-y="${j}" data-v="${v}" aria-pressed="${A['y'+j]===v}" aria-label="${v?c[0]:c[1]}">${A['y'+j]===v?'✓':''}</button></td>`).join('')}</tr>`).join('')}</table>`;}
   if(q.k==='fracs')return q.p.map((p,j)=>`<div class="row"><span class="math">${p.l}</span><div style="display:grid;gap:6px;justify-items:center">${inp('f'+j+'a',0,A['f'+j+'a'])}<div style="height:3px;width:110px;background:var(--ink);border-radius:2px"></div>${inp('f'+j+'b',0,A['f'+j+'b'])}</div></div>`).join('');
   if(q.k==='frac')return `<div class="row" style="justify-content:center"><span>${q.pre||''}</span><div style="display:grid;gap:6px;justify-items:center">${inp('f0',0,A.f0)}<div style="height:3px;width:110px;background:var(--ink);border-radius:2px"></div>${inp('f1',0,A.f1)}</div></div>`;
   if(q.k==='order'){const ord=A.ord||shuffle(q.items.map((_,j)=>j));st.ans[st.i]=Object.assign(A,{ord});
     return `${q.hint?`<p style="margin:10px 0 0;color:var(--ink2);font-size:16px">${q.hint}</p>`:''}<ol class="order">${ord.map((j,pos)=>`<li><span class="n">${ar(pos+1)}</span><span>${q.items[j]}</span><span class="mv"><button data-up="${pos}" aria-label="أعلى">▲</button><button data-dn="${pos}" aria-label="أسفل">▼</button></span></li>`).join('')}</ol>`;}
   if(q.k==='mix')return `<div class="row"><span>مركز التكبير هو (س ، ص):</span></div>${q.parts[0].p.map((p,j)=>`<div class="row"><label for="n${j}">${p.l}</label>${inp('n'+j,1,A['n'+j])}</div>`).join('')}<div class="row"><span>${q.parts[1].l}</span></div><div class="opts">${q.parts[1].o.map((o,j)=>`<button class="opt" data-o="${j}" aria-pressed="${A.v===j}">${o}</button>`).join('')}</div>`;
+  if(q.k==='nmc')return q.p.map((p,j)=>`<div class="row"><label for="n${j}">${p.l}</label>${inp('n'+j,p.neg,A['n'+j])}${p.u?`<span>${p.u}</span>`:''}</div>`).join('')+`<div class="row"><span>${q.l2}</span></div><div class="opts one">${q.o.map((o,j)=>`<button class="opt" data-o="${j}" aria-pressed="${A.v===j}">${o}</button>`).join('')}</div>`;
   if(q.k==='shade'){const sh=A.sh||[];let k=0;return `<div class="shade">${q.groups.map(n=>`<div class="sg">${Array.from({length:n},()=>{const id=k++;return `<button class="sc" data-sh="${id}" aria-pressed="${sh.includes(id)}" aria-label="جزء ${id+1}"></button>`}).join('')}</div>`).join('')}</div><p style="text-align:center;margin:6px 0 0;color:var(--ink2);font-size:15px">اضغط على الجزء لتظليله</p>`;}
   return '';
 }
@@ -131,7 +138,7 @@ function bind(q){
     const nb=document.querySelector(`[data-neg="${i.id}"]`);A()[i.id]=(nb&&nb.getAttribute('aria-pressed')==='true'?'-':'')+i.value;save();});
   document.querySelectorAll('[data-neg]').forEach(b=>b.onclick=()=>{b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');document.getElementById(b.dataset.neg).oninput();});
   document.querySelectorAll('[data-sel]').forEach(b=>b.onclick=()=>{const j=b.dataset.sel;A()['s'+j]=q.opts[+b.dataset.k];document.querySelectorAll(`[data-sel="${j}"]`).forEach(x=>x.setAttribute('aria-checked',x===b));save();});
-  document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{const k='c'+b.dataset.c,v=+b.dataset.v,arr=A()[k]=A()[k]||[];const i=arr.indexOf(v);i<0?arr.push(v):arr.splice(i,1);b.setAttribute('aria-pressed',i<0);const sv=$('#sv'+b.dataset.c);if(sv)sv.textContent=arr.slice().sort((a,b)=>a-b).map(ar).join(' ، ')||'…';save();});
+  document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{const k='c'+b.dataset.c,v=+b.dataset.v,arr=A()[k]=A()[k]||[];const i=arr.indexOf(v);i<0?arr.push(v):arr.splice(i,1);b.setAttribute('aria-pressed',i<0);const sv=$('#sv'+b.dataset.c);if(sv)sv.textContent=q.k==='pick'?labs(q,arr):arr.slice().sort((a,b)=>a-b).map(ar).join(' ، ')||'…';save();});
   document.querySelectorAll('[data-y]').forEach(b=>b.onclick=()=>{A()['y'+b.dataset.y]=+b.dataset.v;document.querySelectorAll(`[data-y="${b.dataset.y}"]`).forEach(x=>{const on=x===b;x.setAttribute('aria-pressed',on);x.textContent=on?'✓':'';});save();});
   document.querySelectorAll('[data-up],[data-dn]').forEach(b=>b.onclick=()=>{const o=A().ord,p=+(b.dataset.up??b.dataset.dn),t=b.dataset.up!=null?p-1:p+1;if(t<0||t>=o.length)return;[o[p],o[t]]=[o[t],o[p]];save();$('#ans').innerHTML=body(q);bind(q);});
   document.querySelectorAll('[data-sh]').forEach(b=>b.onclick=()=>{const arr=A().sh=A().sh||[],v=+b.dataset.sh,i=arr.indexOf(v);i<0?arr.push(v):arr.splice(i,1);b.setAttribute('aria-pressed',i<0);save();});
@@ -141,18 +148,23 @@ function grade(q,a){
   if(q.k==='mc')return [a.v===q.a?q.m:0,{}];
   if(q.k==='nums'){
     if(q.any){const got=q.p.map((p,j)=>num(a['n'+j])),used=[];let hit=0;q.p.forEach(p=>{const k=got.findIndex((g,i)=>!used.includes(i)&&eq(g,p.a));if(k>=0){hit++;used.push(k);}});
-      return [q.all?(hit===q.p.length?q.m:0):hit*q.m/q.p.length,{ok:used.map(i=>'n'+i)}];}
+      return [q.tiers?q.tiers[hit]:q.all?(hit===q.p.length?q.m:0):hit*q.m/q.p.length,{ok:used.map(i=>'n'+i)}];}
+    if(q.fn){const v=q.p.map((p,j)=>num(a['n'+j])),r=q.fn(v),sc=typeof r==='number'?r:(r&&v.every(x=>!isNaN(x))?q.m:0);return [Math.min(q.m,sc),{ok:sc>=q.m?q.p.map((p,j)=>'n'+j):[]}];}
     const res=q.p.map((p,j)=>Math.abs(num(a['n'+j])-p.a)<=(p.tol||1e-9)),per=q.p.map(p=>p.m!=null?p.m:q.m/q.p.length);
     let sc=q.tiers?q.tiers[res.filter(Boolean).length]:res.reduce((s,r,j)=>s+(r?per[j]:0),0);
     if(q.steps&&res[res.length-1])sc=Math.max(sc,q.steps);
     return [Math.min(q.m,sc),{ok:q.p.map((p,j)=>res[j]?'n'+j:null).filter(Boolean)}];}
   if(q.k==='sels'){const r=q.p.map((p,j)=>a['s'+j]===p.a);if(q.tiers)return [q.tiers[r.filter(Boolean).length],{sel:r}];return [q.each?r.filter(Boolean).length*q.m/q.p.length:(r.every(Boolean)?q.m:0),{sel:r}];}
   if(q.k==='sets'){const r=q.p.map((p,j)=>{const s=(a['c'+j]||[]).slice().sort((x,y)=>x-y),w=p.a.slice().sort((x,y)=>x-y);return s.length===w.length&&s.every((v,i)=>v===w[i]);});return [r.filter(Boolean).length*q.m/q.p.length,{sets:r}];}
+  if(q.k==='pick'&&q.all){const s=a.c0||[];return [s.length===q.a.length&&s.every(v=>q.a.includes(v))?q.m:0,{}];}
+  if(q.k==='cells'&&q.tiers){const s=a.sh||[],g=s.filter(v=>q.ok.includes(v)).length,b=s.length-g;return [q.tiers[Math.max(0,g-b)],{cells:1}];}
+  if(q.k==='cells'){const s=a.sh||[];return [s.length===(q.n||1)&&s.every(v=>q.ok.includes(v))?q.m:0,{cells:1}];}
   if(q.k==='pick'){const s=a.c0||[],good=s.filter(v=>q.a.includes(v)).length,bad=s.length-good;return [Math.max(0,Math.min(q.m,(good-bad)*q.m/q.a.length)),{}];}
   if(q.k==='yn'){const r=q.p.map((p,j)=>a['y'+j]===p.a);if(q.tiers)return [q.tiers[r.filter(Boolean).length],{yn:r}];return [q.each?r.filter(Boolean).length*q.m/q.p.length:(r.every(Boolean)?q.m:0),{yn:r}];}
   if(q.k==='fracs'){const r=q.p.map((p,j)=>{const n=num(a['f'+j+'a']),d=num(a['f'+j+'b']);return Number.isInteger(n)&&Number.isInteger(d)&&d>0&&n*p.a[1]===d*p.a[0];});return [r.filter(Boolean).length*q.m/q.p.length,{fr:r}];}
   if(q.k==='frac'){const n=num(a.f0),d=num(a.f1),ok=Number.isInteger(n)&&Number.isInteger(d)&&d>0&&n*q.a[1]===d*q.a[0],simple=ok&&(q.eqOk||n===q.a[0]);return [simple?q.m:ok?(q.partial??q.m-1):0,{frac:ok,simple}];}
   if(q.k==='order'){const o=a.ord||[],r=o.map((v,i)=>v===i),k=r.filter(Boolean).length;return [k===o.length?q.m:(q.full?0:(k>=(q.part||2)?1:0)),{ord:r}];}
+  if(q.k==='nmc'){const r=q.p.map((p,j)=>Math.abs(num(a['n'+j])-p.a)<=(p.tol||1e-9));return [r.reduce((s,x,j)=>s+(x?q.p[j].m:0),0)+(a.v===q.a?q.m2:0),{ok:q.p.map((p,j)=>r[j]?'n'+j:null).filter(Boolean)}];}
   if(q.k==='mix'){const c=eq(num(a.n0),q.parts[0].p[0].a)&&eq(num(a.n1),q.parts[0].p[1].a),f=a.v===q.parts[1].a;return [(c?q.parts[0].m:0)+(f?q.parts[1].m:0),{ok:c?['n0','n1']:[]}];}
   if(q.k==='shade'){const n=(a.sh||[]).length;return [n===q.a?q.m:0,{}];}
   return [0,{}];
@@ -169,7 +181,8 @@ function answered(q,a){
   if(q.k==='frac')return filled('f0')&&filled('f1');
   if(q.k==='order')return true;
   if(q.k==='mix')return filled('n0')&&filled('n1')&&a.v!=null;
-  if(q.k==='shade')return (a.sh||[]).length;
+  if(q.k==='nmc')return q.p.every((p,j)=>filled('n'+j))&&a.v!=null;
+  if(q.k==='shade'||q.k==='cells')return (a.sh||[]).length;
 }
 function check(){
   const q=Q[st.i],a=st.ans[st.i]||{};
@@ -178,11 +191,12 @@ function check(){
 }
 function showFb(q){
   const a=st.ans[st.i]||{},[sc,d]=grade(q,a),fb=$('#fb');
-  if(q.k==='mc'||q.k==='mix'){const right=q.k==='mix'?q.parts[1].a:q.a;document.querySelectorAll('[data-o]').forEach(b=>{const j=+b.dataset.o;if(j===right)b.classList.add('ok');else if(j===a.v)b.classList.add('bad');});}
+  if(q.k==='mc'||q.k==='mix'||q.k==='nmc'){const right=q.k==='mix'?q.parts[1].a:q.a;document.querySelectorAll('[data-o]').forEach(b=>{const j=+b.dataset.o;if(j===right)b.classList.add('ok');else if(j===a.v)b.classList.add('bad');});}
   document.querySelectorAll('#ans input').forEach(i=>i.classList.add((d.ok||[]).includes(i.id)?'ok':'bad'));
   if(q.k==='frac')document.querySelectorAll('#ans input').forEach(i=>{i.classList.remove('ok','bad');i.classList.add(d.simple?'ok':'bad')});
   if(d.sel)q.p.forEach((p,j)=>document.querySelectorAll(`[data-sel="${j}"]`).forEach(b=>{const o=q.opts[+b.dataset.k];if(o===p.a)b.classList.add('ok');else if(o===a['s'+j])b.classList.add('bad');}));
   if(d.yn)q.p.forEach((p,j)=>document.querySelectorAll(`[data-y="${j}"]`).forEach(b=>{if(+b.dataset.v===p.a)b.style.borderColor='var(--ok)';}));
+  if(d.cells)document.querySelectorAll('.cells [data-sh]').forEach(b=>{const v=+b.dataset.sh;if(q.ok.includes(v)&&!(a.sh||[]).includes(v))b.classList.add('can');else if((a.sh||[]).includes(v))b.classList.add(q.ok.includes(v)?'ok':'bad');});
   if(d.ord)document.querySelectorAll('.order li').forEach((li,i)=>li.classList.add(d.ord[i]?'ok':'bad'));
   const cls=sc>=q.m?'good':sc>0?'part':'no',title=sc>=q.m?'إجابة صحيحة':sc>0?'إجابة صحيحة جزئياً':'راجع الحل';
   let extra='';
