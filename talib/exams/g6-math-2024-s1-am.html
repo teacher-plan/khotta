@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>اختبار الرياضيات · السادس · ٢٠٢٤/٢٠٢٥</title>
+<meta name="description" content="امتحان الرياضيات للصف السادس، الفصل الدراسي الأول ٢٠٢٤/٢٠٢٥ بصيغة تفاعلية تُصحَّح فوراً.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@500;600;700;800&family=Harmattan:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="exam.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="brand" href="/" aria-label="خُطّة الطالب"><span class="lg">خ</span>خُطّة الطالب</a>
+    <span class="pill" id="meta"></span>
+  </header>
+  <div class="bar" aria-hidden="true"><i id="prog"></i></div>
+  <main id="app"></main>
+  <p class="note">الأسئلة منقولة من امتحان وزارة التربية والتعليم، والدرجات وفق نموذج الإجابة الرسمي.</p>
+</div>
+<div class="dock"><div class="in2" id="dock"></div></div>
+<script src="figs.js"></script>
+<script>
+
+const S='stroke="#1D2B4F" stroke-width="2.4" fill="none"';
+const G=KHF.grid,T=KHF.T,ar=KHF.ar;
+const sv=(w,h,body,lbl,width)=>`<svg viewBox="0 0 ${w} ${h}" width="${width||w}" role="img" aria-label="${lbl}" style="max-width:100%">${body}</svg>`;
+const SH={
+ rh:sv(60,70,`<polygon points="30,4 56,35 30,66 4,35" ${S}/>`,'معيّن',44),
+ tz:sv(90,50,`<polygon points="22,4 68,4 86,46 4,46" ${S}/>`,'شبه منحرف',66),
+ rc:sv(100,40,`<rect x="4" y="6" width="92" height="28" ${S}/>`,'مستطيل',72),
+ qd:sv(80,70,`<polygon points="6,16 74,4 74,66 6,66" ${S}/>`,'شكل رباعي',58)
+};
+const pt=(x,y)=>G({x0:-5,x1:5,y0:-5,y1:5,u:13,axes:true,shapes:(P)=>{const [a,b]=P(x,y).split(',');return `<circle cx="${a}" cy="${b}" r="5" fill="#C8452E"/>`}}).replace('class="fig"','class="fig" style="margin:0 auto;max-width:150px"');
+const mir=(c)=>G({x0:0,x1:7,y0:0,y1:7,u:16,shapes:(P)=>`<line x1="${P(0,0).split(',')[0]}" y1="${P(0,0).split(',')[1]}" x2="${P(7,7).split(',')[0]}" y2="${P(7,7).split(',')[1]}" stroke="#1D2B4F" stroke-width="2" stroke-dasharray="6 4"/><polygon points="${P(3,3)} ${P(5,5)} ${P(5,2)}" fill="#fff" stroke="#1D2B4F" stroke-width="2.6"/>${c?`<polygon points="${P(3,3)} ${P(5,5)} ${P(c[0],c[1])}" fill="#1f3c9e" fill-opacity=".85" stroke="#1D2B4F" stroke-width="2.6"/>`:''}`}).replace('class="fig"',c?'class="fig" style="margin:0 auto;max-width:140px"':'class="fig"');
+const hexP=(cx,cy,r)=>Array.from({length:6},(_,i)=>{const a=Math.PI/3*i;return `${cx+r*Math.cos(a)},${cy+r*Math.sin(a)}`}).join(' ');
+const NET=[
+ sv(120,120,`<rect x="42" y="42" width="36" height="36" ${S}/><polygon points="42,42 78,42 60,8" ${S}/><polygon points="42,78 78,78 60,112" ${S}/><polygon points="42,42 42,78 8,60" ${S}/><polygon points="78,42 78,78 112,60" ${S}/>`,'مربع وأربعة مثلثات',100),
+ sv(120,130,`${[0,1,2,3,4,5].map(i=>`<rect x="${12+i*16}" y="32" width="16" height="66" ${S}/>`).join('')}<polygon points="${hexP(52,18,14)}" ${S}/><polygon points="${hexP(52,112,14)}" ${S}/>`,'ستة مستطيلات وسداسيان',100),
+ sv(120,130,`<polygon points="${hexP(60,16,13)}" ${S}/>${[0,1,2].map(i=>`<rect x="${36+i*16}" y="30" width="16" height="22" ${S}/>`).join('')}<polygon points="${hexP(60,66,13)}" ${S}/>${[0,1,2].map(i=>`<rect x="${36+i*16}" y="80" width="16" height="22" ${S}/>`).join('')}`,'سداسيان ومربعات',100),
+ sv(120,120,`<polygon points="60,8 84,26 75,54 45,54 36,26" ${S}/>${[[45,54],[75,54]].map(()=>'').join('')}<polygon points="45,54 75,54 60,100" ${S}/><polygon points="36,26 45,54 10,80" ${S}/><polygon points="84,26 75,54 110,80" ${S}/><polygon points="45,54 10,80 30,104" ${S}/><polygon points="75,54 110,80 90,104" ${S}/>`,'مخمّس ومثلثات',100)
+];
+const F={
+ rect:G({x0:0,x1:7,y0:0,y1:6,u:26,shapes:(P)=>`<polygon points="${P(1,1)} ${P(5,1)} ${P(5,6)} ${P(1,6)}" fill="#c9c9c9" stroke="#1D2B4F" stroke-width="1.4"/>`}).replace(/ width="\d+"/,' width="200"'),
+ hiero:(()=>{const K='stroke="#1D2B4F" stroke-width="3" fill="none" stroke-linecap="round"';
+  const one=x=>`<line x1="${x}" y1="12" x2="${x}" y2="46" ${K}/>`;
+  const ten=x=>`<path d="M${x-10} 46 V26 a10 12 0 0 1 20 0 V46" ${K}/>`;
+  const hun=x=>`<path d="M${x} 30 m0 0 a3 3 0 1 1 3 3 a6 6 0 1 1 -8 -6 a10 10 0 1 1 13 11 a14 14 0 1 1 -18 -15" ${K}/>`;
+  const th=x=>`<path d="M${x} 46 V22" ${K}/><path d="M${x} 22 c-8 -2 -10 -10 -6 -14 c2 4 4 6 6 6 c2 0 4 -2 6 -6 c4 4 2 12 -6 14" ${K}/><path d="M${x-10} 46 h18" ${K}/>`;
+  const box=(f,l)=>`<span style="display:inline-flex;flex-direction:column;align-items:center;margin:0 8px"><svg viewBox="0 0 40 52" width="34" aria-hidden="true">${f(20)}</svg><b>${l}</b></span>`;
+  const seq=[th,hun,hun,hun,ten,one,one,one,one,one,one];let x=16;const body=seq.map(f=>{const w=(f===one?12:(f===hun?42:32));const g=f(x+w/2-6);x+=w;return g}).join('');
+  return `<div style="background:#fff;border:2px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:10px;font-family:Harmattan;font-size:18px"><b>رموز الأعداد الهيروغليفية:</b><div style="display:flex;justify-content:center;flex-wrap:wrap;direction:ltr;margin-top:4px">${box(one,'١')}${box(ten,'١٠')}${box(hun,'١٠٠')}${box(th,'١٠٠٠')}</div><svg viewBox="0 0 ${x+10} 52" width="${Math.min(330,(x+10)*1.1)}" role="img" aria-label="زهرة لوتس، ٣ لفائف، قوس، ٦ خطوط" style="display:block;margin:10px auto 0">${body}</svg></div>`})(),
+ venn:`<svg class="fig" viewBox="0 0 280 170" width="260" role="img" aria-label="مخطط فن: عوامل العدد ١٠ وعوامل العدد ١٥" font-family="Harmattan,sans-serif"><circle cx="110" cy="90" r="70" ${S}/><circle cx="170" cy="90" r="70" ${S}/><g font-size="15" font-weight="700" fill="#1D2B4F" text-anchor="middle"><text x="200" y="14">عوامل العدد ١٠</text><text x="80" y="14">عوامل العدد ١٥</text><text x="200" y="96" fill="#1f3c9e">(أ)</text><text x="140" y="96" fill="#1f3c9e">(ب)</text><text x="80" y="96" fill="#1f3c9e">(ج)</text><text x="262" y="160" fill="#1f3c9e">(د)</text></g></svg>`,
+ sack:`<p style="text-align:center;font-size:44px;margin:6px 0">🛍️ <span style="font-family:Harmattan;font-size:24px;font-weight:700">طحين ٥ كغم</span></p>`,
+ mult:`<div style="display:grid;justify-content:center;margin:10px 0;font-family:Harmattan;font-size:28px;font-weight:700;text-align:right"><div><bdo dir="ltr">▢ ٫ ٠ ▢</bdo></div><div><bdo dir="ltr">× ٥</bdo></div><div style="border-top:2px solid #1D2B4F"><bdo dir="ltr">٥٫٢٥</bdo></div></div>`,
+ grid:`<table class="yn" style="max-width:300px;margin:12px auto;direction:ltr"><tr><th>×</th><th>٥</th><th>٤٠</th><th>٢٠٠</th></tr><tr><th>٢</th><td>١٠</td><td>٨٠</td><td>٤٠٠</td></tr><tr><th>١٠</th><td>٥٠</td><td>٤٠٠</td><td>٢٠٠٠</td></tr></table>`,
+ prism:sv(200,100,`<polygon points="${hexP(30,55,22)}" ${S}/><polygon points="${hexP(170,40,22)}" ${S}/>${[0,1,2,3,4,5].map(i=>{const a=Math.PI/3*i;return `<line x1="${30+22*Math.cos(a)}" y1="${55+22*Math.sin(a)}" x2="${170+22*Math.cos(a)}" y2="${40+22*Math.sin(a)}" stroke="#1D2B4F" stroke-width="2" ${i>3||i==0?'stroke-dasharray="5 4"':''}/>`}).join('')}`,'منشور سداسي',200).replace('<svg','<svg class="fig"'),
+ nl:`<svg class="fig" viewBox="0 0 340 110" width="330" role="img" aria-label="خط أعداد عليه الصفر والعددان أ و ب" font-family="Harmattan,sans-serif"><line x1="10" y1="80" x2="330" y2="80" stroke="#1D2B4F" stroke-width="2.4"/><path d="M10 80 l10 -6 v12z M330 80 l-10 -6 v12z" fill="#1D2B4F"/>${Array.from({length:15},(_,i)=>`<line x1="${30+i*20}" y1="${i==9?68:72}" x2="${30+i*20}" y2="80" stroke="#1D2B4F" stroke-width="${i==9?3:2}"/>`).join('')}<text x="210" y="100" font-size="15" text-anchor="middle" font-weight="700">٠</text><rect x="234" y="14" width="32" height="30" fill="#fff" stroke="#1D2B4F" stroke-width="2"/><text x="250" y="35" font-size="18" text-anchor="middle" font-weight="700">أ</text><line x1="250" y1="44" x2="250" y2="70" stroke="#1D2B4F" stroke-width="2"/><rect x="114" y="14" width="32" height="30" fill="#fff" stroke="#1D2B4F" stroke-width="2"/><text x="130" y="35" font-size="18" text-anchor="middle" font-weight="700">ب</text><line x1="130" y1="44" x2="130" y2="70" stroke="#1D2B4F" stroke-width="2"/></svg>`,
+ talk:(t)=>`<div style="background:#fff;border:2px solid var(--line);border-radius:18px;padding:10px 16px;margin-top:10px;font-family:Harmattan;font-size:20px;font-weight:600">${t}</div>`
+};
+const cmp=['أكبر من','أصغر من','يساوي'];
+const Q=[
+{m:1,t:'<strong>حوّط</strong> القيمة المكانية للرقم ٣ في العدد ٧٤٥٣٦',k:'mc',o:['٣٠','٣٠٠','٣٠٠٠','٣٠٠٠٠'],a:0,s:['في العدد ٧٤٥٣٦ الرقم ٣ في منزلة العشرات','قيمته المكانية = ٣ × ١٠ = ٣٠']},
+{m:2,t:'<strong>استخدم</strong> أحد الرموز (&lt; أو &gt;) لتكون العبارات الآتية صحيحة:',k:'sels',each:1,opts:cmp.slice(0,2),p:[{l:'١٢١٢٢ ……… ١٢١١٢',a:'أكبر من'},{l:'٧٨٠٧٨ ……… ٧٨٠٨٧',a:'أصغر من'}],s:['١٢١٢٢ و١٢١١٢: نقارن منزلة العشرات ٢ أكبر من ١ ← ١٢١٢٢ أكبر','٧٨٠٧٨ و٧٨٠٨٧: نقارن منزلة العشرات ٧ أصغر من ٨ ← ٧٨٠٧٨ أصغر'],per:'يُعطى الطالب درجة لكل إجابة صحيحة'},
+{m:2,t:'<strong>أكمل</strong> الجمل العددية الآتية لتكون صحيحة:',k:'nums',p:[{l:'٣٥ × ١٠٠ =',a:3500},{l:'▢ ÷ ١٠ = ٤٥٠ ← ▢ =',a:4500}],s:['٣٥ × ١٠٠ = ٣٥٠٠ (نضيف صفرين)','▢ = ٤٥٠ × ١٠ = ٤٥٠٠'],per:'درجة لكل إجابة صحيحة'},
+{m:2,t:'خيط طوله ٤٫١ أمتار. <strong>اكتب</strong> طوله حسب وحدات القياس الآتية:',k:'nums',p:[{l:'بوحدة السنتيمتر =',a:410},{l:'بوحدة المليمتر =',a:4100}],s:['١ م = ١٠٠ سم ← ٤٫١ × ١٠٠ = ٤١٠ سم','١ م = ١٠٠٠ ملم ← ٤٫١ × ١٠٠٠ = ٤١٠٠ ملم'],per:'درجة لكل إجابة صحيحة'},
+{m:1,t:'<strong>حوّط</strong> مساحة المستطيل المظلل المرسوم على لوحة المربعات (بالوحدة المربعة)',f:F.rect,k:'mc',o:['١٨','٢٠','٢٦','٤٢'],a:1,s:['طول المستطيل ٥ مربعات وعرضه ٤ مربعات','المساحة = ٥ × ٤ = ٢٠ وحدة مربعة']},
+{m:1,t:'<strong>صل</strong> كل تعريف في العمود الأول بالشكل المناسب في العمود الثاني:',k:'sels',opts:[SH.rh,SH.tz,SH.rc,SH.qd],p:[{l:'مضلع رباعي فيه كل ضلعين متقابلين متوازيان، وكل زواياه قائمة ←',a:SH.rc},{l:'مضلع رباعي فيه كل ضلعين متقابلين متوازيان، وكل الأضلاع فيه متطابقة ←',a:SH.rh}],s:['كل زواياه قائمة وأضلاعه المتقابلة متوازية ← المستطيل','كل أضلاعه متطابقة وأضلاعه المتقابلة متوازية ← المعيّن'],per:'درجة إذا كانت المزاوجة للتعريفين معاً صحيحة'},
+{m:1,t:'<strong>أكمل</strong> المتتالية العددية الآتية:',f:'<p class="math" style="text-align:center">٧ ، ١١ ، ١٥ ، ▢ ، ▢</p>',k:'nums',tiers:[0,0,1],p:[{l:'الحد الرابع =',a:19},{l:'الحد الخامس =',a:23}],s:['المتتالية تزيد ٤ كل مرة','١٥ + ٤ = ١٩ ، ١٩ + ٤ = ٢٣'],per:'درجة في حالة الإجابتين صحيحتين فقط'},
+{m:1,t:'يمثل الشكل المجاور الأعداد الهيروغليفية. <strong>اكتب</strong> العدد الذي تمثله الرموز الآتية:',f:F.hiero,k:'nums',p:[{l:'العدد =',a:1316}],s:['زهرة لوتس واحدة = ١٠٠٠','٣ لفائف = ٣٠٠ ، قوس واحد = ١٠ ، ٦ خطوط = ٦','العدد = ١٠٠٠ + ٣٠٠ + ١٠ + ٦ = ١٣١٦']},
+{m:1,t:'<strong>حدد</strong> موضع النقطة (−٢ ، ٣) على الشبكة. <span style="font-size:19px;color:var(--ink2)">(اختر الشبكة الصحيحة)</span>',k:'mc',o:[pt(-2,3),pt(3,-2),pt(2,3),pt(-3,2)],a:0,s:['الإحداثي الأول (−٢): نتحرك وحدتين إلى اليسار','الإحداثي الثاني (٣): ثم ٣ وحدات إلى الأعلى']},
+{m:1,t:'<strong>صل</strong> بين كل عبارة في العمود الأول بالعدد المناسب في العمود الثاني:',k:'sels',opts:['١٦','٢٣','٣٧','٤٥','٥٩'],p:[{l:'عدد مضاعف للعدد ٢ ←',a:'١٦'},{l:'عدد مضاعف للعدد ٥ ←',a:'٤٥'}],s:['مضاعفات ٢ آحادها زوجي ← ١٦','مضاعفات ٥ آحادها ٠ أو ٥ ← ٤٥'],per:'درجة إذا كانت المزاوجة للعبارتين معاً صحيحة'},
+{m:1,t:'<strong>اكتب</strong> العدد ٣ في المكان الصحيح في مخطط فِن.',f:F.venn,k:'mc',one:1,o:['(أ) عوامل العدد ١٠ فقط','(ب) الجزء المشترك','(ج) عوامل العدد ١٥ فقط','(د) خارج الدائرتين'],a:2,s:['١٥ ÷ ٣ = ٥ ← ٣ من عوامل ١٥','١٠ لا تقبل القسمة على ٣ ← ٣ ليس من عوامل ١٠','إذن ٣ في منطقة عوامل ١٥ فقط']},
+{m:1,t:'<strong>حوّط</strong> العدد الذي يقبل القسمة على ٤ بدون باقٍ',k:'mc',o:['١٤','١٨','٢٢','٢٨'],a:3,s:['٢٨ ÷ ٤ = ٧ بدون باقٍ','١٤ و١٨ و٢٢ يبقى منها ٢ عند القسمة على ٤']},
+{m:1,t:'<strong>أكمل</strong> العملية الحسابية الآتية بوضع عددين فرديين متتاليين لتكون صحيحة: ▢ + ▢ = ٢٤',k:'nums',any:1,all:1,p:[{l:'العدد الأول =',a:11},{l:'العدد الثاني =',a:13}],s:['٢٤ ÷ ٢ = ١٢ ، والعددان الفرديان المتتاليان حول ١٢ هما ١١ و١٣','١١ + ١٣ = ٢٤']},
+{m:1,t:'<strong>ضع علامة (✓)</strong> في المربع الصحيح بجانب كل عبارة.',k:'yn',cols:['صواب','خطأ'],p:[{l:'الهرم الرباعي له ٨ حواف و٥ رؤوس.',a:1},{l:'المكعب له ٦ أوجه غير متطابقة.',a:0}],s:['الهرم الرباعي: ٤ حواف للقاعدة + ٤ جانبية = ٨ حواف، و٤ رؤوس للقاعدة + القمة = ٥ ← صواب','المكعب له ٦ أوجه متطابقة (مربعات) ← خطأ'],per:'درجة إذا أجاب إجابة صحيحة على العبارتين معاً'},
+{m:1,t:'<strong>اكتب</strong> العدد الصحيح لتكون العبارة صحيحة:',k:'nums',p:[{l:'▢ ÷ ١٢ = ٣ والباقي ٤ ← ▢ =',a:40}],s:['المقسوم = المقسوم عليه × الناتج + الباقي','= ١٢ × ٣ + ٤ = ٤٠']},
+{m:2,t:'لدى فارس حبلان، الحبل الأول طوله ٧٫٣ أمتار والحبل الثاني طوله ٢٫٨ أمتار. <strong>احسب</strong> إجمالي طول الحبلين.',k:'nums',p:[{l:'الإجابة =',a:10.1,u:'أمتار'}],s:['الإجمالي = ٧٫٣ + ٢٫٨','= ١٠٫١ أمتار'],per:'في الورقي: درجة لكتابة عملية الجمع، ودرجة للناتج'},
+{m:2,t:'تبدأ فاطمة ممارسة الرياضة يومياً في الساعة ٨:٢٠ مساءً، وتنتهي الساعة ١٠:٤٠ مساءً. <strong>اكتب</strong> المدة التي تستغرقها فاطمة في ممارسة الرياضة بالساعات والدقائق.',k:'nums',tiers:[0,1,2],p:[{l:'',a:2,u:'ساعة و'},{l:'',a:20,u:'دقيقة'}],s:['من ٨:٢٠ إلى ١٠:٢٠ ساعتان','من ١٠:٢٠ إلى ١٠:٤٠ عشرون دقيقة','المدة = ٢ ساعة و٢٠ دقيقة (١٤٠ دقيقة)'],per:'درجتان للإجابة الصحيحة، ودرجة إذا أجاب على إحدى الإجابتين بشكل صحيح'},
+{m:1,t:'<strong>حوّط</strong> العدد الذي إذا ضربناه في ٥٠ نحصل على ٢٥٠٠٠',k:'mc',o:['٥٠','٥٠٠','٥٠٠٠','٥٠٠٠٠'],a:1,s:['٢٥٠٠٠ ÷ ٥٠ = ٥٠٠','للتحقق: ٥٠٠ × ٥٠ = ٢٥٠٠٠']},
+{m:2,t:'استخدمت سعاد ١٫٥ كغم من كيس الطحين الموضح في الشكل المجاور لإعداد طبق من الحلويات. <strong>احسب</strong> عدد الكيلوغرامات المتبقية في الكيس.',f:F.sack,k:'nums',p:[{l:'الإجابة =',a:3.5,u:'كغم'}],s:['المتبقي = ٥ − ١٫٥','= ٣٫٥ كغم'],per:'في الورقي: درجة لكتابة عملية الطرح، ودرجة للناتج'},
+{m:1,t:'<strong>اعكس</strong> الشكل الآتي حول خط المرآة. <span style="font-size:19px;color:var(--ink2)">(اختر الرسم الصحيح)</span>',f:mir(null),k:'mc',o:[mir([2,5]),mir([6,3]),mir([5,6]),mir([1,4])],a:0,s:['النقطتان الواقعتان على خط المرآة تبقيان في مكانهما','الرأس الثالث (٥ ، ٢) ينعكس إلى (٢ ، ٥): المسافة نفسها من خط المرآة في الجهة الأخرى']},
+{m:1,t:'مستخدماً العملية الحسابية ٣٥ × ١٨ = ٦٣٠، <strong>أوجد</strong> ناتج ٧٠ × ٩',k:'nums',p:[{l:'٧٠ × ٩ =',a:630}],s:['٧٠ = ٣٥ × ٢ ، ٩ = ١٨ ÷ ٢','الضرب في ٢ والقسمة على ٢ لا يغيّران الناتج ← ٧٠ × ٩ = ٦٣٠']},
+{m:1,t:'<strong>اكتب</strong> العدد الذي تحتاج إضافته إلى ٠٫٧٦ حتى يصبح الناتج ١',k:'nums',p:[{l:'الإجابة =',a:0.24}],s:['١ − ٠٫٧٦ = ٠٫٢٤']},
+{m:1,t:'<strong>أكمل</strong> الاستراتيجية الحسابية الآتية بوضع العدد الصحيح لتكون العبارة صحيحة:',k:'nums',p:[{l:'٤١٥٦ + ١٩٧ = ٤١٥٦ + ▢ − ٣ ← ▢ =',a:200}],s:['١٩٧ = ٢٠٠ − ٣','نضيف ٢٠٠ ثم نطرح ٣']},
+{m:1,t:'يزيد العدد ٢٫٥ عن العدد المطلوب بمقدار ١٠ مرات. <strong>اكتب</strong> العدد المطلوب.',k:'nums',p:[{l:'الإجابة =',a:0.25}],s:['العدد المطلوب = ٢٫٥ ÷ ١٠','= ٠٫٢٥']},
+{m:1,t:'<strong>أكمل</strong> العملية الحسابية الآتية برقم في كل ▢ لتكون صحيحة:',f:F.mult,k:'nums',tiers:[0,0,1],p:[{l:'رقم الآحاد (المربع الأيسر) =',a:1},{l:'رقم الأجزاء من مئة (المربع الأيمن) =',a:5}],s:['٥٫٢٥ ÷ ٥ = ١٫٠٥','العدد ١٫٠٥: الآحاد ١ والأجزاء من مئة ٥'],per:'درجة في حالة الإجابتين صحيحتين فقط'},
+{m:1,t:'مستخدماً طريقة شبكة الضرب المجاورة، <strong>أوجد</strong> ناتج ٢٤٥ × ١٢',f:F.grid,k:'nums',p:[{l:'٢٤٥ × ١٢ =',a:2940}],s:['نجمع نواتج الشبكة: ٤٠٠ + ٨٠ + ١٠ = ٤٩٠','٢٠٠٠ + ٤٠٠ + ٥٠ = ٢٤٥٠','٤٩٠ + ٢٤٥٠ = ٢٩٤٠']},
+{m:2,t:'يقول عمار: <strong>اكتب</strong> العددين الأوليين اللذين يتحدث عنهما.',f:F.talk('هناك عددان أوليان يقعان بين ١٠ و٢٠ ومجموعهما ٢٨'),k:'nums',any:1,p:[{l:'العدد الأول =',a:11},{l:'العدد الثاني =',a:17}],s:['الأعداد الأولية بين ١٠ و٢٠: ١١ ، ١٣ ، ١٧ ، ١٩','١١ + ١٧ = ٢٨ ← العددان ١١ و١٧'],per:'درجة لكل إجابة صحيحة'},
+{m:1,t:'<strong>حوّط</strong> الشبكة المناسبة للشكل الثلاثي الأبعاد المجاور.',f:F.prism,k:'mc',o:NET,a:1,s:['الشكل منشور سداسي: قاعدتان سداسيتان و٦ أوجه جانبية مستطيلة','الشبكة الصحيحة: ٦ مستطيلات متجاورة ومعها سداسيان']},
+{m:1,t:'<strong>ضع علامة (✓)</strong> في المربع الصحيح بجانب كل عبارة.',k:'yn',cols:['صواب','خطأ'],p:[{l:'العدد ٩٩٧٠ أقرب إلى ١٠٠٠٠ من العدد ١٠٠٧٠',a:1},{l:'العدد ٩٤٩ أقرب إلى ١٠٠٠ من العدد ١٠٤٠',a:0}],s:['١٠٠٠٠ − ٩٩٧٠ = ٣٠ ، ١٠٠٧٠ − ١٠٠٠٠ = ٧٠ ← ٩٩٧٠ أقرب (صواب)','١٠٠٠ − ٩٤٩ = ٥١ ، ١٠٤٠ − ١٠٠٠ = ٤٠ ← ١٠٤٠ أقرب (خطأ)'],per:'درجة إذا أجاب إجابة صحيحة على العبارتين معاً'},
+{m:1,t:'عند تقريب عدد ما إلى أقرب جزء من ١٠، فإن العدد الناتج هو ١٢٫٨. <strong>اكتب</strong> أكبر عدد يمكن تكوينه، ويتضمن منزلتين عشريتين.',k:'nums',p:[{l:'الإجابة =',a:12.84}],s:['الأعداد ذات المنزلتين التي تُقرَّب إلى ١٢٫٨ من ١٢٫٧٥ إلى ١٢٫٨٤','أكبرها ١٢٫٨٤ (لأن ١٢٫٨٥ يُقرَّب إلى ١٢٫٩)']},
+{m:1,t:'فيما يلي جزء من خط أعداد. الفرق بين العددين أ ، ب هو ١٤. <strong>اكتب</strong> قيمة ب.',f:F.nl,k:'nums',p:[{l:'ب =',a:-10,neg:1}],s:['بين أ و ب ٧ أقسام، والفرق ١٤ ← كل قسم = ٢','ب على بعد ٥ أقسام يسار الصفر ← ب = −١٠']},
+{m:1,t:'يفكر أسعد في عدد ما. <strong>اكتب</strong> العدد الذي يفكر فيه.',f:F.talk('أكبر من ٤٠ وأصغر من ٧٠، ومضاعف مشترك للعددين ٨ و١٢'),k:'nums',p:[{l:'العدد =',a:48}],s:['المضاعفات المشتركة لـ ٨ و١٢: ٢٤ ، ٤٨ ، ٧٢ …','الوحيد بين ٤٠ و٧٠ هو ٤٨']},
+{m:1,t:'تقول ليلى أن العدد ٥٤ هو عدد أقل من ٨٠ ومجموع أرقامه ٩ وهو من مضاعفات العدد ٥. هل ليلى على صواب؟ فسّر إجابتك.',k:'mc',one:1,o:['لا، لأن العدد ٥٤ ليس من مضاعفات العدد ٥','نعم، لأن ٥ + ٤ = ٩ و٥٤ أقل من ٨٠','لا، لأن مجموع أرقام ٥٤ ليس ٩','لا، لأن ٥٤ أكبر من ٨٠'],a:0,s:['٥٤ أقل من ٨٠ ✓ ، ٥ + ٤ = ٩ ✓','مضاعفات ٥ آحادها ٠ أو ٥، وآحاد ٥٤ هو ٤ ✗ ← ليلى ليست على صواب']}
+];
+window.EXAM={id:'g6m-24am',h1:'امتحان <em>الرياضيات</em><br>للصف السادس',sub:'الفصل الدراسي الأول · الدور الأول<br>العام الدراسي ٢٠٢٤ / ٢٠٢٥',mins:90,Q};
+
+</script>
+<script src="exam.js"></script>
+</body>
+</html>

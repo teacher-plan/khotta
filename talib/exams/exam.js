@@ -117,7 +117,7 @@ function grade(q,a){
   if(q.k==='mc')return [a.v===q.a?q.m:0,{}];
   if(q.k==='nums'){
     if(q.any){const got=q.p.map((p,j)=>num(a['n'+j])),used=[];let hit=0;q.p.forEach(p=>{const k=got.findIndex((g,i)=>!used.includes(i)&&eq(g,p.a));if(k>=0){hit++;used.push(k);}});
-      return [hit*q.m/q.p.length,{ok:used.map(i=>'n'+i)}];}
+      return [q.all?(hit===q.p.length?q.m:0):hit*q.m/q.p.length,{ok:used.map(i=>'n'+i)}];}
     const res=q.p.map((p,j)=>Math.abs(num(a['n'+j])-p.a)<=(p.tol||1e-9)),per=q.p.map(p=>p.m!=null?p.m:q.m/q.p.length);
     let sc=q.tiers?q.tiers[res.filter(Boolean).length]:res.reduce((s,r,j)=>s+(r?per[j]:0),0);
     if(q.steps&&res[res.length-1])sc=Math.max(sc,q.steps);
