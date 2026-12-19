@@ -4434,10 +4434,37 @@ async function paLoad(d){
   document.querySelectorAll('.pa-seg button').forEach(b=>b.classList.toggle('on',+b.dataset.d===PA.d));
   const box=document.getElementById('pa-body');if(!box)return;
   if(!PA.data)box.innerHTML='<div class="pa-card pa-load">يجري التحميل</div>';else box.style.opacity=.5;
-  const{data,error}=await sb.rpc('admin_platform_analytics',{p_days:PA.d});
+  const[{data,error},tx]=await Promise.all([sb.rpc('admin_platform_analytics',{p_days:PA.d}),paTalibLoad(PA.d)]);
+  PA.talib=tx;
   box.style.opacity='';
   if(error||!data){box.innerHTML='<div class="pa-card pa-load">تعذّر التحميل'+(error?': '+escHtml(error.message):'')+'</div>';return;}
   PA.data=data;PA.lim=25;paRender();
+}
+// ══ خُطّة الطالب: زيارات الاختبارات التفاعلية (١٩ ديسمبر) ══
+// من page_views: الفهرس 'talib-exams' وكل امتحان 'talib-exam:<id>'. الإجمالي يشمل أي امتحانٍ يُضاف لاحقاً.
+const TX_PG=[['talib-exams','صفحة الاختبارات (الفهرس)'],['talib-exam:g5m-24am','الصف الخامس · صباحي'],['talib-exam:g6m-24am','الصف السادس'],
+  ['talib-exam:g7m-24am','الصف السابع · صباحي'],['talib-exam:g8m-24am','الصف الثامن · صباحي'],['talib-exam:g9m-24am','الصف التاسع · صباحي'],['talib-exam:g9m-24pm','الصف التاسع · مسائي']];
+async function paTalibLoad(d){
+  try{
+    const now=Date.now(),since=new Date(now-d*864e5).toISOString(),prev=new Date(now-2*d*864e5).toISOString();
+    const day=new Date();day.setHours(0,0,0,0);
+    const q=()=>sb.from('page_views').select('id',{count:'exact',head:true}),sec=()=>q().like('page','talib-exam%');
+    const r=await Promise.all([sec(),sec().gte('created_at',since),sec().gte('created_at',prev).lt('created_at',since),sec().gte('created_at',day.toISOString()),
+      ...TX_PG.map(([p])=>q().eq('page',p).gte('created_at',since))]);
+    if(r.some(x=>x.error))return null;
+    const c=r.map(x=>x.count||0);
+    return{all:c[0],cur:c[1],prev:c[2],today:c[3],pages:TX_PG.map(([p,l],i)=>({p,l,n:c[4+i]}))};
+  }catch(e){return null;}
+}
+function paTalibCard(per){
+  const X=PA.talib;if(!X)return '';
+  const known=X.pages.reduce((a,x)=>a+x.n,0),pg=[...X.pages];
+  if(X.cur>known)pg.push({l:'اختبارات أخرى',n:X.cur-known});
+  const mx=Math.max(1,...pg.map(x=>x.n));
+  return `<div class="pa-card"><h3>خُطّة الطالب: الاختبارات التفاعلية</h3><p class="pa-sub">زيارات talib.khotati.com/exams ${per}. تُعدّ الزيارة مرة واحدة لكل صفحة في الجلسة.</p>
+    <div class="pa-prod" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div><b>${paN(X.cur)}</b><span>زيارة ${per}</span></div><div><b>${paN(X.today)}</b><span>زيارة اليوم</span></div><div><b>${paN(X.all)}</b><span>منذ إطلاق العدّاد</span></div></div>
+    <div style="margin:10px 0 14px">${paDelta(X.cur,X.prev)}</div>
+    <div class="pa-fun">${pg.map(x=>`<div class="pa-fs${x.n/mx<.45?' lo':''}"><i style="width:${Math.max(3,x.n/mx*100)}%"></i><div><span>${escHtml(x.l)}</span><span>${paN(x.n)}</span></div></div>`).join('')}</div></div>`;
 }
 const PA_ST={a:['نشط','#3E8E4A'],w:['فاتر','#D4972A'],o:['غائب','#C0533A'],x:['انتهى اشتراكه','#8C7F6C'],n:['لم يدخل','#C9BDA8']};
 const PA_IC={plan:'M4 4h16v4H4zM4 10h10v10H4zM16 10h4v10h-4z',yawmi:'M7 2v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2V2h-2v2H9V2zm-2 8h14v10H5z',
@@ -4509,6 +4536,7 @@ function paRender(){
       <span class="pa-mr">${paRing(pc,44,5,'#C15A34','#F0E9DC')}<b>${paN(Math.round(pc*100))}٪</b></span></div>
       <div><div class="n">${escHtml(PA_FEAT[r.f]||r.f)}</div><div class="m">${paN(r.u)} معلّماً · ${paN(r.n)} مرّة</div></div></div>`;}).join('')
     +'</div></div>';
+  h+=paTalibCard(per);
   // ٤) إيقاع الأسبوع + الذكاء الاصطناعي
   const H=Array.from({length:7},()=>Array(24).fill(0));(D.heat||[]).forEach(x=>{H[x.w][x.h]=x.u;});
   const hm=Math.max(1,...H.flat()),hrs=[...Array(19)].map((_,i)=>i+5);
