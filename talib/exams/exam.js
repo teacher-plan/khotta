@@ -52,8 +52,30 @@ let st={i:-1,ans:{},score:{},checked:{}};
 try{const sv=JSON.parse(localStorage.getItem(KEY)||'null');if(sv&&sv.ans)st=sv;}catch(_){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st));}catch(_){}};
 
+// ═════ مؤقّت الوقت الحقيقي للامتحان (يبدأ عند «ابدأ الاختبار» ويُحفظ مع الحل) ═════
+const LIM=(EX.mins||90)*60000;let TI=null;
+const left=()=>st.t0?Math.max(0,LIM-(Date.now()-st.t0)):LIM;
+const clock=ms=>{const t=Math.ceil(ms/1000),h=Math.floor(t/3600),m=Math.floor(t%3600/60),x=t%60;return ar((h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0'));};
+function tick(){
+  const el=$('#timer');if(!el)return;
+  const on=st.t0&&!st.end&&st.i>=0&&st.i<Q.length;
+  el.hidden=!st.t0;
+  if(!st.t0)return;
+  const l=st.end?Math.max(0,LIM-(st.end-st.t0)):left();
+  el.classList.toggle('warn',!st.end&&l<=5*60000);
+  el.classList.toggle('done',!!st.end);
+  const ck=ms=>'<bdi dir="ltr">'+clock(ms)+'</bdi>';
+  el.querySelector('b').innerHTML=st.end?(l>0?'الوقت المستغرق '+ck(st.end-st.t0):'انتهى الوقت'):ck(l);
+  el.querySelector('i').style.width=(l/LIM*100)+'%';
+  if(on&&l<=0){st.end=st.t0+LIM;save();go(Q.length);}
+}
+function startTimer(){if(!st.t0){st.t0=Date.now();save();}if(!TI)TI=setInterval(tick,1000);tick();}
+(function(){const t=document.createElement('div');t.id='timer';t.className='timer';t.hidden=true;t.setAttribute('role','timer');t.setAttribute('aria-live','off');
+  t.innerHTML='<span class="ic" aria-hidden="true">⏱</span><b></b><span class="tl">من '+ar(EX.mins||90)+' دقيقة</span><i></i>';
+  const h=document.querySelector('header');h.parentNode.insertBefore(t,h.nextSibling);})();
+
 function render(){
-  const app=$('#app'),dock=$('#dock');
+  const app=$('#app'),dock=$('#dock');tick();
   $('#prog').style.width=(st.i<0?0:st.i>=Q.length?100:(st.i/Q.length*100))+'%';
   if(st.i<0){
     $('#meta').textContent=ar(TOTAL)+' درجة';
@@ -63,7 +85,7 @@ function render(){
       <div class="facts"><div><b>${ar(Q.length)}</b><span>مفردة</span></div><div><b>${ar(TOTAL)}</b><span>درجة</span></div><div><b>${ar(EX.mins||90)}</b><span>دقيقة</span></div></div>
       <p>أجب عن كل سؤال ثم اضغط <b>تحقّق</b>؛ ستعرف درجتك فوراً مع خطوات الحل من نموذج الإجابة.${EX.calc?' يُسمح باستخدام الآلة الحاسبة.':''}</p></section>`;
     dock.innerHTML=`<button class="btn" id="go0">${any?'متابعة الاختبار':'ابدأ الاختبار'}</button>${any?'<button class="btn sec" id="rst">من جديد</button>':''}`;
-    $('#go0').onclick=()=>go(any?firstOpen():0);if(any)$('#rst').onclick=resetAll;
+    $('#go0').onclick=()=>{startTimer();go(any?firstOpen():0);};if(any)$('#rst').onclick=resetAll;
     return;}
   if(st.i>=Q.length)return renderEnd();
   const q=Q[st.i],n=st.i+1;
@@ -169,7 +191,9 @@ function showFb(q){
 function firstOpen(){for(let i=0;i<Q.length;i++)if(!st.checked[i])return i;return Q.length}
 function go(i){st.i=Math.max(-1,Math.min(Q.length,i));save();render();window.scrollTo({top:0,behavior:'smooth'});}
 function resetAll(){st={i:-1,ans:{},score:{},checked:{}};save();render();}
+if(st.t0&&!st.end)startTimer();
 function renderEnd(){
+  if(st.t0&&!st.end){st.end=Math.min(Date.now(),st.t0+LIM);save();}tick();
   $('#meta').textContent='النتيجة';
   const tot=Q.reduce((s,q,i)=>s+(st.score[i]||0),0),done=Object.keys(st.checked).length,pct=tot/TOTAL;
   const msg=pct>=.9?'ممتاز! أداء يستحق الفخر.':pct>=.75?'جيد جداً، راجع الأسئلة الملوّنة لتصل إلى الدرجة الكاملة.':pct>=.5?'جيد، وتستطيع أفضل. راجع خطوات حل الأسئلة الحمراء.':'لا بأس، ابدأ بمراجعة خطوات الحل لكل سؤال ثم أعد المحاولة.';
