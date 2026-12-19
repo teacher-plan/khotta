@@ -108,11 +108,13 @@ function body(q){
   if(q.k==='nums'){
     if(q.vec)return `<div class="row" style="justify-content:center"><span>المتجه</span><span style="font-size:60px;font-weight:300">(</span><div style="display:grid;gap:8px">${q.p.map((p,j)=>`<div style="display:flex;gap:6px">${inp('n'+j,1,A['n'+j])}</div>`).join('')}</div><span style="font-size:60px;font-weight:300">)</span></div><p style="text-align:center;color:var(--ink2);font-size:15px;margin:4px 0 0">الأعلى: الإزاحة الأفقية · الأسفل: الإزاحة الرأسية</p>`;
     if(q.line)return `<div class="row"><span>ص =</span>${inp('n0',0,A.n0)}<span>س +</span>${inp('n1',1,A.n1)}</div>`;
+    if(q.tpl)return `<div class="row tpl">${q.tpl.replace(/\{(\d)\}/g,(m,j)=>inp('n'+j,q.p[+j].neg,A['n'+j]))}</div>`;
     return q.p.map((p,j)=>`<div class="row"><label for="n${j}">${p.l}</label>${inp('n'+j,p.neg,A['n'+j])}${p.u?`<span>${p.u}</span>`:''}</div>`).join('');}
   if(q.k==='sels')return q.p.map((p,j)=>`<div class="srow"><div class="sl">${p.l}</div><div class="sopts" role="radiogroup">${q.opts.map((o,k)=>`<button class="sopt" data-sel="${j}" data-k="${k}" role="radio" aria-checked="${A['s'+j]===o}">${o}</button>`).join('')}</div></div>`).join('');
   if(q.k==='sets')return q.p.map((p,j)=>`<div class="set">${p.l} = { <span id="sv${j}">${(A['c'+j]||[]).slice().sort((a,b)=>a-b).map(ar).join(' ، ')||'…'}</span> }${chipsRow(j,q.vals||[1,2,3,4,5,6,7,8,9],A['c'+j])}</div>`).join('');
   if(q.k==='pick')return `<div class="set">${q.l} <span id="sv0">${(A.c0||[]).slice().sort((a,b)=>a-b).map(ar).join(' ، ')||'…'}</span>${chipsRow(0,q.vals||[1,2,3,4,5,6,7,8,9],A.c0)}</div>`;
   if(q.k==='yn'){const c=q.cols||['نعم','لا'];return `<table class="yn"><tr><th>العبارة</th><th>${c[0]}</th><th>${c[1]}</th></tr>${q.p.map((p,j)=>`<tr><td>${p.l}</td>${[1,0].map(v=>`<td><button class="chip" data-y="${j}" data-v="${v}" aria-pressed="${A['y'+j]===v}" aria-label="${v?c[0]:c[1]}">${A['y'+j]===v?'✓':''}</button></td>`).join('')}</tr>`).join('')}</table>`;}
+  if(q.k==='fracs')return q.p.map((p,j)=>`<div class="row"><span class="math">${p.l}</span><div style="display:grid;gap:6px;justify-items:center">${inp('f'+j+'a',0,A['f'+j+'a'])}<div style="height:3px;width:110px;background:var(--ink);border-radius:2px"></div>${inp('f'+j+'b',0,A['f'+j+'b'])}</div></div>`).join('');
   if(q.k==='frac')return `<div class="row" style="justify-content:center"><span>${q.pre||''}</span><div style="display:grid;gap:6px;justify-items:center">${inp('f0',0,A.f0)}<div style="height:3px;width:110px;background:var(--ink);border-radius:2px"></div>${inp('f1',0,A.f1)}</div></div>`;
   if(q.k==='order'){const ord=A.ord||shuffle(q.items.map((_,j)=>j));st.ans[st.i]=Object.assign(A,{ord});
     return `${q.hint?`<p style="margin:10px 0 0;color:var(--ink2);font-size:16px">${q.hint}</p>`:''}<ol class="order">${ord.map((j,pos)=>`<li><span class="n">${ar(pos+1)}</span><span>${q.items[j]}</span><span class="mv"><button data-up="${pos}" aria-label="أعلى">▲</button><button data-dn="${pos}" aria-label="أسفل">▼</button></span></li>`).join('')}</ol>`;}
@@ -148,8 +150,9 @@ function grade(q,a){
   if(q.k==='sets'){const r=q.p.map((p,j)=>{const s=(a['c'+j]||[]).slice().sort((x,y)=>x-y),w=p.a.slice().sort((x,y)=>x-y);return s.length===w.length&&s.every((v,i)=>v===w[i]);});return [r.filter(Boolean).length*q.m/q.p.length,{sets:r}];}
   if(q.k==='pick'){const s=a.c0||[],good=s.filter(v=>q.a.includes(v)).length,bad=s.length-good;return [Math.max(0,Math.min(q.m,(good-bad)*q.m/q.a.length)),{}];}
   if(q.k==='yn'){const r=q.p.map((p,j)=>a['y'+j]===p.a);if(q.tiers)return [q.tiers[r.filter(Boolean).length],{yn:r}];return [q.each?r.filter(Boolean).length*q.m/q.p.length:(r.every(Boolean)?q.m:0),{yn:r}];}
+  if(q.k==='fracs'){const r=q.p.map((p,j)=>{const n=num(a['f'+j+'a']),d=num(a['f'+j+'b']);return Number.isInteger(n)&&Number.isInteger(d)&&d>0&&n*p.a[1]===d*p.a[0];});return [r.filter(Boolean).length*q.m/q.p.length,{fr:r}];}
   if(q.k==='frac'){const n=num(a.f0),d=num(a.f1),ok=Number.isInteger(n)&&Number.isInteger(d)&&d>0&&n*q.a[1]===d*q.a[0],simple=ok&&(q.eqOk||n===q.a[0]);return [simple?q.m:ok?(q.partial??q.m-1):0,{frac:ok,simple}];}
-  if(q.k==='order'){const o=a.ord||[],r=o.map((v,i)=>v===i),k=r.filter(Boolean).length;return [k===o.length?q.m:(q.full?0:(k>=2?1:0)),{ord:r}];}
+  if(q.k==='order'){const o=a.ord||[],r=o.map((v,i)=>v===i),k=r.filter(Boolean).length;return [k===o.length?q.m:(q.full?0:(k>=(q.part||2)?1:0)),{ord:r}];}
   if(q.k==='mix'){const c=eq(num(a.n0),q.parts[0].p[0].a)&&eq(num(a.n1),q.parts[0].p[1].a),f=a.v===q.parts[1].a;return [(c?q.parts[0].m:0)+(f?q.parts[1].m:0),{ok:c?['n0','n1']:[]}];}
   if(q.k==='shade'){const n=(a.sh||[]).length;return [n===q.a?q.m:0,{}];}
   return [0,{}];
@@ -162,6 +165,7 @@ function answered(q,a){
   if(q.k==='sets')return q.p.every((p,j)=>(a['c'+j]||[]).length);
   if(q.k==='pick')return (a.c0||[]).length;
   if(q.k==='yn')return q.p.every((p,j)=>a['y'+j]!=null);
+  if(q.k==='fracs')return q.p.every((p,j)=>filled('f'+j+'a')&&filled('f'+j+'b'));
   if(q.k==='frac')return filled('f0')&&filled('f1');
   if(q.k==='order')return true;
   if(q.k==='mix')return filled('n0')&&filled('n1')&&a.v!=null;
