@@ -546,7 +546,9 @@ const lsJ=(k,d)=>{try{return JSON.parse(ls.get(k)||'')||d;}catch(_){return d;}};
 /* ── الإعدادات (لكل جهاز) ── */
 const SDEF={write:'mid',rate:1,fs:'m',board:'paper',mode:'auto',cap:true,name:''};
 const S=Object.assign({},SDEF,lsJ('talib_set',{}));
-const HAND={slow:.1,mid:.17,fast:.3,instant:0};   // سرعة يد الكاتب بالبكسل لكل جزء من الثانية
+const HAND={slow:.1,mid:.17,fast:.3,instant:0};
+// FIT: مدّة الجملة المنطوقة (مللي ثانية)؛ إن وُجدت ضبط القلم سرعته ليبدأ معها وينتهي معها
+let FIT=0;   // سرعة يد الكاتب بالبكسل لكل جزء من الثانية
 function applyS(){
   $('player').dataset.board=S.board;
   document.documentElement.style.setProperty('--k',{s:.9,m:1,l:1.15,xl:1.3}[S.fs]||1);
@@ -855,6 +857,34 @@ const PRE=new Audio();PRE.preload='auto';PRE.muted=true;
 function speak(text,tok,i){const p=voiceUrl(i);voiceUrl(i+1).then(u=>{if(u&&PRE.src!==u)PRE.src=u;});let s0;const started=new Promise(r=>s0=r);const done=playUrl(p,text,tok,s0);done.started=started;return done;}
 function sayText(text,tok){if(!text)return Promise.resolve();return playUrl(ttsUrl(text,'t:'+text,{action:'tts',text}),text,tok);}
 
+/* ── الكتابة المتزامنة: لكل سطرٍ جملته، تبدأ الكتابة مع أول كلمة وتنتهي مع آخرها ── */
+const opUrl=t=>ttsUrl(t,'t:'+t,{action:'tts',text:t});
+function sayFit(text,tok){
+  let s0;const started=new Promise(r=>s0=r);
+  const done=playUrl(opUrl(text),text,tok,s0);
+  return {done,started:started.then(()=>{
+    const d=(!P.mute&&AUD.src&&AUD.src.startsWith('http')&&isFinite(AUD.duration)&&AUD.duration>0)?AUD.duration*1000/(AUD.playbackRate||1):estMs(text);
+    return d;})};
+}
+async function runSynced(st,tok,i){
+  const L=P.L;
+  [...st.ops,...((L.steps[i+1]||{}).ops||[])].forEach(o=>{if(o.say)opUrl(o.say);});
+  if(st.say){setCap(st.say);await sayFit(st.say,tok).done;if(tok!==P.tok)return;}
+  for(const op of st.ops){
+    if(tok!==P.tok)return;
+    if(!op.say){const el=drawOp(op,true);if(el)await writeIn(el,tok);continue;}
+    setCap(op.say);
+    const sp=sayFit(op.say,tok);
+    const d=await Promise.race([sp.started,sleep(5000).then(()=>estMs(op.say))]);
+    if(tok!==P.tok)return;
+    const el=drawOp(op,true);
+    FIT=Math.max(500,d*.94-120);
+    try{if(el)await writeIn(el,tok);}finally{FIT=0;}
+    await sp.done;if(tok!==P.tok)return;
+    await sleep(160);
+  }
+}
+
 /* ── تشغيل الخطوات ── */
 async function runStep(i,tok){
   const L=P.L,st=L.steps[i];P.i=i;P.await=false;renderProg();updCtl();
@@ -862,10 +892,11 @@ async function runStep(i,tok){
   if(st.ph&&(i===0||L.steps[i-1].ph!==st.ph)){
     const b=phaseBanner(st.ph,true);await writeIn(b,tok);if(tok!==P.tok)return;await sleep(200);
   }
-  setCap(st.say);
-  const spoken=st.say?speak(st.say,tok,i):Promise.resolve();
+  const syn=st.ops.some(o=>o.say);
+  if(!syn)setCap(st.say);
+  const spoken=syn?runSynced(st,tok,i):st.say?speak(st.say,tok,i):Promise.resolve();
   if(spoken.started)await Promise.race([spoken.started,sleep(5000)]);if(tok!==P.tok)return;
-  for(const op of st.ops){
+  for(const op of (syn?[]:st.ops)){
     if(tok!==P.tok)return;
     const el=drawOp(op,true);
     if(el)await writeIn(el,tok);
@@ -1041,7 +1072,7 @@ async function writeIn(el,tok){
   if(el._anim)return el._anim(tok);
   if(el.classList.contains('writing'))return penWrite(el,tok);
   if(reduce||!HAND[S.write])return;
-  const r=el.getBoundingClientRect(),ltr=el.classList.contains('w-ltr'),T=Math.max(400,r.width/HAND[S.write]);
+  const r=el.getBoundingClientRect(),ltr=el.classList.contains('w-ltr'),T=FIT>0?FIT:Math.max(400,r.width/HAND[S.write]);
   el.style.setProperty('--d',Math.round(T)+'ms');
   const y=r.top+Math.min(r.height*.72,r.height-6);
   penRun([{transform:penXY(ltr?r.left:r.right,y)},{transform:penXY(ltr?r.right:r.left,y+4)}],T);
@@ -1081,6 +1112,7 @@ async function penWrite(el,tok){
     for(let q=0;q<=n;q++){const s=q/n;t=r.t0+r.d*s;push(r.x1-r.wd*s,base+Math.sin(s*Math.PI*n*.9)*2.2,Math.sin(s*7)*3);}
     t=r.t0+r.d;
   });
+  if(FIT>0&&t>0){const k=FIT/t;kf.forEach(f=>f.t*=k);R.forEach(r=>{r.t0*=k;r.d*=k;});t=FIT;}
   const T=Math.max(1,t);
   const frames=kf.map(f=>({transform:f.transform,offset:Math.min(1,f.t/T)}));
   for(let i=1;i<frames.length;i++)if(frames[i].offset<frames[i-1].offset)frames[i].offset=frames[i-1].offset;
@@ -1246,15 +1278,20 @@ async function animFig(svg,groups,tok){
   const m=svg.getScreenCTM();if(!m){groups.forEach(show);return;}
   const scr=(x,y)=>{const p=new DOMPoint(x,y).matrixTransform(m);return[p.x,p.y];};
   const pxPer=m.a;
+  let sc=1;
+  if(FIT>0){let tot=0;for(const g of groups){if(g._move){tot+=1600*(.17/v)**.5+1020;continue;}
+      g.querySelectorAll('[data-draw]').forEach(p=>{let l=0;try{l=p.getTotalLength();}catch(_){}if(l)tot+=Math.max(220,l*pxPer/(v*1.15))+40;});
+      g.querySelectorAll('[data-lab]').forEach(l=>{try{tot+=Math.max(180,l.getBBox().width*pxPer/v);}catch(_){}});}
+    if(tot>0)sc=FIT/tot;}
   for(const g of groups){
     if(tok!==P.tok){groups.forEach(show);return;}
     if(g._move){
       const {gg,dx,dy,rot,cx,cy}=g._move;g.style.opacity=1;
-      const T=1600*(.17/v)**.5;
+      const T=1600*(.17/v)**.5*sc;
       const pen=$('pen');pen.classList.remove('on');
       gg.animate([{transform:'translate(0,0) rotate(0deg)',transformOrigin:`${cx}px ${cy}px`},{transform:`translate(${dx}px,${dy}px) rotate(${rot}deg)`,transformOrigin:`${cx}px ${cy}px`}],{duration:T,easing:'cubic-bezier(.45,.05,.3,1)',fill:'forwards'});
-      await sleep(T+500);
-      gg.animate([{opacity:1},{opacity:0}],{duration:500,fill:'forwards'});await sleep(520);
+      await sleep(T+500*sc);
+      gg.animate([{opacity:1},{opacity:0}],{duration:500*sc,fill:'forwards'});await sleep(520*sc);
       continue;
     }
     g.style.opacity=1;
@@ -1265,7 +1302,7 @@ async function animFig(svg,groups,tok){
       if(tok!==P.tok){groups.forEach(show);return;}
       let len=0;try{len=p.getTotalLength();}catch(_){}
       if(!len)continue;
-      const T=Math.max(220,len*pxPer/(v*1.15));
+      const T=Math.max(220,len*pxPer/(v*1.15))*sc;
       // الخط بسُمك ثابت على الشاشة (non-scaling-stroke) فطول الشَّرطة يُقاس بنقاط الشاشة لا بوحدات الرسم
       if(p.dataset.da==null)p.dataset.da=p.style.strokeDasharray||'';
       const dashed=!!p.dataset.da,L=len*pxPer+2;
@@ -1274,16 +1311,16 @@ async function animFig(svg,groups,tok){
       penRun(fr,T);
       if(dashed)p.animate([{opacity:0},{opacity:1}],{duration:T,easing:'linear',fill:'forwards'});
       else{p.style.strokeDasharray=`${L} ${L}`;p.style.strokeDashoffset=L;p.animate([{strokeDashoffset:L},{strokeDashoffset:0}],{duration:T,easing:'linear',fill:'forwards'});}
-      await sleep(T+40);
+      await sleep(T+40*sc);
       p.getAnimations().forEach(a=>a.cancel());p.style.strokeDasharray=p.dataset.da;p.style.strokeDashoffset='';p.style.opacity='';
     }
     paths.forEach((p,j)=>{if(fills[j]&&fills[j]!=='none'){p.style.transition='fill .45s';p.style.fill=fills[j];}});
     for(const l of labs){
       if(tok!==P.tok){groups.forEach(show);return;}
       const b=l.getBBox();const s=scr(b.x+b.width,b.y+b.height*.8);
-      penRun([{transform:penXY(s[0],s[1])},{transform:penXY(s[0]-b.width*pxPer,s[1]+2)}],Math.max(160,b.width*pxPer/v));
+      const LT=Math.max(180,b.width*pxPer/v)*sc;penRun([{transform:penXY(s[0],s[1])},{transform:penXY(s[0]-b.width*pxPer,s[1]+2)}],LT);
       l.animate([{opacity:0,transform:'translateY(3px)'},{opacity:1,transform:'none'}],{duration:260,fill:'forwards'});
-      await sleep(Math.max(180,b.width*pxPer/v));l.style.opacity=1;
+      await sleep(LT);l.style.opacity=1;
     }
   }
   $('pen').classList.remove('on');
