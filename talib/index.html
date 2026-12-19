@@ -710,7 +710,7 @@ if('speechSynthesis' in window){VOICE=pickVoice();speechSynthesis.onvoiceschange
 
 /* ── المشغّل ── */
 const P={L:null,i:-1,playing:false,rate:S.rate,mute:false,tok:0,await:false,res:{}};
-const estMs=t=>Math.max(2200,String(t).length*72)/P.rate;
+const estMs=t=>Math.max(2200,String(t).replace(/[\u064B-\u0652\u0670]/g,'').length*72)/P.rate;  // الحركات لا تُحسب في طول النطق
 const content=()=>$('content');
 // كل عنصر يأخذ عدداً صحيحاً من أسطر الدفتر، فتجلس الكتابة التالية على السطر دائماً
 const lineRO=new ResizeObserver(es=>{const LH=parseFloat(getComputedStyle(content()).lineHeight)||42;
@@ -812,7 +812,7 @@ function stopAll(){P.tok++;P.playing=false;P.await=false;try{speechSynthesis.can
 
 // صوت ElevenLabs («أحمد»): يُولَّد مرة ويُحفظ، والخطوة التالية تُجلب مسبقاً؛ وإن تعذّر عاد إلى صوت الجهاز.
 // الدروس اليدوية (الإصدار الثاني) والتصحيحات تُطلب بنصّها (مخبّأة بتجزئته) فتعمل في المعاينة والموقع معاً.
-const AUD=new Audio();AUD.preload='auto';
+const AUD=new Audio();AUD.preload='auto';let AUDFIN=null;
 const VC=new Map();
 function ttsUrl(text,key,body){
   if(!text)return Promise.resolve(null);
@@ -844,10 +844,12 @@ function playUrl(urlP,text,tok,onStart){
     const url=await Promise.race([urlP,sleep(25000).then(()=>null)]);
     if(tok!==P.tok){st();return res();}
     if(!url){st();return speakDevice(text,tok,res);}
-    let done=false;const fin=()=>{if(!done){done=true;AUD.onended=AUD.onerror=null;res();}};
-    AUD.onended=fin;AUD.onplaying=()=>{AUD.onplaying=null;st();};AUD.onerror=()=>{if(!done){done=true;st();speakDevice(text,tok,res);}};
+    // كل تشغيل يملك المشغّل حتى يبدأ تشغيلٌ بعده؛ المقطع المقطوع يُغلَق فوراً، ومؤقّتاته القديمة لا تمسّ المقطع الجديد
+    if(AUDFIN)AUDFIN();
+    let done=false;const fin=()=>{if(!done){done=true;if(AUDFIN===fin){AUDFIN=null;AUD.onended=AUD.onerror=AUD.onplaying=null;}res();}};AUDFIN=fin;
+    AUD.onended=fin;AUD.onplaying=()=>{AUD.onplaying=null;st();};AUD.onerror=()=>{if(!done){done=true;if(AUDFIN===fin)AUDFIN=null;st();speakDevice(text,tok,res);}};
     AUD.src=url;AUD.playbackRate=P.rate;
-    AUD.play().catch(()=>{if(!done){done=true;st();speakDevice(text,tok,res);}});
+    AUD.play().catch(()=>{if(!done){done=true;if(AUDFIN===fin)AUDFIN=null;st();speakDevice(text,tok,res);}});
     const guard=setInterval(()=>{if(tok!==P.tok){clearInterval(guard);try{AUD.pause();}catch(_){}fin();}else if(done)clearInterval(guard);},200);
     setTimeout(fin,Math.max(est*3,20000));
   });
@@ -862,14 +864,17 @@ const opUrl=t=>ttsUrl(t,'t:'+t,{action:'tts',text:t});
 function sayFit(text,tok){
   let s0;const started=new Promise(r=>s0=r);
   const done=playUrl(opUrl(text),text,tok,s0);
-  return {done,started:started.then(()=>{
-    const d=(!P.mute&&AUD.src&&AUD.src.startsWith('http')&&isFinite(AUD.duration)&&AUD.duration>0)?AUD.duration*1000/(AUD.playbackRate||1):estMs(text);
-    return d;})};
+  const real=()=>!P.mute&&AUD.src&&AUD.src.startsWith('http');
+  return {done,started:started.then(async()=>{
+    // مدّة المقطع الحقيقية؛ قد لا يعرفها المتصفّح لحظة البدء فننتظرها قليلاً
+    if(real()&&!(isFinite(AUD.duration)&&AUD.duration>0))await Promise.race([new Promise(r=>AUD.addEventListener('durationchange',r,{once:true})),sleep(1200)]);
+    return (real()&&isFinite(AUD.duration)&&AUD.duration>0)?AUD.duration*1000/(AUD.playbackRate||1):estMs(text);})};
 }
-async function runSynced(st,tok,i){
+async function runSynced(st,tok,i,intro){
   const L=P.L;
   [...st.ops,...((L.steps[i+1]||{}).ops||[])].forEach(o=>{if(o.say)opUrl(o.say);});
-  if(st.say){setCap(st.say);await sayFit(st.say,tok).done;if(tok!==P.tok)return;}
+  if(intro){await intro.done;if(tok!==P.tok)return;}
+  else if(st.say){setCap(st.say);await sayFit(st.say,tok).done;if(tok!==P.tok)return;}
   for(const op of st.ops){
     if(tok!==P.tok)return;
     if(!op.say){const el=drawOp(op,true);if(el)await writeIn(el,tok);continue;}
@@ -881,7 +886,7 @@ async function runSynced(st,tok,i){
     FIT=Math.max(500,d*.94-120);
     try{if(el)await writeIn(el,tok);}finally{FIT=0;}
     await sp.done;if(tok!==P.tok)return;
-    await sleep(160);
+    await sleep(90);
   }
 }
 
@@ -889,12 +894,14 @@ async function runSynced(st,tok,i){
 async function runStep(i,tok){
   const L=P.L,st=L.steps[i];P.i=i;P.await=false;renderProg();updCtl();
   if(L.id)saveProg(L.id,{step:i,title:L.lesson,subj:L.subject||'',n:L.steps.length});
-  if(st.ph&&(i===0||L.steps[i-1].ph!==st.ph)){
-    const b=phaseBanner(st.ph,true);await writeIn(b,tok);if(tok!==P.tok)return;await sleep(200);
-  }
   const syn=st.ops.some(o=>o.say);
+  // في الخطوة المتزامنة تبدأ جملة التمهيد مع شريط المرحلة فلا يمرّ وقتٌ صامت
+  let intro=null;if(syn&&st.say){setCap(st.say);intro=sayFit(st.say,tok);await Promise.race([intro.started,sleep(5000)]);if(tok!==P.tok)return;}
+  if(st.ph&&(i===0||L.steps[i-1].ph!==st.ph)){
+    const b=phaseBanner(st.ph,true);await writeIn(b,tok);if(tok!==P.tok)return;await sleep(intro?60:200);
+  }
   if(!syn)setCap(st.say);
-  const spoken=syn?runSynced(st,tok,i):st.say?speak(st.say,tok,i):Promise.resolve();
+  const spoken=syn?runSynced(st,tok,i,intro):st.say?speak(st.say,tok,i):Promise.resolve();
   if(spoken.started)await Promise.race([spoken.started,sleep(5000)]);if(tok!==P.tok)return;
   for(const op of (syn?[]:st.ops)){
     if(tok!==P.tok)return;
