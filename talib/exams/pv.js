@@ -2,6 +2,7 @@
 // ref = رمزٌ عشوائي لكل جهاز (لا اسم ولا بريد) لمعرفة عدد مرات دخول كل طالب.
 // يقرؤه المشرف وحده في لوحة الإدارة (تحليلات المنصّة).
 window.khPV=function(page){
+  if(location.hostname!=='talib.khotati.com')return;   // نسخ التجربة والمعاينة لا تُعدّ
   try{
     const k='kh_pv_'+page;
     if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');
