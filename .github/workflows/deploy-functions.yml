@@ -8,6 +8,11 @@ on:
     paths:
       - 'supabase/functions/**'
   workflow_dispatch:
+    inputs:
+      only:
+        description: 'نشر دوال بعينها فقط (أسماء مفصولة بمسافة) — فارغ = الكل'
+        required: false
+        default: ''
 
 jobs:
   deploy:
@@ -22,17 +27,19 @@ jobs:
       - name: Deploy all functions (with retries — esm.sh flaky)
         run: |
           for i in 1 2 3; do
-            supabase functions deploy --project-ref mkdsnnfkkdwdkywnwnjh --yes && exit 0
+            supabase functions deploy $ONLY --project-ref mkdsnnfkkdwdkywnwnjh --yes && exit 0
             echo "attempt $i failed — retrying in $((i*20))s"; sleep $((i*20))
           done
           exit 1
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          ONLY: ${{ github.event.inputs.only }}
 
       # وعي النشر لـPhase 3.2 self-healing preconditions: تسجيلٌ بسيطٌ بعد
       # نجاح النشر، بنفس السرّ الموجود أصلاً (SUPABASE_ACCESS_TOKEN) عبر
       # Management API — لا سرّ جديد، لا صلاحيةٌ إضافية.
       - name: Remove retired functions
+        if: ${{ !github.event.inputs.only }}
         # دوالّ حُذف مجلّدها من المستودع لكنها بقيت منشورة (النشر لا يحذف ما ليس في المجلد)
         run: |
           for fn in c1-summary-trial; do
