@@ -7271,5 +7271,65 @@ window.addEventListener('DOMContentLoaded',()=>{
 })();
 
 </script>
+<!-- ══ أسئلة «مساعد المنصّة» (platform_help_log) — كتلةٌ مستقلّة: زرّ الشريط والصفحة يُحقنان من هنا ══ -->
+<style>
+.phl-sum{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0 14px}
+.phl-sum div{flex:1;min-width:90px;background:var(--surface,#fff);border:1px solid var(--border,#e3d2bd);border-radius:14px;padding:10px;text-align:center}
+.phl-sum b{display:block;font-size:22px}
+.phl-sum small{color:var(--muted,#7a6350);font-size:12px}
+.phl-f{display:flex;gap:8px;margin-bottom:10px}
+.phl-f button{border:1.5px solid var(--border,#e3d2bd);background:var(--surface,#fff);border-radius:999px;padding:6px 14px;font-family:inherit;font-weight:700;cursor:pointer}
+.phl-f button.on{background:#2F7D74;border-color:#2F7D74;color:#fff}
+.phl-row{background:var(--surface,#fff);border:1px solid var(--border,#e3d2bd);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.phl-row.esc{border-inline-start:4px solid #C9453B}
+.phl-row q{display:block;quotes:none;font-size:14px;line-height:1.8}
+.phl-row small{color:var(--muted,#7a6350);font-size:11.5px}
+.phl-tag{background:#C9453B;color:#fff;border-radius:999px;padding:1px 8px;font-size:11px;margin-inline-start:6px}
+</style>
+<script>
+(function(){
+  let rows=[],names={},only=false;
+  const esc=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const ref=document.querySelector('.kt-sidebar-item[data-page="c1msgs"]');
+  const pg0=document.getElementById('page-c1msgs');
+  if(!ref||!pg0)return;
+  const btn=document.createElement('button');btn.className='kt-sidebar-item';btn.dataset.page='phelp';
+  btn.innerHTML='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-2h2v2zm1.8-7.2-.9.9c-.7.7-1.1 1.3-1.1 2.3h-2v-.5c0-1 .4-1.9 1.1-2.6l1.2-1.2c.4-.3.6-.8.6-1.3a2 2 0 0 0-4 0H8a4 4 0 0 1 8 0c0 .8-.3 1.5-.9 2.1l-.3.3z"/></svg> أسئلة مساعد المنصّة';
+  btn.onclick=function(){showPage('phelp',this);};
+  ref.after(btn);
+  const pg=document.createElement('div');pg.className='page';pg.id='page-phelp';
+  pg.innerHTML='<div class="wrap"><h1>أسئلة مساعد المنصّة</h1><p>ما يسأل عنه المعلّمون داخل المنصّة — الأحمر أُحيل إلى واتساب (ثغرةٌ في الدليل أو مسألة حساب).</p>'
+    +'<div class="phl-sum" id="phl-sum"></div><div class="phl-f"><button id="phl-all" class="on">الكل</button><button id="phl-esc">المُحالة فقط</button><button id="phl-re">تحديث</button></div><div id="phl-list">…</div></div>';
+  pg0.parentNode.appendChild(pg);
+  pg.querySelector('#phl-all').onclick=()=>{only=false;paint();};
+  pg.querySelector('#phl-esc').onclick=()=>{only=true;paint();};
+  pg.querySelector('#phl-re').onclick=()=>load();
+  function paint(){
+    pg.querySelector('#phl-all').classList.toggle('on',!only);pg.querySelector('#phl-esc').classList.toggle('on',only);
+    const day=Date.now()-864e5,wk=Date.now()-7*864e5;
+    const n=(f)=>rows.filter(f).length;
+    document.getElementById('phl-sum').innerHTML=
+      '<div><b>'+n(r=>new Date(r.answered_at)>day)+'</b><small>آخر ٢٤ ساعة</small></div>'
+      +'<div><b>'+n(r=>new Date(r.answered_at)>wk)+'</b><small>آخر ٧ أيام</small></div>'
+      +'<div><b>'+n(r=>r.escalated)+'</b><small>مُحالة إلى واتساب</small></div>'
+      +'<div><b>'+new Set(rows.map(r=>r.user_id)).size+'</b><small>معلّمون سألوا</small></div>';
+    const L=rows.filter(r=>!only||r.escalated);
+    document.getElementById('phl-list').innerHTML=L.length?L.map(r=>'<div class="phl-row'+(r.escalated?' esc':'')+'"><q>'+esc(r.question)+'</q><small>'
+      +esc(names[r.user_id]||String(r.user_id).slice(0,8))+' · '+new Date(r.answered_at).toLocaleString('ar-OM')+(r.escalated?'<span class="phl-tag">مُحال</span>':'')+'</small></div>').join('')
+      :'<p>لا أسئلة بعد.</p>';
+  }
+  async function load(){
+    document.getElementById('phl-list').textContent='…';
+    const{data,error}=await sb.from('platform_help_log').select('user_id,question,escalated,answered_at').order('answered_at',{ascending:false}).limit(300);
+    if(error){document.getElementById('phl-list').textContent='تعذّر التحميل — هل طُبّقت هجرة 20261221_platform_help؟ ('+error.message+')';return;}
+    rows=data||[];
+    const ids=[...new Set(rows.map(r=>r.user_id))].filter(id=>!(id in names)).slice(0,150);
+    if(ids.length){try{const{data:ps}=await sb.from('cycle1_profiles').select('id,data->>display_name').in('id',ids);(ps||[]).forEach(p=>{names[p.id]=p.display_name||'';});}catch(_){}}
+    paint();
+  }
+  const orig=showPage;
+  showPage=function(id,b){orig(id,b);if(id==='phelp')load();};
+})();
+</script>
 </body>
 </html>
