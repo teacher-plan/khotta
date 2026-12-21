@@ -8,7 +8,7 @@
 // الأسرار: OPENROUTER_API_KEY
 // ════════════════════════════════════════════════════════════════
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { takeQuota, refundQuota, logAiCost } from "../_shared/quota.ts";
+import { takeQuota, refundQuota, logAiCost, dailyImageLimitHit } from "../_shared/quota.ts";
 import { orFetch, ensureVision, orErrCode } from "../_shared/ai.ts";
 
 const cors = {
@@ -107,6 +107,11 @@ Deno.serve(async (req) => {
     if (!quota.ok) return quota.error === "quota_unavailable"
       ? json({ error: "quota_unavailable" }, 503)
       : json({ error: wantsImgQuota ? "quota_exceeded_img" : "quota_exceeded", used: quota.used, limit: quota.limit }, 429);
+    // حدّ يومي للصور (الاستوديو + المحادثة معاً): صور المحادثة تُحسب فيه أيضاً
+    if (wantsImgQuota) {
+      const hit = await dailyImageLimitHit(admin, user.id, st);
+      if (hit) { await refundQuota(admin, user.id, user.email || "", "img"); return json({ error: `daily_limit:infographic:${hit}` }, 429); }
+    }
     // كل مخرجٍ بخطأٍ بعد هذه النقطة يستردّ ما خُصم: المعلمة لا تُحاسَب
     // على توليدٍ لم تستلمه.
     let webOn = false;

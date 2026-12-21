@@ -231,3 +231,19 @@ export async function refundQuota(
 ): Promise<void> {
   // no-op عمداً
 }
+
+
+// الحدّ اليومي للصور (٢٢ ديسمبر — قرار الأستاذ عيسى): صور الاستوديو (الإنفوجرافيك)
+// وصور المحادثة معاً في عدّاد واحد، باليوم بتوقيت مسقط. الإعداد infographic_daily_limit (٠ = بلا حدّ).
+// يعيد الحدّ إن بلغه المعلّم، وإلا null.
+// deno-lint-ignore no-explicit-any
+export async function dailyImageLimitHit(admin: any, userId: string, st: Record<string, string>): Promise<number | null> {
+  const lim = parseInt(st["infographic_daily_limit"] ?? "4");
+  if (!(lim > 0)) return null;
+  const now = new Date(Date.now() + 4 * 3600_000);
+  const dayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - 4 * 3600_000).toISOString();
+  const { count, error } = await admin.from("ai_cost_log").select("id", { count: "exact", head: true })
+    .eq("user_id", userId).eq("kind", "img").in("function_name", ["generate-infographic", "generate-chat"]).gte("created_at", dayStart);
+  if (error) return null;
+  return (count ?? 0) >= lim ? lim : null;
+}
