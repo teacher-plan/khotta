@@ -9,7 +9,7 @@
 // ════════════════════════════════════════════════════════════════
 import { subjectRules, isEnglishSubject } from "../_shared/subjectProfile.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { takeQuota, refundQuota, logAiCost } from "../_shared/quota.ts";
+import { takeQuota, refundQuota, logAiCost, dailyImageLimitHit } from "../_shared/quota.ts";
 import { orFetch, orErrCode } from "../_shared/ai.ts";
 import { curFor, readCache, ensureExtract, extractText } from "../_shared/lessonExtract.ts";
 import { conceptPrompt, CONCEPT_EMAILS } from "./concept.ts";
@@ -68,17 +68,10 @@ Deno.serve(async (req) => {
       return json(body, status);
     };
 
-    // حدّ يومي للإنفوجرافيك (٢٢ ديسمبر — قرار الأستاذ عيسى): يوزّع رصيد الفصل على أيامه
-    // فلا يُستهلك كله في أسابيعه الأولى. اليوم بتوقيت مسقط (UTC+4). الإعداد: infographic_daily_limit (٠ = بلا حدّ).
+    // حدّ يومي للصور (الاستوديو + المحادثة معاً) — _shared/quota.ts dailyImageLimitHit
     {
-      const lim = parseInt(st["infographic_daily_limit"] ?? "4");
-      if (lim > 0) {
-        const now = new Date(Date.now() + 4 * 3600_000);
-        const dayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - 4 * 3600_000).toISOString();
-        const { count } = await admin.from("ai_cost_log").select("id", { count: "exact", head: true })
-          .eq("user_id", user.id).eq("function_name", "generate-infographic").gte("created_at", dayStart);
-        if ((count ?? 0) >= lim) return await refund({ error: `daily_limit:infographic:${lim}` }, 429);
-      }
+      const hit = await dailyImageLimitHit(admin, user.id, st);
+      if (hit) return await refund({ error: `daily_limit:infographic:${hit}` }, 429);
     }
     const b = await req.json().catch(() => ({}));
     // الإنفوجرافيك الطبقي «الذكاء يرسم، والمنصّة تكتب» — تجريبي لحساب المطوّر (layered.ts)
