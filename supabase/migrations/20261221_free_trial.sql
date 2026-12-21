@@ -2,7 +2,8 @@
 -- المشرف ينشئ الحساب من «طلبات الاشتراك» بالمسار نفسه لـ«تم الدفع» (admin_activate_subscription)
 -- ثم يُعلَّم تجريبياً. الساعة تبدأ من أول دخول (خادمياً، مرّة واحدة)، ومدّتها ai_settings.trial_hours،
 -- ورصيدها budget_omr_trial، وبعد انتهائها يرفض takeQuota (_shared/quota.ts) كل توليد بـ trial_expired.
--- لا يُحذف شيء: expires_at للتجربة NULL فيبقى الدخول والبيانات، ويُحوَّل الحساب إلى مدفوع بلا إعادة إنشاء.
+-- لا يُحذف شيء: expires_at للتجربة NULL حتى أول دخول، ثم = البداية + trial_hours (يتوقف الدخول بعدها وتبقى البيانات)،
+-- و«تحويل إلى مدفوع» يعيد الوصول (expires_at = الآن + sub_days) بلا إعادة إنشاء.
 -- أعمدة allowed_emails لا يكتبها المعلّم (سياسة allowed_admin_write للمشرف وحده)، والبدء عبر RPC بلا مُدخلات.
 
 alter table public.allowed_emails add column if not exists trial boolean not null default false;
@@ -85,22 +86,56 @@ grant execute on function public.admin_convert_trial(bigint) to authenticated;
 
 -- ── حالة التجربة للمعلّم، وتبدأ ساعتها عند أول استدعاء (أول دخول) ──
 -- بلا مُدخلات: لا يستطيع المعلّم تمرير وقتٍ ولا تمديد تجربته؛ coalesce يثبّت البداية مرّة واحدة.
+-- (تحديث v2 — قرار الأستاذ عيسى): عند البدء يُضبط expires_at = البداية + trial_hours، فيطبّق الحارس القائم
+-- للحسابات المنتهية (سياسة allowed_own_select + check_my_account_status + takeQuota) على التجربة أيضاً:
+-- بعد الانتهاء يتوقف الدخول والاستعمال كلياً، وتبقى البيانات. والباقة والسعر من طلبه الأصلي (لا من المتصفح).
+create or replace function public._c1_trial_offer(p_email text)
+returns jsonb language sql stable security definer set search_path to 'public' as $$
+  select coalesce((select jsonb_build_object('plan',r.plan,'price',r.price,'name',r.name,'phone',r.phone)
+    from pre_registrations r where lower(r.account_email)=lower(p_email) or lower(r.email)=lower(p_email)
+    order by (r.account_email is not null) desc, r.created_at desc limit 1),'{}'::jsonb);
+$$;
+revoke all on function public._c1_trial_offer(text) from public, anon, authenticated;
+
 create or replace function public.c1_trial_status()
 returns jsonb language plpgsql security definer set search_path to 'public' as $$
 declare v_email text := lower(auth.jwt()->>'email'); v_trial boolean; v_start timestamptz; v_hours int; v_end timestamptz;
 begin
   if auth.uid() is null or coalesce(v_email,'')='' then raise exception 'unauthenticated'; end if;
-  update allowed_emails set trial_started_at=coalesce(trial_started_at, now())
-   where lower(email)=v_email and trial
-   returning trial, trial_started_at into v_trial, v_start;
-  if not coalesce(v_trial,false) then return jsonb_build_object('trial',false); end if;
   v_hours := coalesce((select value::int from ai_settings where key='trial_hours'),72);
-  v_end := v_start + make_interval(hours=>v_hours);
+  update allowed_emails
+     set trial_started_at=coalesce(trial_started_at, now()),
+         expires_at=coalesce(trial_started_at, now())+make_interval(hours=>v_hours)
+   where lower(email)=v_email and trial and trial_started_at is null;
+  select trial, trial_started_at, expires_at into v_trial, v_start, v_end from allowed_emails where lower(email)=v_email;
+  if not coalesce(v_trial,false) then return jsonb_build_object('trial',false); end if;
   return jsonb_build_object('trial',true,'started_at',v_start,'ends_at',v_end,'hours',v_hours,
-    'seconds_left',greatest(0,floor(extract(epoch from v_end-now())))::bigint,'expired',now()>=v_end);
+    'seconds_left',greatest(0,floor(extract(epoch from v_end-now())))::bigint,'expired',now()>=v_end)
+    || _c1_trial_offer(v_email);
 end $$;
 revoke all on function public.c1_trial_status() from public, anon;
 grant execute on function public.c1_trial_status() to authenticated;
+
+-- ── الحساب المنتهي (القائم منذ p36): يُعلِم الواجهة أنها تجربة انتهت، ومعه الباقة والسعر من الطلب الأصلي ──
+CREATE OR REPLACE FUNCTION public.check_my_account_status()
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE v_email text := lower(auth.jwt()->>'email'); v_expires_at timestamptz; v_trial boolean; v_payment text; v_name text;
+BEGIN
+  IF v_email IS NULL OR v_email = '' THEN RETURN jsonb_build_object('status', 'not_found'); END IF;
+  SELECT expires_at, trial INTO v_expires_at, v_trial FROM public.allowed_emails WHERE lower(email) = v_email LIMIT 1;
+  IF NOT FOUND THEN RETURN jsonb_build_object('status', 'not_found'); END IF;
+  IF v_expires_at IS NOT NULL AND v_expires_at <= now() THEN
+    IF coalesce(v_trial,false) THEN
+      RETURN jsonb_build_object('status','expired','trial',true) || _c1_trial_offer(v_email);
+    END IF;
+    SELECT payment_status, name INTO v_payment, v_name FROM public.pre_registrations
+     WHERE lower(email) = v_email ORDER BY created_at DESC LIMIT 1;
+    RETURN jsonb_build_object('status','expired','payment_status',COALESCE(v_payment,'pending'),'name',v_name);
+  END IF;
+  RETURN jsonb_build_object('status', 'active');
+END $$;
+REVOKE ALL ON FUNCTION public.check_my_account_status() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.check_my_account_status() TO authenticated;
 
 -- ── رصيد المعلّم: يراعي المتدرّب والتجربة كما يفعل takeQuota ──
 CREATE OR REPLACE FUNCTION public.get_my_ai_budget()

@@ -91,7 +91,7 @@ export async function takeQuota(
     // انتهاء الاشتراك/التجربة يُخفي الصفّ فقط عن تسجيل دخولٍ جديد (RLS)،
     // لا يُبطل جلسةً قائمة — فهذا الفحص هو الحارس الفعلي لنداءات التوليد.
     if (acc?.expires_at && new Date(acc.expires_at) <= new Date()) {
-      return { ok: false, used: 0, limit: 0, error: "account_expired" };
+      return { ok: false, used: 0, limit: 0, error: acc?.trial ? "trial_expired" : "account_expired" };
     }
     // حظرٌ يدويّ من صفحة الإدارة (١٩ نوفمبر): لا توليد مهما بقي من الرصيد.
     if (acc?.ai_blocked) {
@@ -103,8 +103,12 @@ export async function takeQuota(
       let started = acc.trial_started_at ? new Date(acc.trial_started_at) : null;
       if (!started) {
         started = new Date();
-        await admin.from("allowed_emails").update({ trial_started_at: started.toISOString() })
-          .ilike("email", email).is("trial_started_at", null);
+        const h0 = parseFloat(st["trial_hours"] || "") || 72;
+        // كما في c1_trial_status: بدء الساعة يضبط expires_at فيسري حارس الحسابات المنتهية على التجربة
+        await admin.from("allowed_emails").update({
+          trial_started_at: started.toISOString(),
+          expires_at: new Date(started.getTime() + h0 * 3600e3).toISOString(),
+        }).ilike("email", email).is("trial_started_at", null);
       }
       const hours = parseFloat(st["trial_hours"] || "") || 72;
       if (Date.now() >= started.getTime() + hours * 3600e3) {
