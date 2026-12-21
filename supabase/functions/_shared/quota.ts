@@ -84,19 +84,39 @@ export async function takeQuota(
     // لكل المعلّمات (انظر 20260819_p30_budget_per_account_period.sql).
     const { data: acc } = await admin
       .from("allowed_emails")
-      .select("added_at, expires_at, ai_blocked, plan")
+      .select("added_at, expires_at, ai_blocked, plan, trial, trial_started_at")
       .ilike("email", email)
       .maybeSingle();
 
     // انتهاء الاشتراك/التجربة يُخفي الصفّ فقط عن تسجيل دخولٍ جديد (RLS)،
     // لا يُبطل جلسةً قائمة — فهذا الفحص هو الحارس الفعلي لنداءات التوليد.
     if (acc?.expires_at && new Date(acc.expires_at) <= new Date()) {
-      return { ok: false, used: 0, limit: 0, error: "account_expired" };
+      return { ok: false, used: 0, limit: 0, error: acc?.trial ? "trial_expired" : "account_expired" };
     }
     // حظرٌ يدويّ من صفحة الإدارة (١٩ نوفمبر): لا توليد مهما بقي من الرصيد.
     if (acc?.ai_blocked) {
       return { ok: false, used: 0, limit: 0, error: "ai_blocked" };
     }
+    // التجربة المجانية (٢١ ديسمبر): الساعة من أول دخول (c1_trial_status)، ويثبّتها هنا أيضاً إن لم تبدأ
+    // (نداءٌ قبل فتح التطبيق). المدّة trial_hours والرصيد budget_omr_trial. بعد الانتهاء: trial_expired.
+    if (acc?.trial) {
+      let started = acc.trial_started_at ? new Date(acc.trial_started_at) : null;
+      if (!started) {
+        started = new Date();
+        const h0 = parseFloat(st["trial_hours"] || "") || 72;
+        // كما في c1_trial_status: بدء الساعة يضبط expires_at فيسري حارس الحسابات المنتهية على التجربة
+        await admin.from("allowed_emails").update({
+          trial_started_at: started.toISOString(),
+          expires_at: new Date(started.getTime() + h0 * 3600e3).toISOString(),
+        }).ilike("email", email).is("trial_started_at", null);
+      }
+      const hours = parseFloat(st["trial_hours"] || "") || 72;
+      if (Date.now() >= started.getTime() + hours * 3600e3) {
+        return { ok: false, used: 0, limit: 0, error: "trial_expired" };
+      }
+      budgetOmr = parseFloat(st["budget_omr_trial"] || "") || 0.3;
+      budgetUsd = budgetOmr / rate;
+    } else
     // باقة المعلّم المتدرّب (٣ ديسمبر): حدٌّ أقلّ يُضبط من لوحة الإدارة (budget_omr_trainee)
     if (acc?.plan === "trainee") {
       budgetOmr = parseFloat(st["budget_omr_trainee"] || "") || 6;
