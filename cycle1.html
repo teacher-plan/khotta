@@ -239,6 +239,18 @@ body.inapp #c1-notif-btn{display:flex}
 #c1-budget-btn{position:fixed;top:calc(12px + env(safe-area-inset-top));inset-inline-end:114px;z-index:210;width:44px;height:44px;border-radius:50%;border:none;background:transparent;cursor:pointer;display:none;align-items:center;justify-content:center;padding:0}
 body.inapp #c1-budget-btn{display:flex}
 #c1-budget-btn .qring{width:44px;height:44px}
+/* التجربة المجانية (٢١ ديسمبر): شارة صغيرة أسفل أزرار الرأس، ونافذة الانتهاء */
+#c1-trial-chip{position:fixed;top:calc(62px + env(safe-area-inset-top));inset-inline-end:12px;z-index:209;display:none;align-items:center;gap:6px;
+  padding:4px 11px;border-radius:999px;border:1px solid rgba(72,120,72,.35);background:rgba(255,253,248,.94);color:var(--olive-d,#365c36);
+  font:600 12px/1.6 inherit;cursor:pointer;box-shadow:0 2px 8px rgba(48,24,0,.08)}
+#c1-trial-chip i{width:7px;height:7px;border-radius:50%;background:var(--olive,#487848)}
+#c1-trial-chip.end{border-color:rgba(168,48,48,.35);color:#8a2a2a}#c1-trial-chip.end i{background:#a83030}
+body.inapp #c1-trial-chip.on{display:inline-flex}
+#trial-modal .tr-ic{width:56px;height:56px;margin:0 auto 10px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(72,120,72,.12);font-size:28px}
+#trial-modal .tr-note{font-size:12.5px;color:var(--muted,#6b5a48);margin-top:4px}
+#trial-modal .tr-act{display:flex;flex-direction:column;gap:8px;margin:14px 0 6px}
+#trial-modal .tr-act a{text-decoration:none;display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px}
+#trial-modal .tr-wa{background:#1f8f4e!important;color:#fff!important}
 #c1-budget-btn .qring svg{width:44px;height:44px}
 #c1-budget-btn .qring .qr-t{stroke:var(--border)}
 #c1-budget-btn .qring .qr-n{font-size:11px}
@@ -6164,6 +6176,21 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{b
   </div>
 </div></div>
 
+<!-- التجربة المجانية (٢١ ديسمبر): الشارة والنافذة. الحالة من c1_trial_status خادمياً لا من ساعة الجهاز -->
+<button id="c1-trial-chip" type="button" onclick="c1TrialModal()" aria-label="حالة التجربة المجانية"><i aria-hidden="true"></i><span id="c1-trial-chip-t"></span></button>
+<div class="c1-modal" id="trial-modal" role="dialog" aria-modal="true" aria-labelledby="trial-title">
+  <div class="c1-mbox" style="max-width:380px;text-align:center">
+    <div class="tr-ic" aria-hidden="true">🌱</div>
+    <h3 style="margin:0 0 8px" id="trial-title">انتهت تجربتك المجانية</h3>
+    <div id="trial-msg" style="font-size:14px;line-height:2;color:var(--ink)"></div>
+    <div class="tr-act">
+      <a class="c1-mbtn go" href="subscribe.html" target="_blank" rel="noopener">اشترك الآن</a>
+      <a class="c1-mbtn tr-wa" id="trial-wa" target="_blank" rel="noopener">تواصل معنا عبر واتساب</a>
+    </div>
+    <div class="c1-mrow"><button class="c1-mbtn no" onclick="document.getElementById('trial-modal').classList.remove('open')">لاحقاً</button></div>
+  </div>
+</div>
+
 <!-- انتهاء التجربة/الاشتراك — تظهر بدل رسالة «البريد غير مصرّح» العامة حين
      يكون الحساب موجوداً فعلاً لكن expires_at تجاوزه الوقت (انظر
      check_my_account_status في قاعدة البيانات). لا زرّ إغلاقٍ خارجي عمداً:
@@ -7457,6 +7484,48 @@ async function expiredResetSetup(){
   }
   await expiredClose();
 }
+// ══ التجربة المجانية (٢١ ديسمبر) ══
+// c1_trial_status يثبّت بداية التجربة عند أول دخول ويعيد الوقت المتبقّي محسوباً في الخادم.
+// انتهاء التجربة يُفرض خادمياً (takeQuota ← trial_expired)؛ هنا العرض فقط، والبيانات تبقى.
+let C1_TRIAL=null,_c1TrialTimer=null;
+const C1_TRIAL_WA='96876787595';
+function c1TrialLeft(sec){
+  const h=Math.ceil(sec/3600);
+  if(h<=24)return h<=1?'ساعة':h===2?'ساعتان':egArNum(h)+' '+(h<=10?'ساعات':'ساعة');
+  const d=Math.round(h/24);return d===2?'يومان':egArNum(d)+' '+(d<=10?'أيام':'يوماً');
+}
+function c1TrialRender(){
+  const chip=document.getElementById('c1-trial-chip');if(!chip)return;
+  const t=C1_TRIAL;
+  if(!t||!t.trial){chip.classList.remove('on');return;}
+  const left=Math.max(0,(t.seconds_left||0)-Math.floor((Date.now()-t._at)/1000));
+  const exp=t.expired||left<=0;
+  chip.classList.add('on');chip.classList.toggle('end',exp);
+  document.getElementById('c1-trial-chip-t').textContent=exp?'انتهت التجربة المجانية':'تجربة مجانية · متبقٍ '+c1TrialLeft(left);
+  if(exp&&!t._shown){t._shown=true;c1TrialModal();}
+}
+function c1TrialModal(){
+  const t=C1_TRIAL;if(!t||!t.trial)return;
+  const left=Math.max(0,(t.seconds_left||0)-Math.floor((Date.now()-t._at)/1000));
+  const exp=t.expired||left<=0;
+  document.getElementById('trial-title').textContent=exp?'انتهت تجربتك المجانية':'أنت في التجربة المجانية';
+  document.getElementById('trial-msg').innerHTML=exp
+    ?khG('اشتركي','اشترك')+' '+khG('لتكملي','لتكمل')+' من حيث '+khG('توقفتِ','توقفت')+'. كل ما '+khG('أعددتِه','أعددته')+' محفوظ في '+khG('حسابكِ','حسابك')+' كما هو.<div class="tr-note">أدوات التوليد بالذكاء الاصطناعي متوقّفة حتى الاشتراك.</div>'
+    :'متبقٍ من '+khG('تجربتكِ','تجربتك')+' <b>'+c1TrialLeft(left)+'</b>. '+khG('جرّبي','جرّب')+' التحضير والاختبارات والألعاب بحرية، وعند الاشتراك يبقى كل شيء كما هو.';
+  const nm=(profile&&profile.display_name)||'';
+  document.getElementById('trial-wa').href='https://wa.me/'+C1_TRIAL_WA+'?text='+encodeURIComponent('السلام عليكم، أنا '+nm+' وأرغب في الاشتراك في منصّة خُطّة بعد التجربة المجانية. حسابي: '+((currentUser&&currentUser.email)||''));
+  document.getElementById('trial-modal').classList.add('open');
+}
+async function c1TrialCheck(){
+  if(KH_DEMO)return;
+  try{
+    const{data,error}=await sb.rpc('c1_trial_status');if(error)throw error;
+    C1_TRIAL=data&&data.trial?{...data,_at:Date.now()}:null;
+  }catch(e){C1_TRIAL=null;}
+  c1TrialRender();
+  clearInterval(_c1TrialTimer);
+  if(C1_TRIAL)_c1TrialTimer=setInterval(c1TrialRender,60000);
+}
 async function afterAuth(session){
   currentUser=session.user;
   document.getElementById('auth-loading-box').classList.remove('hidden');
@@ -7534,6 +7603,7 @@ async function afterAuth(session){
   setTimeout(amsgCheck,900);
   setTimeout(khRateCheck,6000);
   khBudgetRing();
+  c1TrialCheck();
   c1OffAutoSoon();
 }
 /* ══ إقلاع وضع التجربة ══
@@ -10448,6 +10518,9 @@ function c1ErrMsg(code,fallback){
       game:'الألعاب',plan:'تحضير الدروس',exam:'الاختبارات',exam_khotta:'اختبارات خُطّة',summary:'تلخيص صفحات الدرس',insights:'رؤى الأداء',
       noor:'مساعد نور',roster:'استخراج أسماء الطلاب'}[fl[1]]||'هذه الميزة';
     return ''+khG('بلغتِ','بلغت')+' حدّ «'+nm+'» في '+khG('باقتكِ','باقتك')+' ('+egArNum(+fl[2])+' طوال الاشتراك). بقية الميزات تعمل كالمعتاد، وللزيادة '+khG('راسلي','راسل')+' الإدارة.';}
+  // انتهاء التجربة المجانية (٢١ ديسمبر): رفضٌ خادمي — نعرض نافذة الاشتراك
+  if(c.includes('trial_expired')){if(C1_TRIAL){C1_TRIAL.expired=true;c1TrialRender();}setTimeout(()=>{try{if(!C1_TRIAL)C1_TRIAL={trial:true,expired:true,_at:Date.now()};c1TrialModal();}catch(_){}},50);
+    return 'انتهت '+khG('تجربتكِ','تجربتك')+' المجانية — '+khG('اشتركي','اشترك')+' '+khG('لتكملي','لتكمل')+' من حيث '+khG('توقفتِ','توقفت')+'.';}
   if(c.includes('no_credit'))return 'رصيد الذكاء الاصطناعي نفد — '+khG('راسلي','راسل')+' الإدارة. لا '+khG('تُعيدي','تُعِد')+' المحاولة الآن.';
   // منذ توحيد الحصّة (١٣ ر.ع/فصلٍ لكل معلّمة): لا حدّ صورٍ منفصلاً عن حدّ
   // نصٍّ — رصيدٌ واحد. فإن نفد أثناء رسم صورةٍ داخل المحادثة، نفد للنصّ

@@ -374,6 +374,8 @@ button:disabled:active,[role="button"][aria-disabled="true"]:active{scale:1}
 .adm-pill.ok{background:color-mix(in srgb,var(--kt-color-success) 14%,transparent);color:var(--kt-color-success)}
 .adm-pill.warn{background:color-mix(in srgb,var(--kt-color-warning) 16%,transparent);color:var(--kt-color-warning)}
 .adm-pill.bad{background:color-mix(in srgb,var(--kt-color-error) 14%,transparent);color:var(--kt-color-error)}
+.adm-pill.trial{background:color-mix(in srgb,#2f8f6a 15%,transparent);color:#2f8f6a}
+.adm-trial-btn{border-color:#2f8f6a!important;color:#2f8f6a!important}
 .adm-t-act{display:flex;align-items:center;gap:6px}
 .adm-t-ib{width:36px;height:36px;display:grid;place-items:center;border-radius:10px;border:1.5px solid var(--kt-color-border);background:var(--kt-color-surface);color:var(--kt-color-text-secondary);font-size:18px;font-weight:800;cursor:pointer;text-decoration:none}
 .adm-tc-grid{background:none!important;border:0!important;border-radius:0!important;overflow:visible!important;display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px}
@@ -4152,8 +4154,9 @@ const REF_PRICE_FIELDS=[
   ['sub_trainee_price','سعر باقة المعلّم المتدرّب','ر.ع'],['ref_comm_full','عمولة الصديق عن كل مشترك في الباقة الكاملة','ر.ع'],
   ['ref_comm_trainee','عمولة الصديق عن كل مشترك في باقة المتدرّب','ر.ع'],['sub_full_seats','عدد «أول … معلّم» في عبارة العرض (تسويقي فقط)','معلّماً'],
   ['sub_days','مدة الاشتراك','يوماً'],['budget_omr_trainee','حدّ رصيد الذكاء الاصطناعي للمتدرّب في الفصل','ر.ع'],
+  ['trial_hours','مدة التجربة المجانية (من أول دخول)','ساعة'],['budget_omr_trial','حدّ رصيد الذكاء الاصطناعي في التجربة المجانية','ر.ع'],
   ['sub_pay_info','بيانات الدفع في رسالة طلب الدفع','مثال: التحويل عبر رقم الهاتف …'],['sub_youtube_url','رابط قناة اليوتيوب (دليل الاستخدام في رسالة التفعيل)','https://youtube.com/…']];
-const REF_NUM_KEYS=['sub_full_price','sub_full_regular','sub_trainee_price','ref_comm_full','ref_comm_trainee','sub_full_seats','sub_days','budget_omr_trainee'];
+const REF_NUM_KEYS=['sub_full_price','sub_full_regular','sub_trainee_price','ref_comm_full','ref_comm_trainee','sub_full_seats','sub_days','budget_omr_trainee','trial_hours','budget_omr_trial'];
 const refR2=x=>Math.round(x*100)/100;
 const refNum=v=>Number(String(v==null?'':v).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
 function ref_togglePrices(force){
@@ -5527,7 +5530,18 @@ const ADM_T={tab:'acc',chip:'all',acc:[],sub:[],busy:false};
 const ADM_WA_SVG='<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.5-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.4.6-.3.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.6 2.1 1.1 1 2 1.3 2.3 1.4.3.2.5.1.6-.1l.9-1.1c.2-.3.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.2.1.7-.1 1.2z"/></svg>';
 const ADM_GR=['الأول','الثاني','الثالث','الرابع','الخامس','السادس','السابع','الثامن','التاسع','العاشر','الحادي عشر','الثاني عشر'];
 function admTDays(v){return v?Math.ceil((new Date(v).getTime()-Date.now())/864e5):null;}
+// التجربة المجانية (٢١ ديسمبر): تبدأ عند أول دخول، ومدّتها trial_hours من الإعدادات
+function admTrialState(a){
+  if(!a||!a.trial)return null;
+  if(!a.trialStart)return{k:'trial',t:'تجربة، تبدأ عند أول دخول'};
+  const hrs=Number((SUB_SET||{}).trial_hours)||72;
+  const left=new Date(a.trialStart).getTime()+hrs*36e5-Date.now();
+  if(left<=0)return{k:'bad',t:'تجربة · انتهت'};
+  const h=Math.ceil(left/36e5),d=Math.round(h/24);
+  return{k:'trial',t:'تجربة · متبقٍ '+(h<=24?ADM_N(h)+' '+(h<=10&&h>2?'ساعات':'ساعة'):(d===2?'يومان':ADM_N(d)+' أيام'))};
+}
 function admTState(a){
+  const tr=admTrialState(a);if(tr)return tr;
   const d=admTDays(a.expires_at);
   if(d===null)return{k:'ok',t:'دائم'};
   if(d<=0)return{k:'bad',t:'موقوف أو منتهٍ'};
@@ -5538,10 +5552,13 @@ async function admTLoad(){
   const list=document.getElementById('adm-t-list');if(!list||ADM_T.busy)return;
   ADM_T.busy=true;
   try{
-    const[{data:allowed,error:aErr},{data:profs}]=await Promise.all([
-      sb.from('allowed_emails').select('email,cycle,expires_at,ai_blocked,plan,added_at').in('cycle',['cycle1','main']),
+    let[{data:allowed,error:aErr},{data:profs}]=await Promise.all([
+      sb.from('allowed_emails').select('email,cycle,expires_at,ai_blocked,plan,added_at,trial,trial_started_at').in('cycle',['cycle1','main']),
       sb.from('cycle1_profiles').select('email,data,updated_at'),
     ]);
+    // قبل تطبيق هجرة التجربة المجانية لا توجد أعمدة trial — نعيد القراءة بدونها
+    if(aErr&&/trial/.test(aErr.message||'')){({data:allowed,error:aErr}=await sb.from('allowed_emails').select('email,cycle,expires_at,ai_blocked,plan,added_at').in('cycle',['cycle1','main']));}
+    await admSubSet();
     if(aErr)throw aErr;
     // بطاقة المعلّم (٩ ديسمبر): الاستهلاك والحدّ وآخر ظهور والنشاط من admin_teacher_cards (تعطّلها لا يوقف القائمة)
     const stBy={};try{const{data:st}=await sb.rpc('admin_teacher_cards');(st||[]).forEach(x=>{stBy[String(x.email||'').toLowerCase()]=x;});}catch(_){}
@@ -5551,7 +5568,7 @@ async function admTLoad(){
     const pmap={};(profs||[]).forEach(p=>{pmap[String(p.email||'').toLowerCase()]=p;});
     ADM_T.acc=(allowed||[]).map(a=>{
       const em=String(a.email||'').toLowerCase(),p=pmap[em],d=(p&&p.data)||{},r=regBy[em];
-      return{email:a.email,cycle:a.cycle,expires_at:a.expires_at,aiBlocked:!!a.ai_blocked,plan:a.plan||'',
+      return{email:a.email,cycle:a.cycle,expires_at:a.expires_at,aiBlocked:!!a.ai_blocked,plan:a.plan||'',trial:!!a.trial,trialStart:a.trial_started_at||null,
         name:d.display_name||(r&&r.name)||'',phone:d.phone||(r&&r.phone)||'',
         grades:(d.grades||[]).map(g=>ADM_GR[g.num-1]||g.num).join('، '),
         setup:!!d.setupDone,hasProfile:!!p,last:p&&p.updated_at,regId:r?r.id:null,
@@ -5560,6 +5577,7 @@ async function admTLoad(){
     }).map(a=>{a.seen=(a.st&&a.st.last_seen_at)||a.last||null;return a;})
       .sort((x,y)=>String(y.seen||'').localeCompare(String(x.seen||'')));
     // طلبات الباقات (٣ ديسمبر): المعلّقة أولاً ثم المفعّلة
+    ADM_T.trialBy={};ADM_T.acc.forEach(a=>{if(a.trial)ADM_T.trialBy[String(a.email).toLowerCase()]=a;});
     ADM_T.sub=regs.filter(r=>r.plan).sort((a,b)=>(!!a.account_email-!!b.account_email)||String(b.created_at).localeCompare(String(a.created_at)));
   }catch(e){
     list.innerHTML='<div class="kt-state"><div class="kt-state-text">تعذّر التحميل: '+escHtml(e.message||'')+'</div></div>';
@@ -5573,8 +5591,8 @@ function admTTab(t){
   document.querySelectorAll('.adm-t-tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
   const n1=document.getElementById('adm-t-n-acc');if(n1)n1.textContent=ADM_N(ADM_T.acc.length);
   const n3=document.getElementById('adm-t-n-sub');if(n3){const pend=ADM_T.sub.filter(r=>!r.account_email).length;n3.textContent=ADM_N(pend);n3.className=pend?'hot':'';}
-  const chips=t==='sub'?[['all','الكل'],['new','جديد'],['asked','طُلب الدفع'],['done','مُفعّل'],['full','الكاملة'],['trainee','المتدرّب']]
-    :[['all','الكل'],['full','الباقة الكاملة'],['trainee','باقة المتدرّب'],['soon','تنتهي قريباً'],['low','رصيد منخفض'],['idle','غائب أسبوعاً'],['off','موقوفة أو منتهية'],['noai','الذكاء الاصطناعي محظور']];
+  const chips=t==='sub'?[['all','الكل'],['new','جديد'],['asked','طُلب الدفع'],['trial','تجربة'],['done','مُفعّل'],['full','الكاملة'],['trainee','المتدرّب']]
+    :[['all','الكل'],['trial','تجربة مجانية'],['full','الباقة الكاملة'],['trainee','باقة المتدرّب'],['soon','تنتهي قريباً'],['low','رصيد منخفض'],['idle','غائب أسبوعاً'],['off','موقوفة أو منتهية'],['noai','الذكاء الاصطناعي محظور']];
   const box=document.getElementById('adm-t-chips');
   if(box)box.innerHTML=chips.map(([k,l])=>`<button class="${ADM_T.chip===k?'on':''}" onclick="ADM_T.chip='${k}';admTTab(ADM_T.tab)">${l}</button>`).join('');
   admTRender();
@@ -5628,7 +5646,7 @@ function admTCard(a,i,s,b){
     ${budget}
     <div class="adm-tc-fs">
       ${fact('تاريخ الانضمام',admTDate(joined,true))}
-      ${fact('انتهاء الاشتراك',a.expires_at?admTDate(a.expires_at,true)+(dl>0?` <small>(${ADM_N(dl)} يوماً)</small>`:''):'دائم',s.k!=='ok'?s.k:'')}
+      ${a.trial?fact('التجربة المجانية',a.trialStart?'بدأت '+admTDate(a.trialStart):'لم تبدأ بعد',s.k==='bad'?'bad':''):fact('انتهاء الاشتراك',a.expires_at?admTDate(a.expires_at,true)+(dl>0?` <small>(${ADM_N(dl)} يوماً)</small>`:''):'دائم',s.k!=='ok'?s.k:'')}
       ${fact('أيام النشاط (٣٠ يوماً)',ADM_N(t.active_days_30||0))}
       ${fact('دروس محضّرة',ADM_N(a.preps))}
       ${fact('طلبات الذكاء الاصطناعي',ADM_N(t.ai_calls||0)+(t.ai_calls_7d?` <small>(${ADM_N(t.ai_calls_7d)} هذا الأسبوع)</small>`:''))}
@@ -5646,7 +5664,7 @@ function admTRender(){
   if(ADM_T.tab==='acc'){
     const c=ADM_T.chip;
     const rows=ADM_T.acc.map((a,i)=>({a,i,s:admTState(a),b:admTBudget(a)})).filter(({a,s,b})=>
-      hit(a.name,a.email,a.phone)&&(c==='all'||(c===a.plan)||(c==='soon'&&s.k==='warn')||(c==='off'&&s.k==='bad')||(c==='noai'&&a.aiBlocked)
+      hit(a.name,a.email,a.phone)&&(c==='all'||(c==='trial'&&a.trial)||(c===a.plan&&!a.trial)||(c==='soon'&&s.k==='warn')||(c==='off'&&s.k==='bad')||(c==='noai'&&a.aiBlocked)
         ||(c==='low'&&b&&b.left<25)||(c==='idle'&&s.k!=='bad'&&(!a.seen||Date.now()-new Date(a.seen).getTime()>7*864e5))));
     list.className='adm-t-list adm-tc-grid';
     list.innerHTML=rows.length?rows.map(({a,i,s,b})=>admTCard(a,i,s,b)).join(''):empty(q?'لا نتائج مطابقة للبحث':'لا حسابات في هذا التصنيف');
@@ -5669,10 +5687,12 @@ function admSubRender(hit,empty){
   const c=ADM_T.chip;
   const rows=ADM_T.sub.map((r,i)=>({r,i})).filter(({r})=>hit(r.name,r.phone,r.school)&&(c==='all'
     ||(c==='new'&&!r.account_email&&!r.payment_requested_at)||(c==='asked'&&!r.account_email&&r.payment_requested_at)
-    ||(c==='done'&&r.account_email)||(c===r.plan)));
+    ||(c==='trial'&&r.payment_status==='trial')||(c==='done'&&r.account_email&&r.payment_status!=='trial')||(c===r.plan)));
   if(!rows.length)return empty('لا طلبات في هذا التصنيف');
   return rows.map(({r,i})=>{
-    const st=r.account_email?{k:'ok',t:'مُفعّل'}:r.payment_requested_at?{k:'warn',t:'طُلب الدفع'}:{k:'warn',t:'جديد'};
+    const ta=r.account_email&&ADM_T.trialBy&&ADM_T.trialBy[String(r.account_email).toLowerCase()];
+    const isTrial=r.payment_status==='trial'&&r.account_email;
+    const st=isTrial?(admTrialState(ta)||{k:'trial',t:'تجربة'}):r.account_email?{k:'ok',t:'مُفعّل'}:r.payment_requested_at?{k:'warn',t:'طُلب الدفع'}:{k:'warn',t:'جديد'};
     return `<div class="adm-t-row reg adm-sub-row">
       <div class="adm-t-av reg">${escHtml(admTInit(r.name))}</div>
       <div class="adm-t-main"><div class="n">${escHtml(r.name||'—')} <span class="adm-sub-plan ${r.plan}">${SUB_PLAN[r.plan]||r.plan} · ${ADM_N(r.price||0)} ر.ع</span></div>
@@ -5680,8 +5700,11 @@ function admSubRender(hit,empty){
         <div class="s">${escHtml(r.school||'')}${r.referred_by?' · إحالة: '+escHtml(r.referred_by):''} · ${new Date(r.created_at).toLocaleDateString('ar-OM',{day:'numeric',month:'short'})}</div>
         <div class="s adm-sub-setup">${escHtml(admSubSetup(r))}</div></div>
       <div class="adm-t-st"><span class="adm-pill ${st.k}">${st.t}</span></div>
-      <div class="adm-t-act">${r.account_email?`<a class="adm-t-ib" href="${admTWa(r.phone)}" target="_blank" rel="noopener" aria-label="واتساب">${ADM_WA_SVG}</a>`
+      <div class="adm-t-act">${isTrial?`<a class="adm-t-ib" href="${admTWa(r.phone)}" target="_blank" rel="noopener" aria-label="واتساب">${ADM_WA_SVG}</a>
+          <button class="kt-btn kt-btn-primary adm-t-go" id="sub-conv-${Number(r.id)}" onclick="admSubConvert(${i})">تم الدفع · تحويل إلى مدفوع</button>`
+        :r.account_email?`<a class="adm-t-ib" href="${admTWa(r.phone)}" target="_blank" rel="noopener" aria-label="واتساب">${ADM_WA_SVG}</a>`
         :`<button class="kt-btn kt-btn-secondary adm-t-go" onclick="admSubAskPay(${i})">${ADM_WA_SVG} طلب الدفع</button>
+          <button class="kt-btn kt-btn-secondary adm-t-go adm-trial-btn" id="sub-trial-${Number(r.id)}" onclick="admSubTrial(${i})">🌱 إنشاء تجربة مجانية</button>
           <button class="kt-btn kt-btn-primary adm-t-go" id="sub-pay-${Number(r.id)}" onclick="admSubPaid(${i})">تم الدفع</button>`}</div>
     </div>`;}).join('');
 }
@@ -5736,6 +5759,67 @@ async function admSubPaid(i){
     if(b){b.disabled=false;b.textContent='تم الدفع';}
   }
 }
+// ══ التجربة المجانية (٢١ ديسمبر — حملة الإعلان) ══
+// admin_create_trial: الحساب نفسه الذي ينشئه «تم الدفع» (الهاتف@khotati.com والصفوف والشعب والمواد)
+// معلَّماً تجريبياً، بلا تاريخ انتهاء؛ الساعة تبدأ عند أول دخول خادمياً. تجربة واحدة لكل هاتف وبريد.
+async function admSubTrial(i){
+  const r=ADM_T.sub[i];if(!r)return;const set=await admSubSet();
+  const hrs=Number(set.trial_hours)||72,days=hrs%24===0?hrs/24:null;
+  const dur=days?(days===3?'٣ أيام':ADM_N(days)+' أيام'):ADM_N(hrs)+' ساعة';
+  if(!await uiConfirm(`إنشاء تجربة مجانية لـ«${r.name}»؟\nيُنشأ حسابه (${r.phone}@khotati.com) بصفوفه وشعبه ومواده، والتجربة ${dur} تبدأ من أول دخول، ثم تُفتح محادثته برسالة الدخول.`))return;
+  const b=document.getElementById('sub-trial-'+Number(r.id));if(b){b.disabled=true;b.textContent='جارٍ الإنشاء…';}
+  try{
+    const{data,error}=await sb.rpc('admin_create_trial',{p_id:r.id});if(error)throw error;
+    const t=`أهلاً ${admSubName(r)} 🌱
+تم إنشاء حسابك التجريبي في منصّة خُطّة.
+
+🔗 رابط المنصّة:
+https://khotati.com/cycle1.html
+
+👤 اسم الدخول: ${data.email}
+🔑 كلمة المرور: ${data.password}
+
+⏳ التجربة لمدة ${dur} تبدأ من أول دخول.
+صفوفك وشعبك جاهزة في حسابك، وكل ما تُعدّه يبقى محفوظاً عند الاشتراك.
+💡 أضف المنصّة إلى الشاشة الرئيسية في جوالك لتفتحها بضغطة.`;
+    admSubOpenWa(r.phone,t);
+    try{navigator.clipboard&&navigator.clipboard.writeText(t).catch(()=>{});}catch(_){}
+    toast('أُنشئت التجربة ونُسخت رسالة الدخول ✓');
+    admTLoad();
+  }catch(e){
+    const m=String(e.message||e);
+    alert(/trial_used/.test(m)?'هذا الرقم أو البريد استفاد من تجربة مجانية سابقاً — لا تُمنح تجربة ثانية.'
+      :/account_exists|email_in_use|already_active/.test(m)?'لهذا الرقم أو البريد حسابٌ قائم بالفعل — لا تُنشأ له تجربة.'
+      :'تعذّر إنشاء التجربة: '+m);
+    if(b){b.disabled=false;b.textContent='🌱 إنشاء تجربة مجانية';}
+  }
+}
+// تحويل التجربة إلى مدفوع: منطق «تم الدفع» (المبلغ والعمولة ومدّة الاشتراك) بلا إعادة إنشاء الحساب
+async function admSubConvert(i){
+  const r=ADM_T.sub[i];if(!r)return;
+  if(!await uiConfirm(`تأكيد استلام ${ADM_N(r.price||0)} ر.ع من ${r.name}؟\nيتحوّل حسابه التجريبي (${r.account_email}) إلى ${SUB_PLAN[r.plan]||'اشتراك'} ببياناته كلها، ويبدأ رصيده من جديد.`))return;
+  const b=document.getElementById('sub-conv-'+Number(r.id));if(b){b.disabled=true;b.textContent='جارٍ التحويل…';}
+  try{
+    const{data,error}=await sb.rpc('admin_convert_trial',{p_id:r.id});if(error)throw error;
+    const set=await admSubSet();const yt=String(data.youtube||set.sub_youtube_url||'').trim();
+    const exp=new Date(data.expires_at).toLocaleDateString('ar-OM',{day:'numeric',month:'long',year:'numeric'});
+    const t=`أهلاً ${admSubName(r)} 🌱
+تم تفعيل اشتراكك في منصّة خُطّة (${SUB_PLAN[r.plan]||''}) — شكراً لثقتك.
+
+ادخل بالحساب نفسه وستجد كل ما أعددته في التجربة كما هو:
+🔗 https://khotati.com/cycle1.html
+👤 اسم الدخول: ${data.email}${yt?'\n\n🎬 دليل استخدام المنصّة على يوتيوب:\n'+yt:''}
+
+صلاحية الاشتراك حتى ${exp}.`;
+    admSubOpenWa(r.phone,t);
+    try{navigator.clipboard&&navigator.clipboard.writeText(t).catch(()=>{});}catch(_){}
+    toast('تحوّل الحساب إلى مدفوع ✓');
+    admTLoad();
+  }catch(e){
+    alert('تعذّر التحويل: '+String(e.message||e));
+    if(b){b.disabled=false;b.textContent='تم الدفع · تحويل إلى مدفوع';}
+  }
+}
 // قائمة إجراءات صغيرة بجانب الزر
 function admTPop(btn,items){
   document.querySelectorAll('.adm-t-pop').forEach(x=>x.remove());
@@ -5752,6 +5836,7 @@ function admTMenu(i,btn){
   const a=ADM_T.acc[i];if(!a)return;const s=admTState(a);
   const it=[{t:'تمديد ٥ أشهر',f:()=>admTExtend(i,150)},{t:'تمديد ١٤ يوماً',f:()=>admTExtend(i,14)}];
   if(s.k==='bad')it.unshift({t:'إعادة التفعيل (٥ أشهر)',f:()=>admTExtend(i,150,true)});
+  if(a.trial&&a.regId)it.unshift({t:'تحويل إلى مدفوع (تم الدفع)',f:()=>{const k=ADM_T.sub.findIndex(r=>r.id===a.regId);if(k>=0)admSubConvert(k);else toast('لم يُعثر على طلب هذا المعلّم',true);}});
   if(a.regId)it.push({t:'إعادة تعيين كلمة المرور',f:async()=>{await ref_resetTeacherPassword(a.regId);}});
   it.push({t:'رسالة خاصة',f:()=>{showPage('c1msgs');setTimeout(()=>{try{c1msgTab('private');}catch(_){}},120);}});
   it.push({t:a.aiBlocked?'السماح باستعمال الذكاء الاصطناعي':'حظر استهلاك رصيد الذكاء الاصطناعي',danger:!a.aiBlocked,f:()=>admTAiToggle(i)});

@@ -84,7 +84,7 @@ export async function takeQuota(
     // لكل المعلّمات (انظر 20260819_p30_budget_per_account_period.sql).
     const { data: acc } = await admin
       .from("allowed_emails")
-      .select("added_at, expires_at, ai_blocked, plan")
+      .select("added_at, expires_at, ai_blocked, plan, trial, trial_started_at")
       .ilike("email", email)
       .maybeSingle();
 
@@ -97,6 +97,22 @@ export async function takeQuota(
     if (acc?.ai_blocked) {
       return { ok: false, used: 0, limit: 0, error: "ai_blocked" };
     }
+    // التجربة المجانية (٢١ ديسمبر): الساعة من أول دخول (c1_trial_status)، ويثبّتها هنا أيضاً إن لم تبدأ
+    // (نداءٌ قبل فتح التطبيق). المدّة trial_hours والرصيد budget_omr_trial. بعد الانتهاء: trial_expired.
+    if (acc?.trial) {
+      let started = acc.trial_started_at ? new Date(acc.trial_started_at) : null;
+      if (!started) {
+        started = new Date();
+        await admin.from("allowed_emails").update({ trial_started_at: started.toISOString() })
+          .ilike("email", email).is("trial_started_at", null);
+      }
+      const hours = parseFloat(st["trial_hours"] || "") || 72;
+      if (Date.now() >= started.getTime() + hours * 3600e3) {
+        return { ok: false, used: 0, limit: 0, error: "trial_expired" };
+      }
+      budgetOmr = parseFloat(st["budget_omr_trial"] || "") || 0.3;
+      budgetUsd = budgetOmr / rate;
+    } else
     // باقة المعلّم المتدرّب (٣ ديسمبر): حدٌّ أقلّ يُضبط من لوحة الإدارة (budget_omr_trainee)
     if (acc?.plan === "trainee") {
       budgetOmr = parseFloat(st["budget_omr_trainee"] || "") || 6;

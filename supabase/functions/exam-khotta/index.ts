@@ -199,6 +199,7 @@ Deno.serve(async (req) => {
     const quota = await takeQuota(admin, user.id, user.email || "", "text", st, { feature: "exam_khotta" });
     // حدّ الميزة في الباقة (٤ ديسمبر): الرمز يحمل الميزة والحدّ لتسمّيهما رسالة المعلّم
     if (!quota.ok && quota.error === "feature_limit") return json({ error: `feature_limit:${quota.feature}:${quota.limit}` }, 429);
+    if (!quota.ok && quota.error === "trial_expired") return json({ error: "trial_expired", message: "انتهت تجربتك المجانية" }, 403);
     if (!quota.ok) return json({ error: "quota_exceeded", message: "نفدت حصّة الذكاء الاصطناعي." }, 429);
     // حساب المختبر يجرّب نموذجاً آخر بـ b.model (مقارنة الكاتب الأرخص مع نسخة الاختبار)
     const model = (LAB_EMAILS.includes(String(user.email || "").toLowerCase()) && typeof b.model === "string" && b.model) || st.model_exam_khotta || "google/gemini-3.1-pro-preview";

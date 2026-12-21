@@ -152,6 +152,7 @@ async function labAi(admin: Any, user: Any, b: Any) {
   const quota = await takeQuota(admin, user.id, user.email || "", "text", st, { feature: "noor" });
   // حدّ الميزة في الباقة (٤ ديسمبر): الرمز يحمل الميزة والحدّ لتسمّيهما رسالة المعلّم
   if (!quota.ok && quota.error === "feature_limit") return json({ error: `feature_limit:${quota.feature}:${quota.limit}` }, 429);
+  if (!quota.ok && quota.error === "trial_expired") return json({ error: "trial_expired", message: "انتهت تجربتك المجانية" }, 403);
   if (!quota.ok) return json({ error: "quota_exceeded", message: "نفدت حصّة الذكاء الاصطناعي." }, 429);
   const model = st.model_insights || st.model_chat || st.chat_model || st.ai_model || "google/gemini-3.5-flash-lite";
   const orResp = await orFetch("https://openrouter.ai/api/v1/chat/completions", {

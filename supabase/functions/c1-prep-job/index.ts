@@ -55,6 +55,7 @@ const ERR: Record<string, string> = {
   quota_exceeded: "نفد رصيد التوليد لهذا الشهر",
   quota_unavailable: "الخدمة مشغولة مؤقتاً",
   disabled: "التوليد متوقّف مؤقتاً من الإدارة",
+  trial_expired: "انتهت تجربتك المجانية — اشترك لتكمل من حيث توقفت",
 };
 
 Deno.serve(async (req) => {
@@ -98,7 +99,7 @@ Deno.serve(async (req) => {
   async function settle(job: Any, jwt: string, ok: boolean, patch: Any, code = "") {
     if (ok) {
       await admin.from("c1_prep_jobs").update({ ...patch, status: "done", finished_at: new Date().toISOString() }).eq("id", job.id);
-    } else if (code === "quota_exceeded" || code === "disabled") {
+    } else if (code === "quota_exceeded" || code === "disabled" || code === "trial_expired") {
       await admin.from("c1_prep_jobs").update({ status: "error", error: ERR[code], finished_at: new Date().toISOString() })
         .eq("batch_id", job.batch_id).in("status", ["queued", "running"]);
     } else if ((job.attempts || 0) < 3) {
@@ -163,7 +164,7 @@ Deno.serve(async (req) => {
           if (s.ok && s.j && s.j.summary) {
             p.bookContext = String(s.j.summary).slice(0, 4000);
             await admin.from("c1_prep_jobs").update({ summary: s.j.summary }).eq("id", cj.id);
-          } else if (s.j?.error === "quota_exceeded") { await settle(cj, jwt, false, {}, "quota_exceeded"); return; }
+          } else if (s.j?.error === "quota_exceeded" || s.j?.error === "trial_expired") { await settle(cj, jwt, false, {}, s.j.error); return; }
         } else if (!p.bookContext && cj.summary) p.bookContext = String(cj.summary).slice(0, 4000);
         p.images = [];
         const r = await selfCall({ action: "plan", job_id: cj.id, jwt, payload: p });
