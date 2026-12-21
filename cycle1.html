@@ -195,7 +195,9 @@ body::after{width:48vmax;height:48vmax;bottom:-16vmax;inset-inline-end:-12vmax;
 .auth-btn:hover{transform:translateY(-2px)}
 .auth-btn:disabled{opacity:.6;transform:none}
 .auth-link{display:block;width:100%;margin-top:11px;background:none;border:none;color:var(--red-d);
-  font-family:inherit;font-size:12.5px;font-weight:700;cursor:pointer;text-decoration:underline;padding:4px}
+  font-family:inherit;font-size:12.5px;font-weight:700;cursor:pointer;text-decoration:underline;padding:4px;min-height:44px}
+.auth-err{color:#B3261E;font-size:13px;font-weight:700;line-height:1.7;margin-top:9px;text-align:center}
+.auth-err:empty{display:none}
 .auth-link:disabled{opacity:.55;cursor:default}
 .auth-hint{font-size:12px;line-height:1.9;color:var(--muted);margin-top:8px;min-height:18px}
 .auth-hint a{color:var(--red-d);font-weight:800}
@@ -5295,12 +5297,13 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{b
 <div id="auth-screen">
   <div class="auth-card">
     <h1>منصة <b>خُطّة</b></h1>
-    <div class="sub">لمعلمات ومعلمي الصفوف (١ – ١٢)<br/>مساحتك الجديدة تُبنى الآن بحُلّة خاصة بك</div>
+    <div class="sub">لمعلمات ومعلمي الصفوف (١ – ١٢)<br/>مرحباً بك في خُطّة</div>
     <div id="auth-loading-box"><div class="spin"></div>جارٍ التحقق…</div>
     <div id="cy1-login-form" class="hidden">
       <div class="fld"><label for="cy1-login-email">البريد الإلكتروني</label><input id="cy1-login-email" type="email" autocomplete="username"/></div>
       <div class="fld"><label for="cy1-login-password">كلمة المرور</label><input id="cy1-login-password" type="password" autocomplete="current-password"/></div>
       <button class="auth-btn" id="cy1-login-btn" onclick="loginWithPassword()">تسجيل الدخول</button>
+      <p class="auth-err" id="cy1-login-err" role="alert" aria-live="polite"></p>
       <!-- من فقدت جلستها ولا تذكر كلمتها كانت تنتظر ردّ الإدارة لتعود إلى
            صفّها. هذا يعيدها بنفسها. -->
       <button type="button" class="auth-link" id="cy1-forgot" onclick="forgotPassword()">نسيت كلمة المرور؟</button>
@@ -7230,10 +7233,27 @@ async function loginWithPassword(){
   if(!email||!password){toast('يرجى إدخال البريد وكلمة المرور',true);return;}
   const btn=document.getElementById('cy1-login-btn');
   btn.disabled=true;btn.textContent='جارٍ الدخول…';
-  let{error}=await sb.auth.signInWithPassword({email,password});
-  if(error&&raw!==password&&/invalid/i.test(error.message||''))({error}=await sb.auth.signInWithPassword({email,password:raw}));
-  if(error){btn.disabled=false;btn.textContent='تسجيل الدخول';toast('تعذّر الدخول — يرجى التحقّق من البيانات',true);}
+  c1LoginErr('');
+  const fail=m=>{btn.disabled=false;btn.textContent='تسجيل الدخول';c1LoginErr(m);toast(m,true);};
+  const OFF='لا يوجد اتصال بالإنترنت، تحقّق من الشبكة وحاول مجدداً';
+  if(navigator.onLine===false){fail(OFF);return;}
+  let error;
+  try{
+    ({error}=await sb.auth.signInWithPassword({email,password}));
+    if(error&&raw!==password&&/invalid/i.test(error.message||''))({error}=await sb.auth.signInWithPassword({email,password:raw}));
+  }catch(e){error={name:'AuthRetryableFetchError',message:String(e&&e.message||e)};}
+  if(error)fail(c1LoginErrMsg(error));
 }
+/* يميّز انقطاع الشبكة عن خطأ البيانات: كانت الرسالة واحدة فتظنّ المعلّمة أن كلمتها خاطئة وهي بلا إنترنت. */
+function c1LoginErrMsg(e){
+  const st=e&&e.status,nm=String(e&&e.name||''),msg=String(e&&e.message||'');
+  if(navigator.onLine===false||nm==='AuthRetryableFetchError'||!st||/fetch|network|failed to|load failed/i.test(msg))
+    return 'لا يوجد اتصال بالإنترنت، تحقّق من الشبكة وحاول مجدداً';
+  if(st===400||/invalid login credentials|invalid_credentials|invalid_grant/i.test(msg))return 'البريد أو كلمة المرور غير صحيحة';
+  return 'تعذّر الدخول الآن، حاول مجدداً بعد قليل';
+}
+function c1LoginErr(m){const el=document.getElementById('cy1-login-err');if(el)el.textContent=m||'';}
+['cy1-login-email','cy1-login-password'].forEach(id=>{const el=document.getElementById(id);if(el)el.addEventListener('input',()=>c1LoginErr(''));});
 
 /* ══ نسيتِ كلمة المرور؟ ══
    زرُّ التغيير في قائمة الحساب يخدم من جلستها قائمة. أمّا من خرجت من حسابها
