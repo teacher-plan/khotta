@@ -345,7 +345,7 @@ button:disabled:active,[role="button"][aria-disabled="true"]:active{scale:1}
 
 .adm-sub-set{margin-inline-start:auto!important;font-weight:700!important;color:var(--kt-color-text-secondary)!important;border-bottom:0!important}
 .adm-sub-plan{display:inline-block;font-size:11.5px;font-weight:800;padding:2px 9px;border-radius:99px;margin-inline-start:6px;vertical-align:middle}
-.adm-sub-plan.full{background:#FCEFC7;color:#7A5200}.adm-sub-plan.trainee{background:#E4F2EA;color:#246B45}
+.adm-sub-plan.full{background:#FCEFC7;color:#7A5200}.adm-loyal{display:inline-block;font-size:11.5px;font-weight:800;padding:2px 9px;border-radius:99px;margin-inline-start:6px;vertical-align:middle;background:#7A5200;color:#FFF6DA}.adm-sub-plan.trainee{background:#E4F2EA;color:#246B45}
 .adm-sub-setup{color:var(--kt-color-text-primary)!important;font-weight:600}
 .adm-sub-row .adm-t-act{flex-wrap:wrap;gap:6px}
 .adm-sub-row .adm-t-act .kt-btn svg{width:16px;height:16px}
@@ -5553,10 +5553,12 @@ async function admTLoad(){
   ADM_T.busy=true;
   try{
     let[{data:allowed,error:aErr},{data:profs}]=await Promise.all([
-      sb.from('allowed_emails').select('email,cycle,expires_at,ai_blocked,plan,added_at,trial,trial_started_at').in('cycle',['cycle1','main']),
+      sb.from('allowed_emails').select('email,cycle,expires_at,ai_blocked,plan,added_at,trial,trial_started_at,pilot,loyalty').in('cycle',['cycle1','main']),
       sb.from('cycle1_profiles').select('email,data,updated_at'),
     ]);
     // قبل تطبيق هجرة التجربة المجانية لا توجد أعمدة trial — نعيد القراءة بدونها
+    // قبل تطبيق هجرة نهاية الافتتاح لا توجد pilot/loyalty
+    if(aErr&&/pilot|loyalty/.test(aErr.message||'')){({data:allowed,error:aErr}=await sb.from('allowed_emails').select('email,cycle,expires_at,ai_blocked,plan,added_at,trial,trial_started_at').in('cycle',['cycle1','main']));}
     if(aErr&&/trial/.test(aErr.message||'')){({data:allowed,error:aErr}=await sb.from('allowed_emails').select('email,cycle,expires_at,ai_blocked,plan,added_at').in('cycle',['cycle1','main']));}
     await admSubSet();
     if(aErr)throw aErr;
@@ -5568,7 +5570,7 @@ async function admTLoad(){
     const pmap={};(profs||[]).forEach(p=>{pmap[String(p.email||'').toLowerCase()]=p;});
     ADM_T.acc=(allowed||[]).map(a=>{
       const em=String(a.email||'').toLowerCase(),p=pmap[em],d=(p&&p.data)||{},r=regBy[em];
-      return{email:a.email,cycle:a.cycle,expires_at:a.expires_at,aiBlocked:!!a.ai_blocked,plan:a.plan||'',trial:!!a.trial,trialStart:a.trial_started_at||null,
+      return{email:a.email,cycle:a.cycle,expires_at:a.expires_at,aiBlocked:!!a.ai_blocked,plan:a.plan||'',trial:!!a.trial,trialStart:a.trial_started_at||null,pilot:!!a.pilot,loyalty:!!a.loyalty,
         name:d.display_name||(r&&r.name)||'',phone:d.phone||(r&&r.phone)||'',
         grades:(d.grades||[]).map(g=>ADM_GR[g.num-1]||g.num).join('، '),
         setup:!!d.setupDone,hasProfile:!!p,last:p&&p.updated_at,regId:r?r.id:null,
@@ -5591,8 +5593,8 @@ function admTTab(t){
   document.querySelectorAll('.adm-t-tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
   const n1=document.getElementById('adm-t-n-acc');if(n1)n1.textContent=ADM_N(ADM_T.acc.length);
   const n3=document.getElementById('adm-t-n-sub');if(n3){const pend=ADM_T.sub.filter(r=>!r.account_email).length;n3.textContent=ADM_N(pend);n3.className=pend?'hot':'';}
-  const chips=t==='sub'?[['all','الكل'],['new','جديد'],['asked','طُلب الدفع'],['trial','تجربة'],['done','مُفعّل'],['full','الكاملة'],['trainee','المتدرّب']]
-    :[['all','الكل'],['trial','تجربة مجانية'],['full','الباقة الكاملة'],['trainee','باقة المتدرّب'],['soon','تنتهي قريباً'],['low','رصيد منخفض'],['idle','غائب أسبوعاً'],['off','موقوفة أو منتهية'],['noai','الذكاء الاصطناعي محظور']];
+  const chips=t==='sub'?[['all','الكل'],['new','جديد'],['asked','طُلب الدفع'],['loyal','🎖 وفاء'],['trial','تجربة'],['done','مُفعّل'],['full','الكاملة'],['trainee','المتدرّب']]
+    :[['all','الكل'],['pilot','قبل الإطلاق'],['post','بعد الإطلاق'],['trial','تجربة مجانية'],['full','الباقة الكاملة'],['trainee','باقة المتدرّب'],['soon','تنتهي قريباً'],['low','رصيد منخفض'],['idle','غائب أسبوعاً'],['off','موقوفة أو منتهية'],['noai','الذكاء الاصطناعي محظور']];
   const box=document.getElementById('adm-t-chips');
   if(box)box.innerHTML=chips.map(([k,l])=>`<button class="${ADM_T.chip===k?'on':''}" onclick="ADM_T.chip='${k}';admTTab(ADM_T.tab)">${l}</button>`).join('');
   admTRender();
@@ -5664,7 +5666,7 @@ function admTRender(){
   if(ADM_T.tab==='acc'){
     const c=ADM_T.chip;
     const rows=ADM_T.acc.map((a,i)=>({a,i,s:admTState(a),b:admTBudget(a)})).filter(({a,s,b})=>
-      hit(a.name,a.email,a.phone)&&(c==='all'||(c==='trial'&&a.trial)||(c===a.plan&&!a.trial)||(c==='soon'&&s.k==='warn')||(c==='off'&&s.k==='bad')||(c==='noai'&&a.aiBlocked)
+      hit(a.name,a.email,a.phone)&&(c==='all'||(c==='pilot'&&a.pilot)||(c==='post'&&!a.pilot)||(c==='trial'&&a.trial)||(c===a.plan&&!a.trial)||(c==='soon'&&s.k==='warn')||(c==='off'&&s.k==='bad')||(c==='noai'&&a.aiBlocked)
         ||(c==='low'&&b&&b.left<25)||(c==='idle'&&s.k!=='bad'&&(!a.seen||Date.now()-new Date(a.seen).getTime()>7*864e5))));
     list.className='adm-t-list adm-tc-grid';
     list.innerHTML=rows.length?rows.map(({a,i,s,b})=>admTCard(a,i,s,b)).join(''):empty(q?'لا نتائج مطابقة للبحث':'لا حسابات في هذا التصنيف');
@@ -5687,7 +5689,7 @@ function admSubRender(hit,empty){
   const c=ADM_T.chip;
   const rows=ADM_T.sub.map((r,i)=>({r,i})).filter(({r})=>hit(r.name,r.phone,r.school)&&(c==='all'
     ||(c==='new'&&!r.account_email&&!r.payment_requested_at)||(c==='asked'&&!r.account_email&&r.payment_requested_at)
-    ||(c==='trial'&&r.payment_status==='trial')||(c==='done'&&r.account_email&&r.payment_status!=='trial')||(c===r.plan)));
+    ||(c==='loyal'&&r.loyalty)||(c==='trial'&&r.payment_status==='trial')||(c==='done'&&r.account_email&&r.payment_status!=='trial')||(c===r.plan)));
   if(!rows.length)return empty('لا طلبات في هذا التصنيف');
   return rows.map(({r,i})=>{
     const ta=r.account_email&&ADM_T.trialBy&&ADM_T.trialBy[String(r.account_email).toLowerCase()];
@@ -5695,8 +5697,8 @@ function admSubRender(hit,empty){
     const st=isTrial?(admTrialState(ta)||{k:'trial',t:'تجربة'}):r.account_email?{k:'ok',t:'مُفعّل'}:r.payment_requested_at?{k:'warn',t:'طُلب الدفع'}:{k:'warn',t:'جديد'};
     return `<div class="adm-t-row reg adm-sub-row">
       <div class="adm-t-av reg">${escHtml(admTInit(r.name))}</div>
-      <div class="adm-t-main"><div class="n">${escHtml(r.name||'—')} <span class="adm-sub-plan ${r.plan}">${SUB_PLAN[r.plan]||r.plan} · ${ADM_N(r.price||0)} ر.ع</span></div>
-        <div class="e" dir="ltr">${escHtml(r.phone||'')}${r.account_email?' · '+escHtml(r.account_email):''}</div>
+      <div class="adm-t-main"><div class="n">${escHtml(r.name||'—')} <span class="adm-sub-plan ${r.plan}">${r.loyalty?'الباقة الأساسية':(SUB_PLAN[r.plan]||r.plan)} · ${ADM_N(r.price||0)} ر.ع</span>${r.loyalty?'<span class="adm-loyal" title="عرض الوفاء لمعلّمي الافتتاح — يُعاد تفعيل الحساب القائم">🎖 وفاء</span>':''}</div>
+        <div class="e" dir="ltr">${escHtml(r.phone||'')}${r.account_email?' · '+escHtml(r.account_email):r.loyalty_email?' · الحساب: '+escHtml(r.loyalty_email):''}</div>
         <div class="s">${escHtml(r.school||'')}${r.referred_by?' · إحالة: '+escHtml(r.referred_by):''} · ${new Date(r.created_at).toLocaleDateString('ar-OM',{day:'numeric',month:'short'})}</div>
         <div class="s adm-sub-setup">${escHtml(admSubSetup(r))}</div></div>
       <div class="adm-t-st"><span class="adm-pill ${st.k}">${st.t}</span></div>
@@ -5704,7 +5706,7 @@ function admSubRender(hit,empty){
           <button class="kt-btn kt-btn-primary adm-t-go" id="sub-conv-${Number(r.id)}" onclick="admSubConvert(${i})">تم الدفع · تحويل إلى مدفوع</button>`
         :r.account_email?`<a class="adm-t-ib" href="${admTWa(r.phone)}" target="_blank" rel="noopener" aria-label="واتساب">${ADM_WA_SVG}</a>`
         :`<button class="kt-btn kt-btn-secondary adm-t-go" onclick="admSubAskPay(${i})">${ADM_WA_SVG} طلب الدفع</button>
-          <button class="kt-btn kt-btn-secondary adm-t-go adm-trial-btn" id="sub-trial-${Number(r.id)}" onclick="admSubTrial(${i})">🌱 إنشاء تجربة مجانية</button>
+          ${r.loyalty?'':`<button class="kt-btn kt-btn-secondary adm-t-go adm-trial-btn" id="sub-trial-${Number(r.id)}" onclick="admSubTrial(${i})">🌱 إنشاء تجربة مجانية</button>`}
           <button class="kt-btn kt-btn-primary adm-t-go" id="sub-pay-${Number(r.id)}" onclick="admSubPaid(${i})">تم الدفع</button>`}</div>
     </div>`;}).join('');
 }
@@ -5747,6 +5749,7 @@ https://khotati.com/cycle1.html
 }
 async function admSubPaid(i){
   const r=ADM_T.sub[i];if(!r)return;
+  if(r.loyalty)return admSubLoyalPaid(i);
   if(!confirm(`تأكيد استلام ${ADM_N(r.price||0)} ر.ع من ${r.name}؟\nسيُنشأ حسابه (${r.phone}@khotati.com) بصفوفه وشعبه، ثم تُفتح محادثته برسالة التفعيل.`))return;
   const b=document.getElementById('sub-pay-'+Number(r.id));if(b){b.disabled=true;b.textContent='جارٍ التفعيل…';}
   try{
@@ -5756,6 +5759,33 @@ async function admSubPaid(i){
   }catch(e){
     const m=String(e.message||e);
     alert(/email_in_use|already_active/.test(m)?'لهذا الرقم حسابٌ قائم بالفعل.':'تعذّر التفعيل: '+m);
+    if(b){b.disabled=false;b.textContent='تم الدفع';}
+  }
+}
+// ══ عرض الوفاء (٢٢ ديسمبر — نهاية الافتتاح التجريبي) ══
+// «تم الدفع» لطلب الوفاء يعيد تفعيل الحساب القائم نفسه (admin_activate_loyalty): لا حساب جديد ولا كلمة مرور جديدة،
+// expires_at = الآن + sub_days، ويُعلَّم loyalty (رصيد budget_omr_loyalty) ويخرج من «قبل الإطلاق».
+async function admSubLoyalPaid(i){
+  const r=ADM_T.sub[i];if(!r)return;
+  if(!await uiConfirm(`تأكيد استلام ${ADM_N(r.price||0)} ر.ع (عرض الوفاء) من ${r.name}؟\nيُعاد تفعيل حسابه القائم (${r.loyalty_email}) ببياناته كلها، ثم تُفتح محادثته برسالة التجديد.`))return;
+  const b=document.getElementById('sub-pay-'+Number(r.id));if(b){b.disabled=true;b.textContent='جارٍ التفعيل…';}
+  try{
+    const{data,error}=await sb.rpc('admin_activate_loyalty',{p_id:r.id});if(error)throw error;
+    const exp=new Date(data.expires_at).toLocaleDateString('ar-OM',{day:'numeric',month:'long',year:'numeric'});
+    const t=`أهلاً ${admSubName(r)} 🌿
+تم تجديد اشتراكك في منصّة خُطّة بعرض الوفاء — شكراً لأنك معنا من البداية.
+
+ادخل بالحساب نفسه وستجد كل تحضيراتك وبياناتك كما هي:
+🔗 https://khotati.com/cycle1.html
+👤 اسم الدخول: ${data.email}
+
+صلاحية الاشتراك حتى ${exp}.`;
+    admSubOpenWa(r.phone,t);
+    try{navigator.clipboard&&navigator.clipboard.writeText(t).catch(()=>{});}catch(_){}
+    toast('جُدِّد الحساب بعرض الوفاء ✓');
+    admTLoad();
+  }catch(e){
+    alert('تعذّر التجديد: '+String(e.message||e));
     if(b){b.disabled=false;b.textContent='تم الدفع';}
   }
 }
