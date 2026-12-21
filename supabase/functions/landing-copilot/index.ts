@@ -1,4 +1,4 @@
-// landing-copilot — مساعد صفحة التعريف (landing.html) للزوّار بلا تسجيل دخول.
+// landing-copilot — مساعد خُطّة (صفحة ask.html المستقلة، يُفتح من landing.html) للزوّار بلا تسجيل دخول.
 // مبنيٌّ غير مفعَّل (٢١ ديسمبر): لا يعمل إلا إن كان ai_settings.landing_copilot_enabled='true'.
 //
 // • مجهول: لا JWT (انشره بـ --no-verify-jwt)، وCORS لـ khotati.com وحدها.
@@ -22,7 +22,8 @@ const MAX_Q = 300;
 
 function cors(req: Request) {
   const o = req.headers.get("origin") || "";
-  const ok = ORIGINS.includes(o) || /^https:\/\/[a-z0-9-]+\.khotati\.com$/.test(o);
+  const ok = ORIGINS.includes(o) || /^https:\/\/[a-z0-9-]+\.khotati\.com$/.test(o)
+    || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o); // للتجربة المحلية
   return {
     "Access-Control-Allow-Origin": ok ? o : ORIGINS[0],
     "Vary": "Origin",
