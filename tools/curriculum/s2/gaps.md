@@ -19,19 +19,19 @@
 | الجغرافيا والتقنيات الحديثة | ١٢ | `ict-g12-cls12-social-it.pdf` (سنوي) | الدفعة ١ |
 | العالم من حولي | ١٢ | `ict-g12-cls12-alaalm-hawli.pdf` (مقسّم: الوحدات ٤–٦) | الدفعة ١ |
 | العلوم البيئية | ١٢ | — | غير منشور: لا «العلوم والبيئة» للصف ١٢ في المكتبة |
-| مسارك المهني | ١٠ | `ict-g10-cls10-msarakalmehani.pdf` + `ict-g10-cls10-tawjeh.pdf` (سنوي) | متبقٍّ |
-| مسارك المهني | ١١ | `ict-g11-cls11-msarakalmehani.pdf` (سنوي) | متبقٍّ |
-| مسارك المهني | ١٢ | `ict-g12-cls12-masarak.pdf` (سنوي) | متبقٍّ |
-| المهارات الموسيقية (كراسة) | ٩ | `ict-g09-karas-maharat-al-musiqiya-class-9-classical.pdf` | متبقٍّ |
-| المهارات الموسيقية (كراسة) | ١٠ | `ict-g10-karas-nashat-al-maharat-al-musiqi-class-10-classical.pdf` | متبقٍّ |
-| المهارات الموسيقية (كراسة) | ١١ | `ict-g11-karas-nshat-music-classical.pdf` | متبقٍّ |
-| الفنون التشكيلية | ١٠ | `ict-g10-cls10-art.pdf` (كراسة) | متبقٍّ |
-| الفنون التشكيلية | ١١ | `ict-g11-cls11-art.pdf` | متبقٍّ |
-| الفنون التشكيلية | ١٢ | `ict-g12-cls12-artbook.pdf` | متبقٍّ |
-| الرياضة المدرسية | ٩ | `ict-g09-sports-class-9-classical.pdf` | متبقٍّ |
-| الرياضة المدرسية | ١٠ | `ict-g10-sports-class-10-classical.pdf` | متبقٍّ |
-| الرياضة المدرسية | ١١ | `ict-g11-sport-cls11.pdf` | متبقٍّ |
-| الرياضة المدرسية | ١٢ | `ict-g12-sport-cls12.pdf` | متبقٍّ |
+| مسارك المهني | ١٠ | `ict-g10-cls10-msarakalmehani.pdf` + `ict-g10-cls10-tawjeh.pdf` (سنوي) | مضاف (انظر PROGRESS) |
+| مسارك المهني | ١١ | `ict-g11-cls11-msarakalmehani.pdf` (سنوي) | مضاف (انظر PROGRESS) |
+| مسارك المهني | ١٢ | `ict-g12-cls12-masarak.pdf` (سنوي) | مضاف (انظر PROGRESS) |
+| المهارات الموسيقية (كراسة) | ٩ | `ict-g09-karas-maharat-al-musiqiya-class-9-classical.pdf` | مضاف (انظر PROGRESS) |
+| المهارات الموسيقية (كراسة) | ١٠ | `ict-g10-karas-nashat-al-maharat-al-musiqi-class-10-classical.pdf` | مضاف (انظر PROGRESS) |
+| المهارات الموسيقية (كراسة) | ١١ | `ict-g11-karas-nshat-music-classical.pdf` | مضاف (انظر PROGRESS) |
+| الفنون التشكيلية | ١٠ | `ict-g10-cls10-art.pdf` (كراسة) | مضاف (انظر PROGRESS) |
+| الفنون التشكيلية | ١١ | `ict-g11-cls11-art.pdf` | مضاف (انظر PROGRESS) |
+| الفنون التشكيلية | ١٢ | `ict-g12-cls12-artbook.pdf` | مضاف (انظر PROGRESS) |
+| الرياضة المدرسية | ٩ | `ict-g09-sports-class-9-classical.pdf` | مضاف (انظر PROGRESS) |
+| الرياضة المدرسية | ١٠ | `ict-g10-sports-class-10-classical.pdf` | مضاف (انظر PROGRESS) |
+| الرياضة المدرسية | ١١ | `ict-g11-sport-cls11.pdf` | مضاف (انظر PROGRESS) |
+| الرياضة المدرسية | ١٢ | `ict-g12-sport-cls12.pdf` | مضاف (انظر PROGRESS) |
 | عالمي الرقمي | ١، ٢، ٤ | — | غير منشور للفصل الثاني (المكتبة فيها الصف ٣ فقط، وهو موجود) |
 | الفنون/الموسيقى/الرياضة | ١–٨ | — | غير منشورة في مكتبة الوزارة |
 | لغتي الجميلة (القراءة) | ٥، ٧–١٠ | `لغتي الجميلة` ف٢ | موجودة ضمن «اللغة العربية» بالمنصّة (ليست فجوة) |
