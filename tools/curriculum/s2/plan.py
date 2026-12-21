@@ -62,6 +62,8 @@ for s in P["subjects"]:
         if b not in uniq: uniq.append(b)
     plan.append({"id": sid, "grade": g, "subject": name, "books": uniq, "missing_source": man.get("missing"), "lessons_without_book": len(missing)})
 sql.append("commit;")
+if os.path.exists(f"{H}/plan_extra.json"):   # المواد الناقصة المضافة يدوياً (extra.py)
+    ex = json.load(open(f"{H}/plan_extra.json")); ids = {e["id"] for e in ex}; plan = [p for p in plan if p["id"] not in ids] + ex
 json.dump(plan, open(f"{H}/plan.json", "w"), ensure_ascii=False, indent=1)
 open(sys.argv[1] if len(sys.argv) > 1 else f"{H}/curriculum_s2.sql", "w").write("\n".join(sql) + "\n")
 print("subjects", len(plan), "books", sum(len(p["books"]) for p in plan), "no-source", [p["id"] for p in plan if p["lessons_without_book"]])
