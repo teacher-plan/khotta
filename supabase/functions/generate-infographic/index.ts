@@ -9,7 +9,7 @@
 // ════════════════════════════════════════════════════════════════
 import { subjectRules, isEnglishSubject } from "../_shared/subjectProfile.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { takeQuota, refundQuota, logAiCost, dailyImageLimitHit } from "../_shared/quota.ts";
+import { takeQuota, refundQuota, logAiCost, imagePaceWarning } from "../_shared/quota.ts";
 import { orFetch, orErrCode } from "../_shared/ai.ts";
 import { curFor, readCache, ensureExtract, extractText } from "../_shared/lessonExtract.ts";
 import { conceptPrompt, CONCEPT_EMAILS } from "./concept.ts";
@@ -68,11 +68,8 @@ Deno.serve(async (req) => {
       return json(body, status);
     };
 
-    // حدّ يومي للصور (الاستوديو + المحادثة معاً) — _shared/quota.ts dailyImageLimitHit
-    {
-      const hit = await dailyImageLimitHit(admin, user.id, st);
-      if (hit) return await refund({ error: `daily_limit:infographic:${hit}` }, 429);
-    }
+    // إيقاع الصور: تنبيهٌ لا منع (قرار ٢٢ ديسمبر)
+    const pace = await imagePaceWarning(admin, user.id, st, quota);
     const b = await req.json().catch(() => ({}));
     // الإنفوجرافيك الطبقي «الذكاء يرسم، والمنصّة تكتب» — تجريبي لحساب المطوّر (layered.ts)
     if (b.layered) {
@@ -252,7 +249,7 @@ Deno.serve(async (req) => {
       const outImg = msg?.images?.[0]?.image_url?.url || "";
       if (!outImg) return refund({ error: "no_image", detail: msg?.content || null }, 502);
       await logAiCost(admin, user.id, "generate-infographic", "img", model, or?.usage);
-      return json({ image: outImg, model, usage: or?.usage || null, edited: true });
+      return json({ image: outImg, model, usage: or?.usage || null, edited: true, pace });
     }
 
     let img = "";
@@ -295,7 +292,7 @@ Deno.serve(async (req) => {
     }
 
     await logAiCost(admin, user.id, "generate-infographic", "img", model, usage);
-    return json({ image: img, model, usage });
+    return json({ image: img, model, usage, pace });
   } catch (e) {
     // لا استرداد هنا: قد يقع الخطأ قبل تعريف refund أصلاً (وقبل خصم الحصّة)
     console.error("server_error:", String(e));

@@ -6720,6 +6720,15 @@ const sb=KH_DEMO?(function(){
     storage:{from:()=>({upload:()=>nores,remove:()=>nores,
       getPublicUrl:()=>({data:{publicUrl:''}}),createSignedUrl:()=>nores})}};
 })():window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+// إيقاع الصور (٢٢ ديسمبر — قرار الأستاذ عيسى): تنبيهٌ لا منع. الخادم يرفق {pace:{today,normal}}
+// مع الإنفوجرافيك وصور المحادثة حين يتجاوز المعلّم إيقاعه الطبيعي؛ نعرض التنبيه مرةً في اليوم.
+(function(){try{const inv=sb.functions.invoke.bind(sb.functions);
+  sb.functions.invoke=async function(name,opts){const r=await inv(name,opts);
+    try{const p=r&&r.data&&r.data.pace;if(p&&(name==='generate-infographic'||name==='generate-chat')){
+      const k='kh-pace-'+new Date().toISOString().slice(0,10);
+      if(!localStorage.getItem(k)){localStorage.setItem(k,'1');
+        setTimeout(()=>toast(''+khG('استخدامكِ','استخدامك')+' اليوم للصور ('+egArNum(p.today)+') أعلى من الإيقاع الطبيعي ('+egArNum(p.normal)+' في اليوم). '+khG('تستطيعين','تستطيع')+' المتابعة، لكن قد ينفد '+khG('رصيدكِ','رصيدك')+' قبل نهاية الفصل.',true),600);}}}catch(_){}
+    return r;};}catch(_){}})();
 
 // ══ صفحات الكتب وأدلّة المعلّم من Cloudflare R2 (files.khotati.com) ══
 // نُسخت كلّها إلى R2 (١٧ نوفمبر) — getPublicUrl يُعيد رابط R2 لمساري books/ و
@@ -10548,9 +10557,6 @@ function c1ErrMsg(code,fallback){
       game:'الألعاب',plan:'تحضير الدروس',exam:'الاختبارات',exam_khotta:'اختبارات خُطّة',summary:'تلخيص صفحات الدرس',insights:'رؤى الأداء',
       noor:'مساعد نور',roster:'استخراج أسماء الطلاب'}[fl[1]]||'هذه الميزة';
     return ''+khG('بلغتِ','بلغت')+' حدّ «'+nm+'» في '+khG('باقتكِ','باقتك')+' ('+egArNum(+fl[2])+' طوال الاشتراك). بقية الميزات تعمل كالمعتاد، وللزيادة '+khG('راسلي','راسل')+' الإدارة.';}
-  // الحدّ اليومي للإنفوجرافيك (٢٢ ديسمبر): daily_limit:infographic:<العدد>
-  const dl=c.match(/daily_limit:infographic:(\d+)/);
-  if(dl)return ''+khG('بلغتِ','بلغت')+' حدّ اليوم من الصور المولَّدة — الإنفوجرافيك وصور المحادثة معاً ('+egArNum(+dl[1])+' في اليوم). '+khG('تستطيعين','تستطيع')+' المتابعة غداً، وبقية الميزات تعمل كالمعتاد.';
   // انتهاء التجربة المجانية (٢١ ديسمبر): رفضٌ خادمي — نعرض نافذة الاشتراك
   if(c.includes('trial_expired')){setTimeout(()=>{try{c1TrialEnded();}catch(_){}},50);
     return 'انتهت '+khG('تجربتكِ','تجربتك')+' المجانية — '+khG('اشتركي','اشترك')+' '+khG('لتكملي','لتكمل')+' من حيث '+khG('توقفتِ','توقفت')+'.';}
