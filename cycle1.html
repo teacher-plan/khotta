@@ -252,6 +252,17 @@ body.inapp #c1-trial-chip.on{display:inline-flex}
 #trial-modal .tr-act{display:flex;flex-direction:column;gap:8px;margin:14px 0 6px}
 #trial-modal .tr-act a{text-decoration:none;display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px}
 #trial-modal .tr-wa{background:#1f8f4e!important;color:#fff!important}
+/* نهاية الافتتاح التجريبي (٢٢ ديسمبر): شاشة الوفاء بدل نافذة الانتهاء العامة */
+#pilot-modal{z-index:2001;background:rgba(48,24,0,.82)}
+#pilot-modal .pl-ic{width:60px;height:60px;margin:0 auto 10px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(72,120,72,.14);font-size:30px}
+#pilot-modal h3{margin:0 0 10px;font-size:19px;line-height:1.6}
+#pilot-modal .pl-msg{font-size:14.5px;line-height:2.05;color:var(--ink)}
+#pilot-modal .pl-offer{margin:14px 0 4px;padding:10px 12px;border-radius:14px;background:#FCEFC7;color:#7A5200;font-weight:800;font-size:14.5px}
+#pilot-modal .pl-offer b{font-size:20px}
+#pilot-modal .pl-act{display:flex;flex-direction:column;gap:8px;margin:14px 0 4px}
+#pilot-modal .pl-act a,#pilot-modal .pl-act button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;text-decoration:none;width:100%;box-sizing:border-box;font-size:15px}
+#pilot-modal .pl-wa{background:#1f8f4e!important;color:#fff!important}
+#pilot-modal .pl-bye{display:none}#pilot-modal.bye .pl-bye{display:block}#pilot-modal.bye .pl-main{display:none}
 #c1-budget-btn .qring svg{width:44px;height:44px}
 #c1-budget-btn .qring .qr-t{stroke:var(--border)}
 #c1-budget-btn .qring .qr-n{font-size:11px}
@@ -6192,6 +6203,29 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{b
   </div>
 </div>
 
+<!-- نهاية الافتتاح التجريبي (٢٢ ديسمبر): حساب الافتتاح المنتهي (check_my_account_status.pilot) — عرض الوفاء.
+     لا دخول إلى التطبيق؛ البيانات محفوظة وتعود فور التجديد. -->
+<div class="c1-modal" id="pilot-modal" role="dialog" aria-modal="true" aria-labelledby="pilot-title">
+  <div class="c1-mbox" style="max-width:400px;text-align:center">
+    <div class="pl-main">
+      <div class="pl-ic" aria-hidden="true">🌿</div>
+      <h3 id="pilot-title">شكراً لأنك كنت معنا من البداية 🌿</h3>
+      <div class="pl-msg" id="pilot-msg"></div>
+      <div class="pl-offer" id="pilot-offer"></div>
+      <div class="pl-act">
+        <a class="c1-mbtn pl-wa" id="pilot-wa" target="_blank" rel="noopener">اشترك الآن</a>
+        <button class="c1-mbtn no" type="button" onclick="c1PilotDecline()">لا أرغب حالياً</button>
+      </div>
+    </div>
+    <div class="pl-bye">
+      <div class="pl-ic" aria-hidden="true">🤍</div>
+      <h3 id="pilot-bye-title">نراك قريباً</h3>
+      <div class="pl-msg" id="pilot-bye-msg"></div>
+      <div class="pl-act"><button class="c1-mbtn go" type="button" onclick="location.reload()">حسناً</button></div>
+    </div>
+  </div>
+</div>
+
 <!-- انتهاء التجربة/الاشتراك — تظهر بدل رسالة «البريد غير مصرّح» العامة حين
      يكون الحساب موجوداً فعلاً لكن expires_at تجاوزه الوقت (انظر
      check_my_account_status في قاعدة البيانات). لا زرّ إغلاقٍ خارجي عمداً:
@@ -7564,6 +7598,42 @@ async function c1TrialCheck(){
   clearInterval(_c1TrialTimer);
   if(C1_TRIAL)_c1TrialTimer=setInterval(c1TrialRender,60000);
 }
+// ══ نهاية الافتتاح التجريبي (٢٢ ديسمبر — قرار الأستاذ عيسى) ══
+// الفصل الأول كان افتتاحاً تجريبياً: حسابات المعلّمين فيه انتهت خادمياً (expires_at، ويرفض takeQuota بـ account_expired)،
+// وcheck_my_account_status يعيد pilot مع سعر الوفاء والاسم والهاتف من الخادم. هنا العرض فقط، والبيانات تبقى.
+let C1_PILOT=null;
+function c1PilotWaText(p){
+  const pr=p&&p.price!=null&&p.price!==''?egArNum(p.price):'١٠';
+  const nm=(p&&p.name)||'';
+  const ph=(p&&p.phone)||String((currentUser&&currentUser.email)||'').split('@')[0];
+  return 'أهلاً، أريد تجديد اشتراكي في خُطّة بعرض الوفاء: الباقة الأساسية بسعر '+pr+' ر.ع — الاسم: '+nm+'، الهاتف: '+ph;
+}
+function c1PilotEnded(p){
+  C1_PILOT=p||C1_PILOT||{};
+  try{const g=currentUser&&currentUser.user_metadata&&currentUser.user_metadata.teacher_gender;if(g&&!(typeof profile!=='undefined'&&profile&&profile.teacher_gender))khSetGender(g);}catch(e){}
+  try{document.getElementById('auth-loading-box').classList.add('hidden');document.getElementById('cy1-login-form').classList.add('hidden');}catch(e){}
+  try{document.getElementById('main-app').classList.add('hidden');document.body.classList.remove('inapp');}catch(e){}
+  const pr=C1_PILOT.price!=null&&C1_PILOT.price!==''?egArNum(C1_PILOT.price):'١٠';
+  const prW=+C1_PILOT.price===10||!C1_PILOT.price?'١٠ ريالات':pr+' ريال';
+  document.getElementById('pilot-title').textContent='شكراً '+khG('لأنكِ كنتِ','لأنك كنت')+' معنا من البداية 🌿';
+  document.getElementById('pilot-msg').innerHTML='انتهت فترة الافتتاح التجريبي لمنصّة خُطّة مع نهاية الفصل الأول. شكراً '+khG('لدعمكِ وثقتكِ','لدعمك وثقتك')+'. وتقديراً لذلك، أعددنا '+khG('لكِ','لك')+' عرضاً خاصاً للفصل الثاني: الباقة الأساسية بكل مزاياها بسعر '+prW+' فقط بدل السعر المعتاد. كل '+khG('تحضيراتكِ وبياناتكِ','تحضيراتك وبياناتك')+' محفوظة كما هي، وتعود '+khG('إليكِ','إليك')+' فور التجديد.';
+  document.getElementById('pilot-offer').innerHTML='🎖 عرض الوفاء · الباقة الأساسية <b>'+pr+'</b> ر.ع للفصل الثاني';
+  const wa=document.getElementById('pilot-wa');
+  wa.href='https://wa.me/'+C1_TRIAL_WA+'?text='+encodeURIComponent(c1PilotWaText(C1_PILOT));
+  wa.textContent=khG('اشتركي','اشترك')+' الآن';
+  const m=document.getElementById('pilot-modal');m.classList.remove('bye');m.classList.add('open');
+}
+async function c1PilotDecline(){
+  try{await sb.auth.signOut();}catch(e){}
+  try{c1CacheClear();}catch(e){}
+  currentUser=null;
+  document.getElementById('pilot-bye-msg').innerHTML='لا بأس، '+khG('بياناتكِ وتحضيراتكِ','بياناتك وتحضيراتك')+' محفوظة كما هي ولن يُحذف منها شيء.<br>'+khG('تستطيعين','تستطيع')+' التجديد في أي وقت، وستجد'+khG('ين','')+' كل شيء في مكانه.';
+  document.getElementById('pilot-modal').classList.add('bye');
+}
+async function c1PilotRecheck(){
+  try{const{data}=await sb.rpc('check_my_account_status');if(data&&data.pilot){c1PilotEnded(data);return true;}}catch(e){}
+  return false;
+}
 async function afterAuth(session){
   currentUser=session.user;
   document.getElementById('auth-loading-box').classList.remove('hidden');
@@ -7584,6 +7654,7 @@ async function afterAuth(session){
         // الإعداد في expiredOpen يحتاجها، وexpiredClose يسجّل الخروج فعلياً
         // حين تغادر المعلّمة النافذة بأي طريق.
         if(status&&status.status==='expired'&&status.trial){c1TrialEnded(status);return;}
+        if(status&&status.status==='expired'&&status.pilot){c1PilotEnded(status);return;}
         if(status&&status.status==='expired'){expiredOpen(status.payment_status,status.name);return;}
         await sb.auth.signOut();
         showLogin('هذا البريد غير مصرّح له بالدخول');return;
@@ -10560,6 +10631,9 @@ function c1ErrMsg(code,fallback){
   // انتهاء التجربة المجانية (٢١ ديسمبر): رفضٌ خادمي — نعرض نافذة الاشتراك
   if(c.includes('trial_expired')){setTimeout(()=>{try{c1TrialEnded();}catch(_){}},50);
     return 'انتهت '+khG('تجربتكِ','تجربتك')+' المجانية — '+khG('اشتركي','اشترك')+' '+khG('لتكملي','لتكمل')+' من حيث '+khG('توقفتِ','توقفت')+'.';}
+  // نهاية الافتتاح (٢٢ ديسمبر): جلسةٌ قائمة لحسابٍ انتهى — إن كان حساب افتتاح نعرض شاشة الوفاء
+  if(c.includes('account_expired')){setTimeout(()=>{try{c1PilotRecheck();}catch(_){}},50);
+    return 'انتهى اشتراك '+khG('حسابكِ','حسابك')+' — '+khG('جدّدي','جدّد')+' '+khG('لتكملي','لتكمل')+'.';}
   if(c.includes('no_credit'))return 'رصيد الذكاء الاصطناعي نفد — '+khG('راسلي','راسل')+' الإدارة. لا '+khG('تُعيدي','تُعِد')+' المحاولة الآن.';
   // منذ توحيد الحصّة (١٣ ر.ع/فصلٍ لكل معلّمة): لا حدّ صورٍ منفصلاً عن حدّ
   // نصٍّ — رصيدٌ واحد. فإن نفد أثناء رسم صورةٍ داخل المحادثة، نفد للنصّ
