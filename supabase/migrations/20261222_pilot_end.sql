@@ -74,7 +74,7 @@ with t as (
   select x.*, case when phone_raw ~ '^968[0-9]{8}$' then substr(phone_raw,4) else phone_raw end as phone from x
 )
 insert into public.pre_registrations(name,phone,email,stage,plan,school,setup,price,gender,payment_status,loyalty,loyalty_email)
-select y.name, y.phone, y.email, y.cycle, 'full', y.school, y.setup,
+select y.name, coalesce(y.phone,''), y.email, y.cycle, 'full', y.school, y.setup,
        coalesce((select value::numeric from ai_settings where key='loyalty_price'),10),
        case when y.gender in ('m','f') then y.gender end, 'pending', true, lower(y.email)
 from y
