@@ -84,7 +84,7 @@ export async function takeQuota(
     // لكل المعلّمات (انظر 20260819_p30_budget_per_account_period.sql).
     const { data: acc } = await admin
       .from("allowed_emails")
-      .select("added_at, expires_at, ai_blocked, plan, trial, trial_started_at")
+      .select("added_at, expires_at, ai_blocked, plan, trial, trial_started_at, loyalty, loyalty_until")
       .ilike("email", email)
       .maybeSingle();
 
@@ -115,6 +115,12 @@ export async function takeQuota(
         return { ok: false, used: 0, limit: 0, error: "trial_expired" };
       }
       budgetOmr = parseFloat(st["budget_omr_trial"] || "") || 0.3;
+      budgetUsd = budgetOmr / rate;
+    } else
+    // عرض الوفاء (٢٢ ديسمبر): معلّمو الافتتاح الذين جدّدوا بسعر الوفاء رصيدهم budget_omr_loyalty
+    // لفصلٍ واحد فقط: بعد loyalty_until يعود الرصيد المعتاد (والمشغّل في القاعدة يُسقط العلم عند التجديد)
+    if (acc?.loyalty && acc?.loyalty_until && new Date(acc.loyalty_until) > new Date()) {
+      budgetOmr = parseFloat(st["budget_omr_loyalty"] || "") || 7;
       budgetUsd = budgetOmr / rate;
     } else
     // باقة المعلّم المتدرّب (٣ ديسمبر): حدٌّ أقلّ يُضبط من لوحة الإدارة (budget_omr_trainee)
