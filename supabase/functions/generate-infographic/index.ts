@@ -68,6 +68,18 @@ Deno.serve(async (req) => {
       return json(body, status);
     };
 
+    // حدّ يومي للإنفوجرافيك (٢٢ ديسمبر — قرار الأستاذ عيسى): يوزّع رصيد الفصل على أيامه
+    // فلا يُستهلك كله في أسابيعه الأولى. اليوم بتوقيت مسقط (UTC+4). الإعداد: infographic_daily_limit (٠ = بلا حدّ).
+    {
+      const lim = parseInt(st["infographic_daily_limit"] ?? "4");
+      if (lim > 0) {
+        const now = new Date(Date.now() + 4 * 3600_000);
+        const dayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - 4 * 3600_000).toISOString();
+        const { count } = await admin.from("ai_cost_log").select("id", { count: "exact", head: true })
+          .eq("user_id", user.id).eq("function_name", "generate-infographic").gte("created_at", dayStart);
+        if ((count ?? 0) >= lim) return await refund({ error: `daily_limit:infographic:${lim}` }, 429);
+      }
+    }
     const b = await req.json().catch(() => ({}));
     // الإنفوجرافيك الطبقي «الذكاء يرسم، والمنصّة تكتب» — تجريبي لحساب المطوّر (layered.ts)
     if (b.layered) {
@@ -99,7 +111,8 @@ Deno.serve(async (req) => {
     // إطلاقاً (تحقّقٌ بمسح شامل لكل نداءات هذه الدالة)، فقبولها من العميل
     // كان يسمح لمن يستدعي الدالة مباشرةً (بلا واجهة) بطلب 4K — الأغلى —
     // بنفس نقطة الرصيد الواحدة التي تُخصم قبل قراءة هذا السطر.
-    const size = "1K";
+    // الدقة من إعداد الخادم infographic_size (1K أو 2K فقط؛ 4K ممنوعة لتكلفتها) — لا من العميل.
+    const size = st["infographic_size"] === "2K" ? "2K" : "1K";
     const aspect = ["9:16", "3:4", "1:1", "16:9", "21:9", "2:3", "4:3"].includes(b.aspect) ? b.aspect : "9:16";
     // وضع التعديل: صورة موجودة + تعليمات تغيير موضعي
     const editPrompt = String(b.editPrompt || "").slice(0, 1000);
