@@ -17,7 +17,7 @@
 
 const ADMIN_EMAIL = "teacherplane2026project@gmail.com";
 
-export interface QuotaResult { ok: boolean; used: number; limit: number; error?: string; feature?: string }
+export interface QuotaResult { ok: boolean; used: number; limit: number; error?: string; feature?: string; expiresAt?: string | null }
 
 // ميزات الذكاء الاصطناعي التي يحدّ المشرف عدد استدعاءاتها لكل باقة (٤ ديسمبر).
 // كل ميزة ← أسماء الدوالّ في ai_cost_log (+ نوعٌ اختياري). العدّ من السجلّ نفسه
@@ -164,7 +164,7 @@ export async function takeQuota(
     if (used >= budgetUsd) {
       return { ok: false, used, limit: budgetUsd, error: "budget_exhausted" };
     }
-    return { ok: true, used, limit: budgetUsd };
+    return { ok: true, used, limit: budgetUsd, expiresAt: acc?.expires_at ?? null };
   } catch (e) {
     console.error("quota check failed (fail-closed):", String((e as { message?: string })?.message || e));
     // مغلقٌ عند الفشل: لا نداءَ للذكاء الاصطناعي ما لم نتأكّد من وجود رصيد.
@@ -233,17 +233,24 @@ export async function refundQuota(
 }
 
 
-// الحدّ اليومي للصور (٢٢ ديسمبر — قرار الأستاذ عيسى): صور الاستوديو (الإنفوجرافيك)
-// وصور المحادثة معاً في عدّاد واحد، باليوم بتوقيت مسقط. الإعداد infographic_daily_limit (٠ = بلا حدّ).
-// يعيد الحدّ إن بلغه المعلّم، وإلا null.
+// إيقاع الصور (٢٢ ديسمبر — قرار الأستاذ عيسى): تنبيهٌ لا منع.
+// الإيقاع الطبيعي = الرصيد المتبقّي ÷ (تكلفة الصورة × الأسابيع المتبقية حتى انتهاء الاشتراك)،
+// أي صور أسبوعٍ كامل يُسمح بها في يوم. صاحب الدروس القليلة يحظى بصورٍ أكثر لكل درس،
+// ومن وفّر يرتفع إيقاعه، ومن أسرف ينخفض. لا يمنع شيئاً: السقف الكلي وحده يوقف التوليد.
+// الإعداد pace_img_cost_usd (افتراضه 0.13 ≈ إنفوجرافيك Pro 2K). يعيد {today, normal} عند التجاوز وإلا null.
 // deno-lint-ignore no-explicit-any
-export async function dailyImageLimitHit(admin: any, userId: string, st: Record<string, string>): Promise<number | null> {
-  const lim = parseInt(st["infographic_daily_limit"] ?? "4");
-  if (!(lim > 0)) return null;
-  const now = new Date(Date.now() + 4 * 3600_000);
-  const dayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - 4 * 3600_000).toISOString();
-  const { count, error } = await admin.from("ai_cost_log").select("id", { count: "exact", head: true })
-    .eq("user_id", userId).eq("kind", "img").in("function_name", ["generate-infographic", "generate-chat"]).gte("created_at", dayStart);
-  if (error) return null;
-  return (count ?? 0) >= lim ? lim : null;
+export async function imagePaceWarning(admin: any, userId: string, st: Record<string, string>, q: QuotaResult): Promise<{ today: number; normal: number } | null> {
+  try {
+    if (!q || !q.ok || !(q.limit > 0)) return null;
+    const now = new Date(Date.now() + 4 * 3600_000);
+    const dayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - 4 * 3600_000).toISOString();
+    const { count } = await admin.from("ai_cost_log").select("id", { count: "exact", head: true })
+      .eq("user_id", userId).eq("kind", "img").in("function_name", ["generate-infographic", "generate-chat"]).gte("created_at", dayStart);
+    const today = (count ?? 0) + 1; // هذه الصورة
+    const cost = parseFloat(st["pace_img_cost_usd"] || "") || 0.13;
+    const end = q.expiresAt ? new Date(q.expiresAt).getTime() : Date.now() + 18 * 7 * 86400_000;
+    const weeks = Math.max(1, (end - Date.now()) / (7 * 86400_000));
+    const normal = Math.max(2, Math.floor(Math.max(0, q.limit - q.used) / (cost * weeks)));
+    return today > normal ? { today, normal } : null;
+  } catch { return null; }
 }
