@@ -17,6 +17,9 @@
 //  nmc   حقول أعداد ثم اختيار {p:[{l,a,m}], l2, o:[…], a, m2}
 //  cells.lab نص كل مربع · cells.tiers درجة حسب (الصحيح − الخطأ)
 //  txt   إجابة مكتوبة {p:[{l,a:'الإجابة النموذجية',m,acc?:[كلمات مقبولة]}]} — acc تُصحَّح آلياً، والباقي يقيّمه الطالب بنفسه بعد رؤية الإجابة
+//  wr    كتابة حرّة (تعبير) {min:عدد الكلمات، rub:[[درجة,وصف]…], tips?:[…], model?:'نموذج إرشادي'} — يقيّم الطالب نفسه بسلّم التصحيح الرسمي
+//  EX.lang='en' اختبار باللغة الإنجليزية (نص الأسئلة من اليسار) · EX.audio=ملف الاستماع، وq.au=[بداية,نهاية] بالثواني، وq.tr نص الاستماع يظهر بعد التحقّق
+//  txt.acc: عنصر المصفوفة إن كان مصفوفة فلا بدّ من كل كلماته معاً
 //  nums.fn(قيم) تحقق مخصّص (مثل: أي ثلاثة أعداد فردية) · pick.lab أسماء بدل الأرقام · pick.all الكل أو لا شيء
 (function(){
 const EX=window.EXAM;
@@ -31,7 +34,7 @@ function num(v){
 }
 const eq=(a,b)=>Math.abs(a-b)<1e-9;
 const $=s=>document.querySelector(s);
-const nrm=s=>String(s||'').replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/(^|\s)ال/g,'$1').replace(/[^\u0621-\u064A0-9٠-٩a-z]/gi,'');
+const nrm=s=>String(s||'').replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/(^|\s)ال/g,'$1').replace(/[^\u0621-\u064A0-9٠-٩a-z]/gi,'').toLowerCase();
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
 // ═════ كتابة الرياضيات (١٩ ديسمبر) ═════
@@ -53,6 +56,16 @@ function mathify(root){
   const list=[];while(w.nextNode())list.push(w.currentNode);
   list.forEach(n=>{const sp=document.createElement('span');sp.innerHTML=mathFmt(esc(n.nodeValue));n.replaceWith(...sp.childNodes);});
 }
+const EN=EX.lang==='en';if(EN)document.documentElement.classList.add('en-ex');
+const wc=t=>(String(t||'').match(/[A-Za-z\u0621-\u064A0-9']+/g)||[]).length;
+// ═════ مشغّل الاستماع (٢٢ ديسمبر): ثابتٌ خارج بطاقة السؤال فلا ينقطع الصوت عند الانتقال بين مفردات القسم ═════
+let AU=null,auEnd=null;
+if(EX.audio){const w=document.createElement('div');w.className='aud';w.hidden=true;
+  w.innerHTML='<button class="btn" type="button" id="auPlay">▶ استمع إلى المقطع</button><audio id="auEl" controls preload="none" src="'+EX.audio+'"></audio><p class="aun">في الامتحان يُسمع كل مقطع مرتين: الأولى للإجابة والثانية للتأكّد.</p>';
+  const h=document.querySelector('.bar');h.parentNode.insertBefore(w,h.nextSibling);AU=w.querySelector('audio');
+  AU.addEventListener('timeupdate',()=>{if(auEnd!=null&&AU.currentTime>=auEnd){AU.pause();auEnd=null;}});
+  w.querySelector('#auPlay').onclick=()=>{const q=Q[st.i];if(!q||!q.au)return;auEnd=q.au[1];const go=()=>{try{AU.currentTime=q.au[0];}catch(_){}AU.play().catch(()=>{});};if(AU.readyState>=1)go();else{AU.addEventListener('loadedmetadata',go,{once:true});AU.load();}};}
+function audFor(q){if(!AU)return;const w=AU.parentNode,on=!!(q&&q.au);w.hidden=!on;if(!on&&!AU.paused)AU.pause();}
 const Q=EX.Q,TOTAL=Q.reduce((s,q)=>s+q.m,0),KEY='khx-'+EX.id;
 const fmt=x=>ar(Math.round(x*10)/10);
 let st={i:-1,ans:{},score:{},checked:{}};
@@ -84,7 +97,7 @@ function startTimer(){if(!st.t0){st.t0=Date.now();save();}if(!TI)TI=setInterval(
 function render(){
   const app=$('#app'),dock=$('#dock');tick();
   $('#prog').style.width=(st.i<0?0:st.i>=Q.length?100:(st.i/Q.length*100))+'%';
-  if(st.i<0){
+  if(st.i<0){audFor(null);
     $('#meta').textContent=ar(TOTAL)+' درجة';
     const any=Object.keys(st.checked).length;
     app.innerHTML=`<section class="sheet intro"><span class="pill">وزارة التربية والتعليم · سلطنة عُمان</span>
@@ -94,11 +107,12 @@ function render(){
     dock.innerHTML=`<button class="btn" id="go0">${any?'متابعة الاختبار':'ابدأ الاختبار'}</button>${any?'<button class="btn sec" id="rst">من جديد</button>':''}`;
     $('#go0').onclick=()=>{startTimer();go(any?firstOpen():0);};if(any)$('#rst').onclick=resetAll;
     return;}
+  audFor(st.i>=0&&st.i<Q.length?Q[st.i]:null);
   if(st.i>=Q.length)return renderEnd();
   const q=Q[st.i],n=st.i+1;
   $('#meta').textContent=`${ar(n)} / ${ar(Q.length)}`;
   app.innerHTML=`<section class="sheet" aria-live="polite"><div class="qno"><b>${ar(n)})</b><span>[${ar(q.m)} ${q.m>2?'درجات':q.m==2?'درجتان':'درجة'}]</span></div>
-    <div class="stem">${q.t}</div>${q.f||''}<div id="ans">${body(q)}</div><div class="fb" id="fb"></div></section>`;
+    <div class="stem"${EN?' dir="ltr" lang="en"':''}>${q.t}</div>${q.f||''}<div id="ans"${EN?' dir="ltr" lang="en"':''}>${body(q)}</div><div class="fb" id="fb"></div></section>`;
   bind(q);
   if(st.checked[st.i])showFb(q);
   mathify($('#app'));
@@ -124,13 +138,14 @@ function body(q){
   if(q.k==='sets')return q.p.map((p,j)=>`<div class="set">${p.l} = { <span id="sv${j}">${(A['c'+j]||[]).slice().sort((a,b)=>a-b).map(ar).join(' ، ')||'…'}</span> }${chipsRow(j,q.vals||[1,2,3,4,5,6,7,8,9],A['c'+j])}</div>`).join('');
   if(q.k==='pick')return `<div class="set">${q.l} <span id="sv0">${labs(q,A.c0||[])}</span>${chipsRow(0,q.vals||[1,2,3,4,5,6,7,8,9],A.c0,q.lab)}</div>`;
   if(q.k==='cells'){const sh=A.sh||[];return `<div class="cells" style="grid-template-columns:repeat(${q.c},${q.w||46}px);--cw:${q.w||46}px">${Array.from({length:q.r*q.c},(_,id)=>q.fixed.includes(id)?`<span class="cl fx"></span>`:`<button class="cl${q.lab?' lb':''}" data-sh="${id}" aria-pressed="${sh.includes(id)}" aria-label="${q.lab?q.lab[id]:'مربع '+(id+1)}">${q.lab?q.lab[id]:''}</button>`).join('')}</div><p style="text-align:center;margin:6px 0 0;color:var(--ink2);font-size:15px">اضغط على المربع لتظليله</p>`;}
-  if(q.k==='yn'){const c=q.cols||['نعم','لا'];return `<table class="yn"><tr><th>العبارة</th><th>${c[0]}</th><th>${c[1]}</th></tr>${q.p.map((p,j)=>`<tr><td>${p.l}</td>${[1,0].map(v=>`<td><button class="chip" data-y="${j}" data-v="${v}" aria-pressed="${A['y'+j]===v}" aria-label="${v?c[0]:c[1]}">${A['y'+j]===v?'✓':''}</button></td>`).join('')}</tr>`).join('')}</table>`;}
+  if(q.k==='yn'){const c=q.cols||['نعم','لا'];return `<table class="yn"><tr><th>${EN?'Statements':'العبارة'}</th><th>${c[0]}</th><th>${c[1]}</th></tr>${q.p.map((p,j)=>`<tr><td>${p.l}</td>${[1,0].map(v=>`<td><button class="chip" data-y="${j}" data-v="${v}" aria-pressed="${A['y'+j]===v}" aria-label="${v?c[0]:c[1]}">${A['y'+j]===v?'✓':''}</button></td>`).join('')}</tr>`).join('')}</table>`;}
   if(q.k==='fracs')return q.p.map((p,j)=>`<div class="row"><span class="math">${p.l}</span><div style="display:grid;gap:6px;justify-items:center">${inp('f'+j+'a',0,A['f'+j+'a'])}<div style="height:3px;width:110px;background:var(--ink);border-radius:2px"></div>${inp('f'+j+'b',0,A['f'+j+'b'])}</div></div>`).join('');
   if(q.k==='frac')return `<div class="row" style="justify-content:center"><span>${q.pre||''}</span><div style="display:grid;gap:6px;justify-items:center">${inp('f0',0,A.f0)}<div style="height:3px;width:110px;background:var(--ink);border-radius:2px"></div>${inp('f1',0,A.f1)}</div></div>`;
   if(q.k==='order'){const ord=A.ord||shuffle(q.items.map((_,j)=>j));st.ans[st.i]=Object.assign(A,{ord});
     return `${q.hint?`<p style="margin:10px 0 0;color:var(--ink2);font-size:16px">${q.hint}</p>`:''}<ol class="order">${ord.map((j,pos)=>`<li><span class="n">${ar(pos+1)}</span><span>${q.items[j]}</span><span class="mv"><button data-up="${pos}" aria-label="أعلى">▲</button><button data-dn="${pos}" aria-label="أسفل">▼</button></span></li>`).join('')}</ol>`;}
   if(q.k==='mix')return `<div class="row"><span>مركز التكبير هو (س ، ص):</span></div>${q.parts[0].p.map((p,j)=>`<div class="row"><label for="n${j}">${p.l}</label>${inp('n'+j,1,A['n'+j])}</div>`).join('')}<div class="row"><span>${q.parts[1].l}</span></div><div class="opts">${q.parts[1].o.map((o,j)=>`<button class="opt" data-o="${j}" aria-pressed="${A.v===j}">${o}</button>`).join('')}</div>`;
-  if(q.k==='txt')return q.p.map((p,j)=>`<div class="tx">${p.l?`<label for="t${j}">${p.l}</label>`:''}<textarea id="t${j}" data-t="${j}" rows="${p.rows||2}" placeholder="اكتب إجابتك هنا">${esc(A['t'+j]||'')}</textarea></div>`).join('');
+  if(q.k==='txt')return q.p.map((p,j)=>`<div class="tx">${p.l?`<label for="t${j}">${p.l}</label>`:''}<textarea id="t${j}" data-t="${j}" rows="${p.rows||2}" placeholder="${EN?'Write your answer here':'اكتب إجابتك هنا'}"${EN?' dir="ltr" lang="en" spellcheck="false"':''}>${esc(A['t'+j]||'')}</textarea></div>`).join('');
+  if(q.k==='wr')return `<div class="wr"><textarea id="w0" data-w="0" rows="${q.rows||11}" dir="ltr" lang="en" spellcheck="false" placeholder="Write here (at least ${q.min||80} words)…">${esc(A.w0||'')}</textarea><div class="wcount" id="wcn"><bdi dir="ltr">${wc(A.w0)}</bdi> كلمة${q.min?` · المطلوب ${ar(q.min)} كلمة على الأقل`:''}</div></div>`;
   if(q.k==='nmc')return q.p.map((p,j)=>`<div class="row"><label for="n${j}">${p.l}</label>${inp('n'+j,p.neg,A['n'+j])}${p.u?`<span>${p.u}</span>`:''}</div>`).join('')+`<div class="row"><span style="flex:1 1 auto;white-space:normal">${q.l2}</span></div><div class="opts one">${q.o.map((o,j)=>`<button class="opt" data-o="${j}" aria-pressed="${A.v===j}">${o}</button>`).join('')}</div>`;
   if(q.k==='shade'){const sh=A.sh||[];let k=0;return `<div class="shade">${q.groups.map(n=>`<div class="sg">${Array.from({length:n},()=>{const id=k++;return `<button class="sc" data-sh="${id}" aria-pressed="${sh.includes(id)}" aria-label="جزء ${id+1}"></button>`}).join('')}</div>`).join('')}</div><p style="text-align:center;margin:6px 0 0;color:var(--ink2);font-size:15px">اضغط على الجزء لتظليله</p>`;}
   return '';
@@ -140,6 +155,7 @@ const A=()=>st.ans[st.i]=st.ans[st.i]||{};
 function bind(q){
   if(st.checked[st.i]){document.querySelectorAll('#ans button,#ans input,#ans select,#ans textarea').forEach(e=>e.disabled=true);return;}
   document.querySelectorAll('[data-t]').forEach(t=>t.oninput=()=>{A()['t'+t.dataset.t]=t.value;save();});
+  document.querySelectorAll('[data-w]').forEach(t=>t.oninput=()=>{A().w0=t.value;const n=wc(t.value),c=$('#wcn');if(c){c.querySelector('bdi').textContent=n;c.classList.toggle('ok',!q.min||n>=q.min);}save();});
   document.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{A().v=+b.dataset.o;document.querySelectorAll('[data-o]').forEach(x=>x.setAttribute('aria-pressed',x===b));save();});
   document.querySelectorAll('#ans input').forEach(i=>i.oninput=()=>{const c=i.selectionStart;i.value=i.value.replace(/\d/g,d=>AR[d]).replace(/\./g,'٫');try{i.setSelectionRange(c,c)}catch(_){}
     const nb=document.querySelector(`[data-neg="${i.id}"]`);A()[i.id]=(nb&&nb.getAttribute('aria-pressed')==='true'?'-':'')+i.value;save();});
@@ -153,7 +169,8 @@ function bind(q){
 function grade(q,a){
   a=a||{};
   if(q.k==='mc')return [a.v===q.a||(q.alt||[]).includes(a.v)?q.m:0,{}];
-  if(q.k==='txt'){const r=q.p.map((p,j)=>p.acc?(p.acc.some(w=>nrm(a['t'+j]).includes(nrm(w)))?1:0):(a['g'+j]===1?1:a['g'+j]===0?0:null));return [r.reduce((x,v,j)=>x+(v===1?(q.p[j].m||1):0),0),{tx:r}];}
+  if(q.k==='wr')return [a.band!=null?Math.min(q.m,a.band):0,{wr:a.band!=null}];
+  if(q.k==='txt'){const r=q.p.map((p,j)=>p.acc?(p.acc.some(w=>Array.isArray(w)?w.every(x=>nrm(a['t'+j]).includes(nrm(x))):nrm(a['t'+j]).includes(nrm(w)))?1:0):(a['g'+j]===1?1:a['g'+j]===0?0:null));return [r.reduce((x,v,j)=>x+(v===1?(q.p[j].m||1):0),0),{tx:r}];}
   if(q.k==='nums'){
     if(q.any){const got=q.p.map((p,j)=>num(a['n'+j])),used=[];let hit=0;q.p.forEach(p=>{const k=got.findIndex((g,i)=>!used.includes(i)&&eq(g,p.a));if(k>=0){hit++;used.push(k);}});
       return [q.tiers?q.tiers[hit]:q.all?(hit===q.p.length?q.m:0):hit*q.m/q.p.length,{ok:used.map(i=>'n'+i)}];}
@@ -192,6 +209,7 @@ function answered(q,a){
   if(q.k==='nmc')return q.p.every((p,j)=>filled('n'+j))&&a.v!=null;
   if(q.k==='shade'||q.k==='cells')return (a.sh||[]).length;
   if(q.k==='txt')return q.p.every((p,j)=>String(a['t'+j]||'').trim());
+  if(q.k==='wr')return String(a.w0||'').trim().length>0;
 }
 function check(){
   const q=Q[st.i],a=st.ans[st.i]||{};
@@ -207,16 +225,20 @@ function showFb(q){
   if(d.yn)q.p.forEach((p,j)=>document.querySelectorAll(`[data-y="${j}"]`).forEach(b=>{if(+b.dataset.v===p.a)b.style.borderColor='var(--ok)';}));
   if(d.cells)document.querySelectorAll('.cells [data-sh]').forEach(b=>{const v=+b.dataset.sh;if(q.ok.includes(v)&&!(a.sh||[]).includes(v))b.classList.add('can');else if((a.sh||[]).includes(v))b.classList.add(q.ok.includes(v)?'ok':'bad');});
   if(d.ord)document.querySelectorAll('.order li').forEach((li,i)=>li.classList.add(d.ord[i]?'ok':'bad'));
-  const pend=q.k==='txt'&&d.tx.includes(null);
-  const cls=pend?'part':sc>=q.m?'good':sc>0?'part':'no',title=pend?'قارن إجابتك بالإجابة النموذجية وقيّمها':sc>=q.m?'إجابة صحيحة':sc>0?'إجابة صحيحة جزئياً':'راجع الحل';
+  const pend=(q.k==='txt'&&d.tx.includes(null))||(q.k==='wr'&&!d.wr);
+  const cls=pend?'part':sc>=q.m?'good':sc>0?'part':'no',title=pend?(q.k==='wr'?'قيّم كتابتك بسلّم التصحيح أدناه':'قارن إجابتك بالإجابة النموذجية وقيّمها'):sc>=q.m?'إجابة صحيحة':sc>0?'إجابة صحيحة جزئياً':'راجع الحل';
   let extra='';
   if(q.k==='sets')extra=`<p style="margin:0 0 4px">${q.p.map((p,j)=>`${p.l}: ${d.sets[j]?'✓':'✗'}`).join(' · ')}</p>`;
   if(q.k==='order')extra=`<p style="margin:0 0 4px">الترتيب الصحيح:</p><ol>${q.items.map(t=>`<li>${t}</li>`).join('')}</ol>`;
   if(q.k==='frac'&&d.frac&&!d.simple)extra='<p style="margin:0 0 4px">كسرك يساوي الناتج، لكنه ليس في أبسط صورة.</p>';
   if(q.k==='txt'){document.querySelectorAll('#ans textarea').forEach((t,j)=>{if(q.p[j].acc)t.classList.add(d.tx[j]?'ok':'bad');});
-    extra=`<div class="mdls">${q.p.map((p,j)=>`<div class="mdl">${q.p.length>1?`<b>${p.l?p.l.replace(/<[^>]+>/g,''):'الجزء '+ar(j+1)}</b>`:''}<p>الإجابة النموذجية: ${p.a}</p>${p.acc?`<span class="st ${d.tx[j]?'y':'n'}">${d.tx[j]?'✓ صحيحة':'✗ غير مطابقة'}</span>`:`<div class="sgr"><span>قارن إجابتك بالنموذجية:</span><button data-g="${j}" data-v="1" aria-pressed="${a['g'+j]===1}">✓ أصبت</button><button data-g="${j}" data-v="0" aria-pressed="${a['g'+j]===0}">✗ لم أصب</button></div>`}</div>`).join('')}</div>`;}
+    extra=`<div class="mdls">${q.p.map((p,j)=>`<div class="mdl">${q.p.length>1?`<b>${p.l?p.l.replace(/<[^>]+>/g,''):'الجزء '+ar(j+1)}</b>`:''}<p>الإجابة النموذجية: ${EN?`<bdi dir="ltr" lang="en">${p.a}</bdi>`:p.a}</p>${p.acc?`<span class="st ${d.tx[j]?'y':'n'}">${d.tx[j]?'✓ صحيحة':'✗ غير مطابقة'}</span>`:`<div class="sgr"><span>قارن إجابتك بالنموذجية:</span><button data-g="${j}" data-v="1" aria-pressed="${a['g'+j]===1}">✓ أصبت</button><button data-g="${j}" data-v="0" aria-pressed="${a['g'+j]===0}">✗ لم أصب</button></div>`}</div>`).join('')}</div>`;}
+  if(q.k==='wr'){const n=wc(a.w0);
+    extra=`<p style="margin:0 0 6px">عدد كلماتك: <bdi dir="ltr">${n}</bdi>${q.min&&n<q.min?` <b style="color:var(--warn)">(أقل من ${ar(q.min)} كلمة)</b>`:''}</p>${q.tips?`<b>تأكّد أن كتابتك فيها:</b><ul class="en-l" dir="ltr">${q.tips.map(t=>`<li>${t}</li>`).join('')}</ul>`:''}${q.model?`<div class="mdl"><b>نموذج إرشادي (من إعداد خُطّة، وليس الإجابة الوحيدة):</b><p dir="ltr" lang="en" class="en-p">${q.model}</p></div>`:''}<b>سلّم التصحيح الرسمي: اختر الدرجة التي تستحقها كتابتك</b><div class="rub">${q.rub.map(([b,t])=>`<button data-band="${b}" aria-pressed="${a.band===b}"><span class="bn">${ar(b)}</span><span dir="ltr" lang="en">${t}</span></button>`).join('')}</div>`;}
+  if(q.tr)extra+=`<details class="trs"${q.k==='yn'||q.k==='mc'?' open':''}><summary>نص الاستماع</summary><div dir="ltr" lang="en">${q.tr}</div></details>`;
   fb.className='fb show '+cls;
-  fb.innerHTML=`<h4>${title} · ${fmt(sc)} من ${ar(q.m)}</h4>${extra}${q.s&&q.s.length?`<b>${q.k==='txt'?'ملاحظات التصحيح':'خطوات الحل'}:</b><ol>${q.s.map(x=>`<li>${x}</li>`).join('')}</ol>`:''}${q.per?`<p style="margin:6px 0 0;font-size:16px;color:var(--ink2)">توزيع الدرجة: ${q.per}</p>`:''}`;
+  fb.innerHTML=`<h4>${title} · ${fmt(sc)} من ${ar(q.m)}</h4>${extra}${q.s&&q.s.length?`<b>${q.k==='txt'?'ملاحظات التصحيح':'خطوات الحل'}:</b><ol>${q.s.map(x=>`<li${EN?' dir="auto"':''}>${x}</li>`).join('')}</ol>`:''}${q.per?`<p style="margin:6px 0 0;font-size:16px;color:var(--ink2)">توزيع الدرجة: ${q.per}</p>`:''}`;
+  fb.querySelectorAll('[data-band]').forEach(b=>b.onclick=()=>{const A2=st.ans[st.i]=st.ans[st.i]||{};A2.band=+b.dataset.band;st.score[st.i]=grade(q,A2)[0];save();render();});
   fb.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{const A2=st.ans[st.i]=st.ans[st.i]||{};A2['g'+b.dataset.g]=+b.dataset.v;st.score[st.i]=grade(q,A2)[0];save();render();});
 }
 function firstOpen(){for(let i=0;i<Q.length;i++)if(!st.checked[i])return i;return Q.length}
