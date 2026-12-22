@@ -18,6 +18,7 @@ try{now=new URLSearchParams(location.search).get('ref');if(now)localStorage.setI
 try{const r=localStorage.getItem('kh_ref_code');if(r){if(r[0]!=='{')ref=r.trim()||null;else{const o=JSON.parse(r);if(o&&o.c&&Date.now()-o.t<TTL)ref=o.c;}}}catch(e){}
 ref=ref||now;
 if(ref)document.querySelectorAll('a[href^="/subscribe.html"]').forEach(a=>{const u=new URL(a.href,location.href);u.searchParams.set('ref',ref);a.href=u.pathname+u.search;});
+LN.rating=()=>post('rpc/landing_rating').then(r=>r.ok?r.json():null).catch(()=>null);
 LN.visits=()=>post('rpc/landing_visits').then(r=>r.ok?r.json():null).catch(()=>null);
 // آراء المعلّمين المنشورة من لوحة الإدارة («الترويج»)، عدا رأيين أُضيفا مع إنشاء الجدول بانتظار تأكيد الأستاذ عيسى
 LN.voices=()=>fetch(U+'/rest/v1/testimonials?select=teacher_name,quote&is_published=eq.true&created_at=gt.2026-08-31T11:00:00Z&order=sort_order,created_at.desc',{headers:{apikey:K,Authorization:'Bearer '+K}}).then(r=>r.ok?r.json():[]).catch(()=>[]);
@@ -25,6 +26,8 @@ const page=document.documentElement.dataset.page;
 if(!/\/preview\//.test(location.pathname)&&/khotati\.com$/.test(location.hostname))post('page_views',{page,ref},{Prefer:'return=minimal'}).catch(()=>{});
 post('rpc/sub_offer').then(r=>r.ok?r.json():null).then(o=>{if(!o||!o.full_price)return;
  const set=(k,v)=>document.querySelectorAll('[data-p="'+k+'"]').forEach(e=>e.textContent=ar(v));
- set('full',o.full_price);set('old',o.full_regular);set('tr',o.trainee_price);set('seats',o.seats);}).catch(()=>{});
+ // العرض حقيقي: الخادم يحاسب بالسعر الأساسي بعد اكتمال المقاعد، فتتبعه الصفحة ويختفي كل ما فيه [data-offer]
+ const over=o.taken>=o.seats;document.documentElement.classList.toggle('offer-over',over);
+ set('full',over?o.full_regular:o.full_price);set('old',o.full_regular);set('tr',o.trainee_price);set('seats',o.seats);}).catch(()=>{});
 document.querySelectorAll('[data-yr]').forEach(e=>e.textContent=ar(new Date().getFullYear()));
 })();
