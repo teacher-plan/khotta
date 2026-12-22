@@ -34,12 +34,8 @@ const ADMIN_EMAIL = "teacherplane2026project@gmail.com";
 
 // وجهة العودة تُحسَب هنا لا تُؤخذ من الطلب: رابط الاستعادة يحمل رمز جلسة،
 // فلو قَبِلنا وجهةً من المتصفّح لأمكن توجيهه إلى موقعٍ غريب يلتقط الرمز
-// ويملك الحساب. الخيارات مغلقةٌ في قائمةٍ نعرفها.
-const REDIRECT: Record<string, string> = {
-  cycle1: "https://khotati.com/cycle1.html",
-  // الصفوف ٥–١٢ على المنصّة نفسها (cycle1.html) — الجذر نسخةٌ قديمة مهجورة
-  main: "https://khotati.com/cycle1.html",
-};
+// ويملك الحساب. الوجهة ثابتة.
+const REDIRECT = "https://khotati.com/cycle1.html";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -51,7 +47,6 @@ Deno.serve(async (req) => {
   try {
     const b = await req.json().catch(() => ({}));
     const email = String(b.email || "").trim().toLowerCase();
-    const cycle = b.cycle === "cycle1" ? "cycle1" : "main";
 
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) return same();
     if (email === ADMIN_EMAIL) {
@@ -73,11 +68,8 @@ Deno.serve(async (req) => {
       return same();
     }
     if (!row) return same();                       // غير مصرَّح له أصلاً
-    if ((row.cycle || "main") !== cycle) {
-      console.warn(`طلب استعادة من حلقة ${cycle} لحسابٍ في ${row.cycle}`);
-      return same();                               // الحلقة الأخرى
-    }
-
+    // لا فحص للحلقة: المنصّة واحدة (cycle1.html) لكل الصفوف، والصفحة لا تعرف حلقة المعلّم قبل دخوله —
+    // كان الفحص يُسقط بصمتٍ طلب كل معلّمٍ للصفوف ٥–١٢.
     // نمرّ بعميل anon لا بمفتاح الخدمة: هذا المسار هو الذي يرسل رسالة سوبابيز
     // بالقالب العربي المضبوط في اللوحة. ومفتاح الخدمة لا يرسل شيئاً.
     const anon = createClient(
@@ -85,7 +77,7 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_ANON_KEY")!,
     );
     const { error: sendErr } = await anon.auth.resetPasswordForEmail(email, {
-      redirectTo: REDIRECT[cycle],
+      redirectTo: REDIRECT,
     });
     // حتى الفشل يُبتلع في الردّ: رسالةُ خطأٍ هنا تُخبر السائل أنّ البريد
     // موجود. نسجّله في السجلّ لنراه نحن.
