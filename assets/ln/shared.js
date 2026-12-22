@@ -27,8 +27,7 @@ const page=document.documentElement.dataset.page;
 if(!/\/preview\//.test(location.pathname)&&/khotati\.com$/.test(location.hostname))post('page_views',{page,ref},{Prefer:'return=minimal'}).catch(()=>{});
 post('rpc/sub_offer').then(r=>r.ok?r.json():null).then(o=>{if(!o||!o.full_price)return;
  const set=(k,v)=>document.querySelectorAll('[data-p="'+k+'"]').forEach(e=>e.textContent=ar(v));
- // العرض حقيقي: الخادم يحاسب بالسعر الأساسي بعد اكتمال المقاعد، فتتبعه الصفحة ويختفي كل ما فيه [data-offer]
- const over=o.taken>=o.seats;document.documentElement.classList.toggle('offer-over',over);
- set('full',over?o.full_regular:o.full_price);set('old',o.full_regular);set('tr',o.trainee_price);set('seats',o.seats);}).catch(()=>{});
+ // السعر ثابتٌ من لوحة الإدارة، ولا يتغيّر بعدد المشتركين
+ set('full',o.full_price);set('old',o.full_regular);set('tr',o.trainee_price);set('seats',o.seats);}).catch(()=>{});
 document.querySelectorAll('[data-yr]').forEach(e=>e.textContent=ar(new Date().getFullYear()));
 })();

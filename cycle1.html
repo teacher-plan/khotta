@@ -7341,9 +7341,16 @@ function c1LoginErr(m){const el=document.getElementById('cy1-login-err');if(el)e
 async function forgotPassword(){
   const box=document.getElementById('cy1-forgot-msg');
   const btn=document.getElementById('cy1-forgot');
-  let email=(document.getElementById('cy1-login-email').value||'').trim();
+  let email=c1LoginNorm(document.getElementById('cy1-login-email').value).replace(/\s+/g,'').toLowerCase();
+  // حسابات الهاتف لا بريد حقيقياً لها، فلا تصلها رسالة: كلمتها تُعاد عبر واتساب
+  const ph=(email.match(/^(\d{6,})(@khotati\.com)?$/)||[])[1];
+  if(ph){
+    box.innerHTML='حسابك مسجّل برقم الهاتف، وتُعاد كلمة مروره عبر واتساب. <a href="https://wa.me/'+ADMIN_WA+'?text='
+      +encodeURIComponent('السلام عليكم، نسيت كلمة المرور لحسابي في خُطّة. رقم الهاتف: '+ph)+'" target="_blank" rel="noopener">طلب كلمة مرور جديدة</a>.';
+    box.style.color='var(--muted)';return;
+  }
   if(!email){
-    box.textContent='يرجى كتابة البريد في الحقل أعلاه ثم الضغط هنا مرّة أخرى';
+    box.textContent='يرجى كتابة البريد أو رقم الهاتف في الحقل أعلاه ثم الضغط هنا مرّة أخرى';
     box.style.color='var(--red-d)';
     try{document.getElementById('cy1-login-email').focus();}catch(e){}
     return;
@@ -7482,6 +7489,12 @@ async function confirmSignOut(){
 }
 function showLogin(msg){
   currentUser=null;
+  // انتهاء الجلسة أثناء العمل: التطبيق ظاهرٌ وشاشة الدخول مخفيّة، فنعكسهما وإلا
+  // بقي المعلّم يعمل بلا حسابٍ ولا يُحفظ له شيء
+  document.getElementById('main-app').classList.add('hidden');
+  document.body.classList.remove('inapp');
+  document.getElementById('auth-screen').classList.remove('hidden');
+  window.scrollTo(0,0);
   document.getElementById('auth-loading-box').classList.add('hidden');
   document.getElementById('cy1-login-form').classList.remove('hidden');
   const btn=document.getElementById('cy1-login-btn');
@@ -7683,7 +7696,7 @@ async function afterAuth(session){
     if(error)throw error;
     profile=khR2Urls((data&&data.data)||{});
     // أساس المقارنة ضدّ الكتابة من جهاز آخر — انظر cy1Flush
-    _cy1Base=(data&&data.updated_at)||null;
+    _cy1Base=(data&&data.updated_at)||null;_cy1Owner=currentUser.id;_cy1OwnerUser=currentUser;
   }catch(e){
     if(c1OffNetErr(e)&&c1OfflineBoot())return;
     await sb.auth.signOut();
@@ -8399,6 +8412,8 @@ let _cy1FlushTimer=null,_cy1Dirty=false,_cy1Waiters=[];
    ذاتها) في اللحظة ذاتها — فآخر من كتب يفوز. وهذا لا مفرّ منه بلا تعقيدٍ
    لا يستحقّه احتمالُه. */
 
+let _cy1OwnerUser=null;
+let _cy1Owner=null;             // صاحب الملف المحمّل في الذاكرة — لا يُرفع إلا إلى حسابه
 let _cy1Base=null;              // updated_at كما تراه القاعدة
 let _cy1Loaded=null;            // نسخة الملف كما حُمّل — بها نعرف ما غيّرناه
 const _cy1Touched=new Set();    // المفاتيح التي مسّها هذا الجهاز منذ آخر حفظ ناجح
@@ -8471,6 +8486,7 @@ function cy1Settled(snapshot,ts){
 
 async function cy1Push(attempt){
   const uid=currentUser.id,mail=currentUser.email||'';
+  if(_cy1Owner&&uid!==_cy1Owner)throw new Error('cy1: الملف لحسابٍ آخر');
   const snapshot=profile;
   const now=new Date().toISOString();
 
@@ -8565,7 +8581,7 @@ function c1OfflineBoot(){
   if(!snap||!snap.profile||(currentUser&&currentUser.id!==snap.uid))return false;
   currentUser=currentUser||{id:snap.uid,email:snap.email,user_metadata:{}};
   if(snap.cycle&&CYCLE_GRADES[snap.cycle])APP_CYCLE=snap.cycle;
-  profile=snap.profile;_cy1Base=snap.base||null;C1_OFF=true;
+  profile=snap.profile;_cy1Base=snap.base||null;_cy1Owner=currentUser.id;_cy1OwnerUser=currentUser;C1_OFF=true;
   _c1OffLoaded=snap.pending&&snap.loaded?snap.loaded:JSON.parse(JSON.stringify(profile));
   (snap.touched||[]).forEach(k=>_cy1Touched.add(k));
   document.getElementById('auth-screen').classList.add('hidden');
@@ -9238,6 +9254,12 @@ c1SelectEnhanceAll();
   else showLogin();
   sb.auth.onAuthStateChange(async(event,s)=>{
     if(event==='PASSWORD_RECOVERY'&&s){pwOpen({recovery:true,email:(s.user&&s.user.email)||''});return;}
+    // دخل حسابٌ آخر (من هذه الصفحة أو من نافذةٍ أخرى) وفي الذاكرة ملفّ الأول: تحميلٌ
+    // نظيف قبل أي رفع، وإلا كُتبت شعب الأول وطلابه في حساب الثاني
+    if(event==='SIGNED_IN'&&s&&!pwRecovery&&_cy1Owner&&s.user.id!==_cy1Owner){
+      _cy1Dirty=false;clearTimeout(_cy1FlushTimer);clearTimeout(_cy1RetryTimer);currentUser=null;
+      c1CacheClear();location.reload();return;
+    }
     if(event==='SIGNED_IN'&&s&&!currentUser&&!pwRecovery){
       // إن بقي تعديلٌ معلّق من جلسةٍ انتهت، يُرفع الآن قبل كل شيء:
       // afterAuth يُعيد تحميل الملف من الخادم ويكتبه فوق ما في الذاكرة،
@@ -9258,6 +9280,8 @@ c1SelectEnhanceAll();
       currentUser=null;
       // لا إعادةَ تحميل: تمحو ما في الذاكرة. نُبقي الصفحة ونشرح.
       const pending=_cy1Dirty;
+      // نسخةٌ على الجهاز باسم صاحبها: لو أُغلقت الصفحة قبل الدخول رُفع التعديل عند دخوله التالي
+      if(pending&&_cy1OwnerUser){currentUser=_cy1OwnerUser;if(!_c1OffLoaded)_c1OffLoaded=_cy1Loaded||null;c1OffSnap(true);currentUser=null;}
       showLogin(pending
         ? 'انتهت '+khG('جلستكِ','جلستك')+' ولم يُرفع آخر تعديل — '+khG('سجّلي','سجّل')+' الدخول من هذه الصفحة ليُحفظ.'
         : 'انتهت '+khG('جلستكِ','جلستك')+' — '+khG('سجّلي','سجّل')+' الدخول للمتابعة.');
@@ -9892,6 +9916,22 @@ async function suFinish(){
 // ظاهراً، وإن لم يوجد شيء عرضنا البطاقة في الوسط بلا إضاءة — الشرح يصل في
 // الحالين، ولا تنكسر الجولة على حسابٍ فارغ.
 // دالّة لا ثابتاً: نصوصها تستدعي khG/khS، والجنس لا يُعرف إلا بعد الدخول
+function TOUR(){return [
+  {sec:'yawmi', at:['#yw-now-card','#yw-main','#c1-greet'], ic:'cal', nm:'يومي',
+   lv:'مبدأ يومك. بطاقة الحصّة الجارية '+khG('تُريكِ','تُريك')+' ما '+khG('تُدرّسينه','تُدرّسه')+' الآن، ومنها '+khG('تفتحين','تفتح')+' تحضيره مباشرةً بلا بحث.'},
+  {sec:'plan', at:['#plan-sections','#plan-empty','#plan-grade-sel'], ic:'chart', nm:'الخطة',
+   lv:'وحدات مادّتك ودروسها. '+khG('تُعلّمين','تُعلّم')+' الدرس مُنجَزاً فيتقدّم مؤشّر خطّتك وحده — بلا جدول متابعةٍ منفصل.'},
+  {sec:'studio', at:['#studio-game-options-card','#studio-grade-sel'], ic:'game', nm:'الاستوديو',
+   lv:''+khG('اختاري','اختر')+' الدرس، ويُبنى '+khG('لكِ','لك')+' لعبةٌ أو إنفوجرافيك من الكتاب المعتمد — جاهزٌ للعرض على شاشة الصفّ.'},
+  {sec:'students', at:['#stu-board','#stu-empty','#stu-grade-sel'], ic:'star', nm:'طلابي',
+   lv:'نجمةٌ بضغطة، وسلوكٌ يُسجَّل بتاريخه. يتراكم طوال الفصل فتخرج تقارير أولياء الأمور جاهزة.'},
+  {sec:'fahim', at:['#fh-body','#fh-head'], ic:'fox', nm:'خُطّة AI',
+   lv:''+khG('اسأليه','اسأله')+' عن أيّ شيء في درسك أو صفّك. ويقرأ صور صفحات الكتاب أيضاً، ف'+khG('اسأليه','اسأله')+' عمّا بين يديك.'},
+  {sec:'lib', at:['#lib-gs-sel','#lib-share-btn'], ic:'book', nm:'المكتبة',
+   lv:khC('ما جهّزته المعلّمات لصفوفك. ','ما جهّزه المعلّمون لصفوفك. ')+khG('استدعي','استدعِ')+' الجاهز قبل أن تُ'+khG('ولّدي','ولّد')+' — أسرع، ولا يستهلك رصيدك.'},
+  {sec:null, at:['#c1-corner','#c1-tabbar button:last-child'], ic:'book', nm:'وأين البقية؟',
+   lv:'هذا الزرّ يفتح كل الأقسام. ومن قائمة حسابك «دليل الاستخدام» يشرحها بالتفصيل، ومنه '+khG('تُعيدين','تُعيد')+' هذه الجولة.'},
+]}
 let tourIdx=0,tourOn=false;
 function tourSteps(){
   const first=(profile.display_name||'').split(' ')[0];
