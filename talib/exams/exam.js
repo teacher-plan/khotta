@@ -18,7 +18,7 @@
 //  cells.lab نص كل مربع · cells.tiers درجة حسب (الصحيح − الخطأ)
 //  txt   إجابة مكتوبة {p:[{l,a:'الإجابة النموذجية',m,acc?:[كلمات مقبولة]}]} — acc تُصحَّح آلياً، والباقي يقيّمه الطالب بنفسه بعد رؤية الإجابة
 //  wr    كتابة حرّة (تعبير) {min:عدد الكلمات، rub:[[درجة,وصف]…], tips?:[…], model?:'نموذج إرشادي'} — يقيّم الطالب نفسه بسلّم التصحيح الرسمي
-//  EX.lang='en' اختبار باللغة الإنجليزية (نص الأسئلة من اليسار) · EX.audio=ملف الاستماع، وq.au=[بداية,نهاية] بالثواني، وq.tr نص الاستماع يظهر بعد التحقّق
+//  EX.lang='en' اختبار باللغة الإنجليزية (نص الأسئلة من اليسار) · EX.audio=ملف الاستماع، وq.au=[بداية,نهاية] بالثواني، وq.tr نص الاستماع يظهر بعد التحقّق · EX.tts وq.say لقراءة النص الرسمي آلياً حين لا تسجيل
 //  txt.acc: عنصر المصفوفة إن كان مصفوفة فلا بدّ من كل كلماته معاً
 //  nums.fn(قيم) تحقق مخصّص (مثل: أي ثلاثة أعداد فردية) · pick.lab أسماء بدل الأرقام · pick.all الكل أو لا شيء
 (function(){
@@ -65,7 +65,18 @@ if(EX.audio){const w=document.createElement('div');w.className='aud';w.hidden=tr
   const h=document.querySelector('.bar');h.parentNode.insertBefore(w,h.nextSibling);AU=w.querySelector('audio');
   AU.addEventListener('timeupdate',()=>{if(auEnd!=null&&AU.currentTime>=auEnd){AU.pause();auEnd=null;}});
   w.querySelector('#auPlay').onclick=()=>{const q=Q[st.i];if(!q||!q.au)return;auEnd=q.au[1];const go=()=>{try{AU.currentTime=q.au[0];}catch(_){}AU.play().catch(()=>{});};if(AU.readyState>=1)go();else{AU.addEventListener('loadedmetadata',go,{once:true});AU.load();}};}
-function audFor(q){if(!AU)return;const w=AU.parentNode,on=!!(q&&q.au);w.hidden=!on;if(!on&&!AU.paused)AU.pause();}
+// EX.tts: لا تسجيل رسمي، فيُقرأ نص الاستماع الرسمي q.say=[[المتحدث,النص],…] بصوت المتصفح (مجاناً، بلا إنترنت إضافي)
+let TT=null;const SS=window.speechSynthesis;
+if(EX.tts&&SS){const w=document.createElement('div');w.className='aud';w.hidden=true;
+  w.innerHTML='<button class="btn" type="button" id="ttPlay">▶ استمع إلى المقطع</button><button class="btn sec" type="button" id="ttStop">■ إيقاف</button><p class="aun">لا يوجد تسجيل رسمي لهذا الامتحان، فيقرأ المتصفح نص الاستماع الرسمي بصوتٍ آلي. استمع مرتين: الأولى للإجابة والثانية للتأكّد.</p>';
+  document.querySelector('.bar').after(w);TT=w;
+  const vs=()=>{const v=SS.getVoices().filter(x=>/^en[-_]/i.test(x.lang));const pr=v.filter(x=>/GB|US/i.test(x.lang));return pr.length?pr:v;};
+  w.querySelector('#ttStop').onclick=()=>SS.cancel();
+  w.querySelector('#ttPlay').onclick=()=>{const q=Q[st.i];if(!q||!q.say)return;SS.cancel();const V=vs(),who={};let n=0;
+    q.say.forEach(([sp,tx])=>{if(!(sp in who))who[sp]=n++;const u=new SpeechSynthesisUtterance(tx);const k=who[sp];
+      if(V.length)u.voice=V[k%V.length];u.lang=(u.voice&&u.voice.lang)||'en-GB';u.rate=.88;u.pitch=k%2?1.25:0.95;SS.speak(u);});};}
+function audFor(q){if(TT){const on=!!(q&&q.say);TT.hidden=!on;if(!on)SS.cancel();}
+  if(!AU)return;const w=AU.parentNode,on=!!(q&&q.au);w.hidden=!on;if(!on&&!AU.paused)AU.pause();}
 const Q=EX.Q,TOTAL=Q.reduce((s,q)=>s+q.m,0),KEY='khx-'+EX.id;
 const fmt=x=>ar(Math.round(x*10)/10);
 let st={i:-1,ans:{},score:{},checked:{}};

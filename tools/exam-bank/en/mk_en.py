@@ -27,6 +27,7 @@ RUB_W2 = [
     (1, 'Message is unclear. Fails to achieve its purpose. Incoherent and confusing. Frequent serious errors.'),
     (0, 'No attempt at the task: irrelevant, copied from the question paper, hardly any writing, not in English, or nonsense.'),
 ]
+FOOT = 'الأسئلة والصور والتسجيل الصوتي من امتحان وزارة التربية والتعليم، والإجابات وسلّم التصحيح من دليل التصحيح الرسمي، ونص الاستماع مفرَّغ من التسجيل. في أسئلة الكتابة تقيّم كتابتك بنفسك بسلّم التصحيح.'
 EMAIL_NOTE = 'في الرسالة أو البريد الإلكتروني: إن نقصت التحية في البداية أو الخاتمة في النهاية تُخصم درجة واحدة من درجة المحتوى، ولا درجة للعنوان.'
 
 
@@ -71,12 +72,12 @@ def build(ex):
   </header>
   <div class="bar" aria-hidden="true"><i id="prog"></i></div>
   <main id="app"></main>
-  <p class="note">الأسئلة والصور والتسجيل الصوتي من امتحان وزارة التربية والتعليم، والإجابات وسلّم التصحيح من دليل التصحيح الرسمي، ونص الاستماع مفرَّغ من التسجيل. في أسئلة الكتابة تقيّم كتابتك بنفسك بسلّم التصحيح.</p>
+  <p class="note">{ex.get("foot",FOOT)}</p>
   <p class="by">إعداد: أ. عيسى الحارثي</p>
 </div>
 <div class="dock"><div class="in2" id="dock"></div></div>
 <script>
-window.EXAM={{{json.dumps({k: ex[k] for k in ('id', 'h1', 'sub', 'mins', 'note', 'lang', 'audio') if k in ex}, ensure_ascii=False)[1:-1]},Q:{json.dumps(Q, ensure_ascii=False, indent=0)}}};
+window.EXAM={{{json.dumps({k: ex[k] for k in ('id', 'h1', 'sub', 'mins', 'note', 'lang', 'audio', 'tts') if k in ex}, ensure_ascii=False)[1:-1]},Q:{json.dumps(Q, ensure_ascii=False, indent=0)}}};
 </script>
 <script src="pv.js"></script>
 <script src="exam.js"></script>
