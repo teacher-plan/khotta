@@ -14,6 +14,7 @@
 // يخرج بحالة ١ عند أي خلل، فيوقف سير العمل قبل أن يصل إلى المعلّمات.
 
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 
 // اكتشافٌ تلقائيّ لا قائمةٌ مكتوبة: القائمة الثابتة تفوّت ما يُضاف بعدها،
 // وأوّلُ ما فاتها index.html — أكبر صفحةٍ في المستودع.
@@ -95,6 +96,13 @@ for (const file of FILES) {
     } catch (e) {
       problems.push(`خطأ نحويّ في السكربت الذي يبدأ عند السطر ${startLine}: ${e.message}`);
     }
+  }
+
+  // ── ملفٌ برقم إصدار (?v=) يجب أن يطابق محتواه، وإلا خدم المتصفّح نسخةً قديمة ──
+  for (const m of src.matchAll(/src="([^":?]+\.js)\?v=([0-9a-f]{8})"/g)) {
+    if (!fs.existsSync(m[1])) continue;
+    const h = createHash('sha256').update(fs.readFileSync(m[1])).digest('hex').slice(0, 8);
+    if (h !== m[2]) problems.push(`رقم إصدار ${m[1]} قديم (${m[2]})، والصحيح ${h}`);
   }
 
   if (problems.length) {
