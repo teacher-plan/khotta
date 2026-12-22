@@ -57,7 +57,7 @@ window.EXAM={exs};
 '''
     open(os.path.join(EX,f+'.html'),'w',encoding='utf8').write(html)
     # القائمة
-    n=len(re.findall(r'^\{m:',body,flags=re.M)); tot=M.get('total',40)
+    n=len(re.findall(r'^(\{m:|TF\()',body,flags=re.M)); tot=M.get('total',40)
     extra=' · '.join(x for x in [M.get('tag','')] if x)
     a=f'    <a class="ex" href="{f}"><span class="g">{ar(g)}</span><div><b>{nm} · الصف {GR[g]}</b><span>الفصل الثاني · {yy} · {per}{" · "+extra if extra else ""} · {ar(n)} مفردة · {ar(tot)} درجة</span></div><span class="go" aria-hidden="true">←</span></a>\n'
     ip=os.path.join(EX,'index.html'); I=open(ip,encoding='utf8').read()
