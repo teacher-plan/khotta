@@ -1,7 +1,7 @@
 // META {"id":"g11mb-24s2","subj":"mathb","g":11,"year":2024,"per":"one","mins":150,"img":0,"total":60}
 const MX=r=>`<span style="display:inline-grid;vertical-align:middle;direction:ltr;margin:2px 4px;grid-template-columns:repeat(${r[0].length},auto);gap:.15em .9em;text-align:center;font-size:1.15em;font-weight:700;padding:.15em .55em;border-left:2.5px solid currentColor;border-right:2.5px solid currentColor;border-radius:14px/50%">${r.flat().map(x=>`<span style="direction:ltr;unicode-bidi:isolate">${x}</span>`).join('')}</span>`;
 const BN=(n,r)=>MX([[n],[r]]);
-const LG=(b,x)=>`لو<sub>${b}</sub>${x}`;
+const LG=(b,x)=>`لو<sub style="font-size:.68em;margin:0 2px;vertical-align:-.45em">${b}</sub>${x}`;
 const PR=(n,r)=>`<sup>${n}</sup>ل<sub>${r}</sub>`;
 const FR=(a,b)=>`<span class="fr"><i>${a}</i><i>${b}</i></span>`;
 const M=x=>`<span class="math">${x}</span>`;
