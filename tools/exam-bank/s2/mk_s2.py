@@ -4,10 +4,11 @@
 import json,re,sys,os
 H=os.path.dirname(os.path.abspath(__file__)); EX=os.path.join(H,'../../../talib/exams')
 AR='٠١٢٣٤٥٦٧٨٩'; ar=lambda s:re.sub(r'\d',lambda m:AR[int(m.group())],str(s))
-SUBJ={'isl':'التربية الإسلامية','soc':'الدراسات الاجتماعية','math':'الرياضيات','sci':'العلوم','ar':'اللغة العربية','en':'اللغة الإنجليزية','bio':'الأحياء','chem':'الكيمياء','phy':'الفيزياء'}
+SUBJ={'isl':'التربية الإسلامية','soc':'الدراسات الاجتماعية','math':'الرياضيات','sci':'العلوم','ar':'اللغة العربية','en':'اللغة الإنجليزية','bio':'الأحياء','chem':'الكيمياء','phy':'الفيزياء','matha':'الرياضيات المتقدمة','mathb':'الرياضيات الأساسية','civ':'الحضارة الإسلامية','env':'العلوم البيئية','geoe':'الجغرافيا الاقتصادية','wat':'هذا وطني','geo':'الجغرافيا','hist':'التاريخ'}
 GR={5:'الخامس',6:'السادس',7:'السابع',8:'الثامن',9:'التاسع',10:'العاشر',11:'الحادي عشر',12:'الثاني عشر'}
 NOTE={'isl':' والآيات الكريمة مكتوبة كما في ورقة الامتحان.','math':'','sci':' أسئلة الرسم في الورقة الأصلية حُوِّلت إلى اختيار يناسب الشاشة.'}
-for _k in ('bio','chem','phy'): NOTE[_k]=NOTE['sci']
+for _k in ('bio','chem','phy','env'): NOTE[_k]=NOTE['sci']
+NOTE['matha']=NOTE['mathb']=''
 def build(f):
     src=open(os.path.join(H,f+'.js'),encoding='utf8').read()
     M=json.loads(re.search(r'//\s*META\s*(\{.*\})',src).group(1))
@@ -18,7 +19,7 @@ def build(f):
     if M.get('note'): ex['note']=M['note']
     exs=json.dumps(ex,ensure_ascii=False)[:-1]+',Q}'
     pv=("الأسئلة والصور منقولة" if M.get('img') else "الأسئلة منقولة")+" من امتحان وزارة التربية والتعليم، والدرجات وفق نموذج الإجابة الرسمي."
-    if s!='math': pv+=" في الأسئلة المقالية تظهر الإجابة النموذجية فتقارن إجابتك بها وتقيّمها بنفسك."
+    if not s.startswith('math'): pv+=" في الأسئلة المقالية تظهر الإجابة النموذجية فتقارن إجابتك بها وتقيّمها بنفسك."
     pv+=NOTE.get(s,'')
     html=f'''<!doctype html>
 <html lang="ar" dir="rtl">
