@@ -3,7 +3,7 @@
 الاستعمال: python3 tools/exam-bank/en/s2en1012.py en2_g10_2024 …"""
 import importlib, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from mk_en import build, sec, passage, tr_html, OUT  # noqa: F401
+from mk_en import build, sec, passage, tr_html, OUT, RUB_W1  # noqa: F401
 from s2en import say, ar, FOOT2, NOTE2, RUB_OP  # noqa: F401
 
 GR = {10: 'العاشر', 11: 'الحادي عشر', 12: 'الثاني عشر'}
@@ -52,7 +52,7 @@ def short(title, ins, items, extra='', sayit=None, n0=1):
     return q
 
 
-def meta(g, year, Q, mins=150, note=None):
+def meta(g, year, Q, mins=150, note=None, total=60):
     file = f'g{g}-en-{year}-s2'
     eid = f'g{g}e-{str(year)[2:]}s2'
     yy = f'{ar(year)}/{ar(year + 1)}'
@@ -61,14 +61,16 @@ def meta(g, year, Q, mins=150, note=None):
             'desc': f'امتحان اللغة الإنجليزية الرسمي للصف {GR[g]}، الفصل الثاني {yy} (الدور الأول) تفاعلياً بالاستماع والتصحيح ونموذج الإجابة.',
             'h1': f'امتحان <em>اللغة الإنجليزية</em><br>للصف {GR[g]}',
             'sub': f'الفصل الدراسي الثاني · الدور الأول<br>العام الدراسي {ar(year)} / {ar(year + 1)}',
-            'note': note or NOTE2, 'foot': FOOT2, 'Q': Q, '_g': g, '_y': year}
+            'note': note or NOTE2, 'foot': FOOT2, 'Q': Q, '_g': g, '_y': year, '_total': total}
 
 
 def upsert(ex):
     g, y, f = ex['_g'], ex['_y'], ex['file']
     tot = sum(q['m'] for q in ex['Q'])
+    tot = int(tot) if tot == int(tot) else tot
+    lis = ' · بالاستماع' if ex.get('tts') else ''
     a = (f'    <a class="ex" href="{f}"><span class="g">{ar(g)}</span><div><b>اللغة الإنجليزية · الصف {GR[g]}</b>'
-         f'<span>الفصل الثاني · {ar(y)}/{ar(y + 1)} · الدور الأول · بالاستماع · {ar(len(ex["Q"]))} مفردة · {ar(tot)} درجة</span></div>'
+         f'<span>الفصل الثاني · {ar(y)}/{ar(y + 1)} · الدور الأول{lis} · {ar(len(ex["Q"]))} مفردة · {ar(tot)} درجة</span></div>'
          f'<span class="go" aria-hidden="true">←</span></a>\n')
     ip = os.path.join(OUT, 'index.html')
     I = open(ip, encoding='utf8').read()
@@ -80,6 +82,6 @@ def upsert(ex):
 if __name__ == '__main__':
     for name in sys.argv[1:]:
         ex = importlib.import_module(name).exam()
-        assert sum(q['m'] for q in ex['Q']) == 60, (name, sum(q['m'] for q in ex['Q']))
+        assert sum(q['m'] for q in ex['Q']) == ex.get('_total', 60), (name, sum(q['m'] for q in ex['Q']))
         build({k: v for k, v in ex.items() if not k.startswith('_')})
         upsert(ex)
