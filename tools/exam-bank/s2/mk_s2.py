@@ -12,9 +12,9 @@ def build(f):
     src=open(os.path.join(H,f+'.js'),encoding='utf8').read()
     M=json.loads(re.search(r'//\s*META\s*(\{.*\})',src).group(1))
     s,g,y=M['subj'],M['g'],M['year']; yy=f"{ar(y)}/{ar(y+1)}"; nm=SUBJ[s]
-    per={'am':'الفترة الصباحية','pm':'الفترة المسائية'}[M.get('per','am')]
+    per={'am':'الفترة الصباحية','pm':'الفترة المسائية','one':'الدور الأول'}[M.get('per','am')]
     body=re.sub(r'^//\s*META.*\n','',src)
-    ex={'id':M['id'],'h1':f"امتحان <em>{nm}</em><br>للصف {GR[g]}",'sub':f"الفصل الدراسي الثاني · الدور الأول ({per})<br>العام الدراسي {ar(y)} / {ar(y+1)}",'mins':M.get('mins',120)}
+    ex={'id':M['id'],'h1':f"امتحان <em>{nm}</em><br>للصف {GR[g]}",'sub':(f"الفصل الدراسي الثاني · الدور الأول ({per})<br>" if per!='الدور الأول' else "الفصل الدراسي الثاني · الدور الأول<br>")+f"العام الدراسي {ar(y)} / {ar(y+1)}",'mins':M.get('mins',120)}
     if M.get('note'): ex['note']=M['note']
     exs=json.dumps(ex,ensure_ascii=False)[:-1]+',Q}'
     pv=("الأسئلة والصور منقولة" if M.get('img') else "الأسئلة منقولة")+" من امتحان وزارة التربية والتعليم، والدرجات وفق نموذج الإجابة الرسمي."
@@ -26,7 +26,7 @@ def build(f):
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>اختبار {nm} · {GR[g]} · {yy} · الفصل الثاني</title>
-<meta name="description" content="امتحان {nm} للصف {GR[g]}، الفصل الدراسي الثاني {yy} ({per.replace('الفترة ','')}) بصيغة تفاعلية تُصحَّح فوراً.">
+<meta name="description" content="امتحان {nm} للصف {GR[g]}، الفصل الدراسي الثاني {yy} {'' if per=='الدور الأول' else '('+per.replace('الفترة ','')+')'} بصيغة تفاعلية تُصحَّح فوراً.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@500;600;700;800&family=Harmattan:wght@500;600;700&display=swap">
