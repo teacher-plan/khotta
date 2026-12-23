@@ -5,8 +5,9 @@ import json,re,sys,os
 H=os.path.dirname(os.path.abspath(__file__)); EX=os.path.join(H,'../../../talib/exams')
 AR='٠١٢٣٤٥٦٧٨٩'; ar=lambda s:re.sub(r'\d',lambda m:AR[int(m.group())],str(s))
 SUBJ={'isl':'التربية الإسلامية','soc':'الدراسات الاجتماعية','math':'الرياضيات','sci':'العلوم','ar':'اللغة العربية','en':'اللغة الإنجليزية','bio':'الأحياء','chem':'الكيمياء','phy':'الفيزياء'}
-GR={5:'الخامس',6:'السادس',7:'السابع',8:'الثامن',9:'التاسع'}
+GR={5:'الخامس',6:'السادس',7:'السابع',8:'الثامن',9:'التاسع',10:'العاشر',11:'الحادي عشر',12:'الثاني عشر'}
 NOTE={'isl':' والآيات الكريمة مكتوبة كما في ورقة الامتحان.','math':'','sci':' أسئلة الرسم في الورقة الأصلية حُوِّلت إلى اختيار يناسب الشاشة.'}
+for _k in ('bio','chem','phy'): NOTE[_k]=NOTE['sci']
 def build(f):
     src=open(os.path.join(H,f+'.js'),encoding='utf8').read()
     M=json.loads(re.search(r'//\s*META\s*(\{.*\})',src).group(1))
