@@ -114,7 +114,7 @@ section{padding-block:clamp(76px,11vw,150px)}
 .exd li::before{content:"";position:absolute;inset-inline-start:0;top:15px;width:8px;height:8px;border-radius:2px;background:#E5B32B}
 @media(max-width:860px){.exg{grid-template-columns:minmax(0,1fr);gap:18px;margin-top:28px}
  .exl{flex-direction:row;overflow-x:auto;scrollbar-width:none;margin-inline:calc(var(--pad)*-1);padding-inline:var(--pad)}.exl::-webkit-scrollbar{display:none}.exl button{white-space:nowrap;font-size:16px;padding:9px 14px}
- .win{aspect-ratio:1/1.02;border-radius:16px}.exd{grid-template-columns:1fr;gap:12px;min-height:330px;align-content:start}.exd ul{columns:1}}
+ .win{aspect-ratio:390/560;border-radius:22px;max-width:440px;margin-inline:auto}.cur{width:38px;height:38px;margin:-19px;border-radius:50%;background:rgba(201,154,30,.55);border:2px solid #fff;opacity:0}.cur path{display:none}.exd{grid-template-columns:1fr;gap:12px;min-height:330px;align-content:start}.exd ul{columns:1}}
 
 /* مواد الصفوف */
 .two{display:grid;grid-template-columns:1fr 1.15fr;gap:clamp(36px,6vw,90px);align-items:start}
@@ -404,24 +404,25 @@ const E=[
 ['المكتبة','d-lib','ما جهّزه زملاؤك','تحضيرات وألعاب وملفات لصفوفك أنت.',['مرتّبة بالوحدة والدرس','معاينة قبل الحفظ','حفظ في بطاقة درسك','شارك ما أعددته']],
 ['خُطّة AI','d-fahim','زميل يعرف مادتك وشعبك','تسأله بالعربية، ويجيبك عن درسك وطلابك.',['خطة علاجية لطالب','رسالة لبقة لوليّ أمر','أسئلة تقويم','صور ورسوم للدرس']],
 ['إنجازاتك','d-ach','ملفّك المهني','مبادراتك وإنجازاتك محفوظة لوقت الحاجة.',['نبذة وصورة','إنجازات ومبادرات','تواريخ وتفاصيل','جاهز للتقييم']]];
-(function(){const L=$('#exl'),W=$('#win'),D=$('#exd'),C=$('#cur');let k=-1,auto=true,top=null,vis=false,tm;
+(function(){const L=$('#exl'),W=$('#win'),D=$('#exd'),C=$('#cur');let k=-1,auto=true,top=null,vis=false,tm;const mq=matchMedia('(max-width:860px)'),NAV={'d-yawmi':88,'d-plan':69,'d-students':50,'d-studio':31};
  L.innerHTML=E.map((e,i)=>`<button role="tab" type="button" data-i="${i}">${e[0]}</button>`).join('');
- const load=i=>new Promise(r=>{const m=new Image();m.onload=m.onerror=()=>r(m);m.src='assets/ln/'+E[i][1]+'.webp';m.alt='شاشة '+E[i][0]+' في خُطّة';});
+ const load=i=>new Promise(r=>{const m=new Image();m.onload=m.onerror=()=>r(m);m.src='assets/ln/'+(mq.matches?E[i][1].replace('d-','m-'):E[i][1])+'.webp';m.alt='شاشة '+E[i][0]+' في خُطّة';});
  async function show(i,user){if(i===k)return;k=i;const my=i;L.querySelectorAll('button').forEach((b,j)=>b.setAttribute('aria-selected',j===i));
   const b=L.children[i];if(innerWidth<=860&&vis)L.scrollTo({left:b.offsetLeft-L.clientWidth/2+b.offsetWidth/2,behavior:'smooth'});
   const m=await load(i);if(my!==k)return;const e=E[i];
   const text=()=>{D.innerHTML=`<div><h3>${e[2]}</h3><p>${e[3]}</p></div><ul>${e[4].map(x=>`<li>${x}</li>`).join('')}</ul>`;};
   if(still||!top){W.insertBefore(m,C);if(top)top.remove();top=m;text();return;}
   const old=top;top=m;const ink=document.createElement('div');ink.className='ink';W.insertBefore(ink,C);W.insertBefore(m,C);
-  const at='at 97% 4%',g=gsap.timeline();
-  g.to(C,{left:'95%',top:'4%',duration:.55,ease:'power3.inOut'}).to(C,{scale:.8,duration:.09,yoyo:true,repeat:1})
+  const mob=mq.matches,x=mob?NAV[e[1]]||12:95,y=mob?93:4,at=mob?`at ${x}% ${y}%`:'at 97% 4%',g=gsap.timeline();if(mob)g.set(C,{left:x+'%',top:'78%',opacity:0});
+  g.to(C,{left:x+'%',top:y+'%',opacity:1,duration:.55,ease:'power3.inOut'}).to(C,{scale:.8,duration:.09,yoyo:true,repeat:1})
    .fromTo(ink,{clipPath:`circle(0% ${at})`},{clipPath:`circle(150% ${at})`,duration:.7,ease:'power2.inOut'},.62).fromTo(m,{clipPath:`circle(0% ${at})`},{clipPath:`circle(150% ${at})`,duration:.8,ease:'power2.inOut'},.76)
-   .to(D,{opacity:0,duration:.18},.62).add(()=>text(),.82).to(D,{opacity:1,duration:.3},.86).to(C,{left:(30+Math.random()*35)+'%',top:(45+Math.random()*30)+'%',duration:.8,ease:'power3.inOut'},1.35)
+   .to(D,{opacity:0,duration:.18},.62).add(()=>text(),.82).to(D,{opacity:1,duration:.3},.86).to(C,mob?{opacity:0,duration:.3}:{left:(30+Math.random()*35)+'%',top:(45+Math.random()*30)+'%',duration:.8,ease:'power3.inOut'},1.35)
    .add(()=>{old.remove();ink.remove();W.querySelectorAll('img').forEach(x=>{if(x!==top&&x!==m)x.remove();});},1.6);
   if(!user)return;}
  const tick=()=>{clearTimeout(tm);if(auto&&vis&&!still)tm=setTimeout(()=>{show((k+1)%E.length);tick();},4300);};
  L.onclick=ev=>{const b=ev.target.closest('button');if(!b)return;auto=false;clearTimeout(tm);show(+b.dataset.i,1);};
  L.onkeydown=ev=>{const d={ArrowDown:1,ArrowLeft:1,ArrowUp:-1,ArrowRight:-1}[ev.key];if(d){ev.preventDefault();auto=false;const i=(k+d+E.length)%E.length;show(i,1);L.children[i].focus();}};
+ mq.addEventListener('change',()=>{const i=k;k=-1;W.querySelectorAll('img,.ink').forEach(x=>x.remove());top=null;gsap.set(C,{clearProps:'all'});show(i);});
  show(0);new IntersectionObserver(([x])=>{vis=x.isIntersecting;tick();},{threshold:.4}).observe(W);})();
 
 </script>
