@@ -11,7 +11,13 @@ import * as body8 from './e-body8.js';
 import * as sound8 from './e-sound.js';
 import * as mag8 from './e-mag8.js';
 import * as amps8 from './e-amps8.js';
-const ALL = { ...bench, ...space, ...forces, ...circuits, ...acids, ...matter7, ...life7, ...body8, ...sound8, ...mag8, ...amps8 }, id = new URLSearchParams(location.search).get('e'), E = ALL[id];
+import * as optics9 from './e-optics9.js';
+import * as ohms9 from './e-ohm9.js';
+import * as chem9 from './e-chem9.js';
+import * as chem9b from './e-chem9b.js';
+import * as bio9 from './e-bio9.js';
+import * as bio9b from './e-bio9b.js';
+const ALL = { ...bio9, ...bio9b, ...chem9, ...chem9b, ...optics9, ...ohms9, ...bench, ...space, ...forces, ...circuits, ...acids, ...matter7, ...life7, ...body8, ...sound8, ...mag8, ...amps8 }, id = new URLSearchParams(location.search).get('e'), E = ALL[id];
 // ترتيب التجارب داخل كل صف
-const PACKS = [['dark', 'light', 'surfaces', 'straight', 'shade', 'theatre', 'sundial', 'lux', 'orbits', 'earth', 'seasons', 'solar', 'universe'], ['weight', 'tug', 'kick', 'friction', 'chute', 'conduct', 'water', 'circuit', 'ohm', 'volta'], ['web7', 'decay', 'rain', 'quadrat', 'metals', 'pull', 'seed', 'petals', 'key', 'cabbage', 'ph', 'titrate', 'powder'], ['pulse', 'lung', 'alveoli', 'peas', 'salt', 'ruler', 'race', 'scope', 'mags', 'field8', 'emag', 'static8', 'amps', 'rheo']], HOME = ['./#g5', './#g6', './#g7', './#g8'];
+const PACKS = [['dark', 'light', 'surfaces', 'straight', 'shade', 'theatre', 'sundial', 'lux', 'orbits', 'earth', 'seasons', 'solar', 'universe'], ['weight', 'tug', 'kick', 'friction', 'chute', 'conduct', 'water', 'circuit', 'ohm', 'volta'], ['web7', 'decay', 'rain', 'quadrat', 'metals', 'pull', 'seed', 'petals', 'key', 'cabbage', 'ph', 'titrate', 'powder'], ['pulse', 'lung', 'alveoli', 'peas', 'salt', 'ruler', 'race', 'scope', 'mags', 'field8', 'emag', 'static8', 'amps', 'rheo'], ['mirror9', 'image9', 'refract9', 'tir9', 'lens9', 'ohm9', 'wire9', 'ph9', 'dilute9', 'titrate9', 'tablet9', 'salt9', 'precip9', 'gases9', 'flame9', 'cations9', 'anions9', 'lime9', 'starch9', 'photo9', 'dialysis9', 'celery9', 'potometer9', 'tropism9', 'auxin9']], HOME = ['./#g5', './#g6', './#g7', './#g8', './#g9'];
 if (!E) location.replace('./'); else { const k = PACKS.findIndex(p => p.includes(id)), n = PACKS[k][PACKS[k].indexOf(id) + 1]; document.querySelector('.tools a').href = HOME[k]; $('nextx').href = n ? (n === 'light' ? 'light.html' : 'lab.html?e=' + n) : HOME[k]; $('nextx').textContent = n ? 'التجربة التالية' : 'كل التجارب'; (document.fonts?.load('700 20px "Readex Pro"', 'ض') || Promise.resolve()).catch(() => { }).then(() => stage(E)); }
