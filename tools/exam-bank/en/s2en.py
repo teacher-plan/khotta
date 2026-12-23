@@ -32,6 +32,25 @@ RUBB = [
 ]
 
 
+# سلّما الرأي والسرد (السابع–التاسع)
+RUB_OP = [
+    (5, 'Expresses opinions in a lively, convincing way. Supports all points effectively with relevant evidence and detail. Very well-organised, clear and coherent. A varied range of grammar and vocabulary with a very good level of accuracy.'),
+    (4, 'Expresses opinions in a reasonably convincing way. Supports most points with relevant evidence and detail. Generally well-organised, clear and coherent. A fair range of grammar and vocabulary with a good level of accuracy.'),
+    (3, 'Expresses opinions in a somewhat limited way. Is inconsistent in supporting points with evidence and detail. Poorly organised but still reasonably clear. A limited range of grammar and vocabulary.'),
+    (2, 'Expresses opinions, but the results are clearly inadequate. Weak in supporting points. Lacks organisation and coherence. Frequent errors.'),
+    (1, 'Only very feeble attempts to express opinions. No relevant evidence. Incoherent and confusing. Frequent serious errors.'),
+    (0, 'No attempt at the task: irrelevant, hardly any writing, not in English, or nonsense.'),
+]
+RUB_NAR = [
+    (5, 'A narrative fully successful in engaging the reader. Lively, effective use of appropriate detail. Very well-structured, clear and coherent. A varied range of grammar and vocabulary with a very good level of accuracy.'),
+    (4, 'Reasonably successful in engaging the reader. Generally good use of detail. Generally well-structured and mostly clear. A fair range of grammar and vocabulary with a good level of accuracy.'),
+    (3, 'Only partially successful in engaging the reader. Somewhat limited detail. Still reasonably clear and coherent. A limited range of grammar and vocabulary.'),
+    (2, 'Very limited success in engaging the reader. Inadequate detail. Poorly structured and often unclear. Frequent errors.'),
+    (1, 'Fails entirely to engage the reader. Little or no detail. Incoherent and confusing. Frequent serious errors.'),
+    (0, 'No attempt at the task: irrelevant, hardly any writing, not in English, or nonsense.'),
+]
+
+
 def say(lines):
     """lines: [(speaker, text)] أو نصوص مفردة (يقرؤها راوٍ واحد)."""
     L = [l if isinstance(l, (list, tuple)) else ('Narrator', l) for l in lines]
