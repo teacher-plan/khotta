@@ -192,7 +192,7 @@ def qhtml(qs):
 
 def lesson(U, L_):
     goals = ''.join(f'<li>{g}</li>' for g in L_['goals'])
-    return f'''<div class="page">
+    return f'''<div class="page {L_.get("cls","")}">
 <div class="lhead"><div class="code"><bdi dir="ltr">{L_["code"]}</bdi></div><div class="t"><h2>{L_["title"]}</h2><span>الوحدة {U["no"]} · كتاب الطالب ص {L_["pages"]}</span></div></div>
 <div class="goals"><b>🎯 في نهاية الدرس أستطيع أن:</b><ul>{goals}</ul></div>
 {L_["body"]}
