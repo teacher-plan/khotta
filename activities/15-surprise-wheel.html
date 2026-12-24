@@ -12,12 +12,13 @@
 .ptr{position:absolute;inset-inline-start:50%;inset-block-start:-12px;transform:translateX(-50%);z-index:3}
 .task15{max-width:940px;width:100%;text-align:center;animation:pop .4s both}
 .task15 .kind{display:inline-flex;margin-bottom:10px}
-.task15 .txt{font-size:clamp(20px,3vw,38px);font-weight:800;line-height:1.55;background:var(--paper);
-  border:4px solid var(--ink);border-radius:20px;box-shadow:var(--sh);padding:clamp(18px,2.8vw,38px)}
+.task15 .txt{font-size:clamp(20px,3vw,38px);font-weight:700;line-height:1.55;background:var(--paper);
+  border:2px solid var(--edge);border-radius:20px;box-shadow:var(--sh);padding:clamp(18px,2.8vw,38px)}
 .rowline{display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap}
 </style>
 </head>
 <body>
+<script src="look.js"></script>
 <script src="_kit.js"></script>
 <script>
 /* ═══════════════════════════════════════════════════════════════════
@@ -27,61 +28,38 @@
    حركة، لغز، قيمة، تمثيل، مهمة إبداعية… العجلة هنا مصدر المحتوى نفسه.
    ═══════════════════════════════════════════════════════════════════ */
 const SECTORS = [
-  {id:'q',    n:'سؤال',        f:'❓', c:'#487848',
+  {id:'q',    n:'سؤال',        f:'❓', c:'#2fae6b',
    pool:['ما فصول السنة الأربعة؟','اذكر ثلاثة حيواناتٍ تعيش في الماء.','ما ألوان علم سلطنة عُمان؟',
      'كم عدد أصابع اليدين معاً؟','ما اسم صغير القطة؟','اذكر ثلاث فواكه صيفية.']},
-  {id:'move', n:'حركة',        f:'🏃', c:'#D86048',
+  {id:'move', n:'حركة',        f:'🏃', c:'#ff7a59',
    pool:['اقفزوا في أماكنكم خمس قفزاتٍ خفيفة!','قلّدوا مشية البطريق حول مقاعدكم مرّة واحدة!',
      'مدّدوا الأذرع للسماء وعدّوا إلى عشرة!','صفّقوا بإيقاع: بطيء، سريع، بطيء!','قفوا على قدمٍ واحدة وعدّوا إلى ثمانية!']},
-  {id:'riddle', n:'لغز',       f:'🧩', c:'#2F7D74',
+  {id:'riddle', n:'لغز',       f:'🧩', c:'#16a596',
    pool:['له أسنانٌ ولا يعضّ — ما هو؟ (المشط)','يمشي بلا قدمين ويدخل الأذنين — ما هو؟ (الصوت)',
      'كلّما زاد نقص — ما هو؟ (العمر/الحفرة)','ترى كل شيءٍ وليس لها عيون — ما هي؟ (المرآة)',
      'يحملك وتحمله في آنٍ واحد — ما هو؟ (الحذاء)']},
-  {id:'value', n:'قيمة',       f:'💛', c:'#D9A93C',
+  {id:'value', n:'قيمة',       f:'💛', c:'#f5a81c',
    pool:['اذكروا ثلاث طرقٍ لإظهار الاحترام للمعلّمة.','ما أجمل كلمة شكرٍ سمعتموها؟ ومن قالها؟',
      'اذكروا موقفاً ساعدكم فيه صديق.','كيف نعتذر اعتذاراً جميلاً حين نخطئ؟','اذكروا سلوكاً يجعل الصف مكاناً أسعد.']},
-  {id:'team', n:'تحدٍّ جماعي', f:'🤝', c:'#8B2635',
+  {id:'team', n:'تحدٍّ جماعي', f:'🤝', c:'#e8415c',
    pool:['يعدّ الصف من ١ إلى ١٥ — كلُّ عددٍ بصوت طالبٍ مختلف دون اتفاق!','شكّلوا بأجسادكم حرف «م» — الصف كلّه معاً!',
      'همهموا نشيداً واحداً معاً حتى يكتمل — بلا كلمات!','مرّروا تصفيقةً واحدة من أول طالبٍ لآخر طالبٍ كالموجة!']},
-  {id:'create', n:'مهمّة إبداعية', f:'🎨', c:'#6B4E9E',
+  {id:'create', n:'مهمّة إبداعية', f:'🎨', c:'#8057e8',
    pool:['اخترعوا اسماً مضحكاً لروبوت ينظّف الصفوف.','لو كان لصفّنا عَلَم، ماذا نرسم عليه؟',
      'أكملوا: «لو كنتُ طائراً لَ…» — ثلاث إجاباتٍ مختلفة.','اخترعوا تحيّةً جديدة للصف بحركةٍ وكلمة.']},
-  {id:'star', n:'نجمة إضافية', f:'⭐', c:'#B0721A',
+  {id:'star', n:'نجمة إضافية', f:'⭐', c:'#f08228',
    pool:['مبارك! نجمةٌ هديّة للفريق — ولها شرط: قولوا لفريقٍ آخر كلمة تشجيعٍ صادقة.']},
 ];
 /* بنك لكل قطاع + منع تكرار القطاع مرتين متتاليتين */
 let lastSector = null;
 
-const SCENE = `<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-  <defs><linearGradient id="bg15" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0" stop-color="#F6E3CE"/><stop offset="1" stop-color="#F2E7CE"/></linearGradient></defs>
-  <rect width="1600" height="900" fill="url(#bg15)"/>
-  <path d="M0 90q400 70 800 0t800 0" fill="none" stroke="#2A1503" stroke-width="4"/>
-  <g stroke="#2A1503" stroke-width="3">
-    <path d="M150 96l20 40 22-36z" fill="#D86048"/><path d="M400 116l20 40 22-36z" fill="#487848"/>
-    <path d="M650 100l20 40 22-36z" fill="#D9A93C"/><path d="M900 88l20 40 22-36z" fill="#2F7D74"/>
-    <path d="M1150 106l20 40 22-36z" fill="#6B4E9E"/><path d="M1400 96l20 40 22-36z" fill="#8B2635"/>
-  </g>
-  <!-- خيمتان -->
-  <g stroke="#2A1503" stroke-width="5">
-    <path d="M80 700l110-190 110 190z" fill="#D86048"/>
-    <path d="M136 700l54-94 54 94z" fill="#FFF9F0"/>
-    <path d="M1300 720l100-170 100 170z" fill="#2F7D74"/>
-    <path d="M1350 720l50-84 50 84z" fill="#FFF9F0"/>
-  </g>
-  <g fill="#E8C34A" stroke="#2A1503" stroke-width="4" opacity=".75">
-    <path d="M520 200l12 25 27 4-19 19 4 27-24-13-24 13 4-27-19-19 27-4z"/>
-    <path d="M1080 230l10 21 23 3-16 16 4 23-21-11-21 11 4-23-16-16 23-3z"/></g>
-  <rect y="800" width="1600" height="100" fill="#DEC591"/>
-  <path d="M0 800h1600" stroke="#2A1503" stroke-width="6"/>
-</svg>`;
 
 let K, teams, bags = {}, spinning = false, angle = 0;
 
 K = Kit.build({
   title: 'عجلة المفاجآت',
-  accent: '#D86048', accent2: '#A8402C',
-  scene: SCENE,
+  accent: '#ff7a59', accent2: '#A8402C',
+ 
   onRestart: () => home(),
   teacher: {
     goal: 'كسر الرتابة بمهامّ متنوّعة تُقرّرها العجلة: سؤال، حركة، لغز، قيمة، تحدٍّ جماعي، مهمّة إبداعية — فيتوازن اليوم بين التفكير والحركة والمرح.',
@@ -118,31 +96,24 @@ function wheelSvg() {
     const am = (i + .5) * step - 90, amr = am * Math.PI / 180;
     const tx = cx + r * .62 * Math.cos(amr), ty = cy + r * .62 * Math.sin(amr);
     return `<path d="M${cx} ${cy}L${x0.toFixed(1)} ${y0.toFixed(1)}A${r} ${r} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}z"
-      fill="${s.c}" stroke="#2A1503" stroke-width="4"/>
+      fill="${s.c}" stroke="#ffffff" stroke-width="4"/>
       <g transform="translate(${tx.toFixed(1)} ${ty.toFixed(1)}) rotate(${am + 90})">
         <text y="-6" font-size="34" text-anchor="middle">${s.f}</text>
         <text y="26" font-size="19" font-weight="bold" fill="#FFF9F0" text-anchor="middle">${s.n}</text></g>`;
   }).join('');
   return `<svg viewBox="0 0 500 500">
     <g id="rotor">${segs}
-      <circle cx="250" cy="250" r="46" fill="#FFF9F0" stroke="#2A1503" stroke-width="5"/>
+      <circle cx="250" cy="250" r="46" fill="#FFF9F0" stroke="#ffffff" stroke-width="5"/>
       <text x="250" y="262" font-size="34" text-anchor="middle">🎡</text></g>
-    <circle cx="250" cy="250" r="238" fill="none" stroke="#2A1503" stroke-width="7"/>
+    <circle cx="250" cy="250" r="238" fill="none" stroke="#ffffff" stroke-width="7"/>
   </svg>`;
 }
 
 function home() {
+  spinning = false; K.world && K.world(w => w.scene.idle());
   K.stage.innerHTML = '';
   const s = K.el('div', 'start');
   s.innerHTML = `
-    <svg class="emblem" viewBox="0 0 100 100" aria-hidden="true">
-      <circle cx="50" cy="52" r="38" fill="#FFF9F0" stroke="#2A1503" stroke-width="5"/>
-      <path d="M50 52L50 14A38 38 0 0 1 83 33z" fill="#D86048" stroke="#2A1503" stroke-width="4"/>
-      <path d="M50 52L83 33A38 38 0 0 1 88 52z" fill="#D9A93C" stroke="#2A1503" stroke-width="4"/>
-      <path d="M50 52L17 33A38 38 0 0 1 50 14z" fill="#487848" stroke="#2A1503" stroke-width="4"/>
-      <circle cx="50" cy="52" r="9" fill="#2A1503"/>
-      <path d="M50 6l-6 10h12z" fill="#8B2635" stroke="#2A1503" stroke-width="3"/>
-    </svg>
     <h1>عجلة المفاجآت</h1>
     <p class="sub">سبعة قطاعات… ولا أحد يعلم أين تقف. سؤال؟ حركة؟ لغز؟ أم نجمة؟</p>
     <div class="meta">
@@ -177,14 +148,52 @@ function home() {
   home.teamCount = () => n;
 }
 
+/* العجلة ثلاثية الأبعاد: تدور في المهرجان، والمهمّة تظهر إلى يمينها */
+function bigWheel() {
+  K.onLost = wheelView;
+  const v = K.el('div', ''); v.dataset.world = 'game';
+  const side = K.el('div', 'gp side'); v.appendChild(side);
+  side.innerHTML = '<div class="big-q">من عليه الدور؟</div>';
+  const spin = K.el('button', 'btn p big', 'أديروا العجلة'); side.appendChild(spin);
+  const tb = K.el('div', 'teams'); v.appendChild(tb); K.stage.appendChild(v);
+  if (!teams) teams = K.Teams(tb, home.teamCount ? home.teamCount() : 2); else teams.mount(tb);
+  K.valuesRow(teams, [[1, 'نفّذ بحماس'], [1, 'شجّع فريقاً آخر'], [1, 'التزم بالدور']]);
+  finTool();
+  const go = () => K.world(w => {
+    if (spinning) return; spinning = true; spin.disabled = true; K.SFX.tap(); K.SFX.play('spin', .5);
+    side.innerHTML = '<div class="big-q">أين ستقف؟</div>'; side.appendChild(spin);
+    let s; do { s = SECTORS[Math.floor(Math.random() * SECTORS.length)]; } while (s === lastSector); lastSector = s;
+    w.scene.spin(SECTORS.indexOf(s), () => {
+      spinning = false; if (!v.isConnected) return; K.SFX.win();
+      side.innerHTML = `<span class="tag" style="font-size:22px;padding:8px 24px">${s.f} ${s.n}</span><div class="big-q pop">${Kit.esc(bags[s.id].next())}</div>`;
+      spin.disabled = false; spin.textContent = 'الدور التالي'; side.appendChild(spin);
+    }, Math.random() * .5 - .25);
+  });
+  spin.onclick = go;
+  K.world(w => { w.scene.hold(); });
+}
+function finTool() {
+  K.bottom.querySelectorAll('.round-tool').forEach(x => x.remove());
+  const fin = K.tool('ختام النشاط ←', 'الختام', () => K.reflect({
+    value: 'المرونة',
+    questions: [
+      'أيّ قطاعٍ كان المفضّل؟ ولماذا؟',
+      'كيف تصرّفنا حين وقفت العجلة على ما لا نحبّ؟',
+      'لماذا يحتاج يومنا تنويعاً بين حركةٍ وتفكير؟',
+    ],
+  }, home), 'p');
+  fin.classList.add('round-tool');
+  K.addTool(fin);
+}
 function wheelView() {
   K.stage.innerHTML = '';
+  if (K.has3d) return bigWheel();
   const wrap = K.el('div', '');
   wrap.style.cssText = 'display:flex;flex-direction:column;align-items:center;width:100%';
 
   const ww = K.el('div', 'wheelwrap');
   ww.innerHTML = `<div class="ptr"><svg width="44" height="40" viewBox="0 0 44 40">
-    <path d="M22 40L4 4h36z" fill="#8B2635" stroke="#2A1503" stroke-width="4"/></svg></div>` + wheelSvg();
+    <path d="M22 40L4 4h36z" fill="#e8415c" stroke="#ffffff" stroke-width="4"/></svg></div>` + wheelSvg();
   wrap.appendChild(ww);
 
   const spin = K.el('button', 'btn p big', '🎡 أديروا العجلة!');
@@ -204,17 +213,7 @@ function wheelView() {
     [1, 'نفّذ بحماس'], [1, 'شجّع فريقاً آخر'], [1, 'التزم بالدور'],
   ]));
 
-  K.bottom.querySelectorAll('.round-tool').forEach(x => x.remove());
-  const fin = K.tool('ختام النشاط ←', 'الختام', () => K.reflect({
-    value: 'المرونة',
-    questions: [
-      'أيّ قطاعٍ كان المفضّل؟ ولماذا؟',
-      'كيف تصرّفنا حين وقفت العجلة على ما لا نحبّ؟',
-      'لماذا يحتاج يومنا تنويعاً بين حركةٍ وتفكير؟',
-    ],
-  }, home), 'p');
-  fin.classList.add('round-tool');
-  K.addTool(fin);
+  finTool();
 }
 
 function doSpin(btn, ww, wrap) {

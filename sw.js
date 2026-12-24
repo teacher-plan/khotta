@@ -1,6 +1,8 @@
 // ══ Service Worker - خطتي الفصلية ══
 const CACHE_NAME = 'khotta-83e5e38'; // يُرقَّى تلقائياً عبر GitHub Actions عند كل نشر
 
+const ACTS_V = 'khotta-acts-1'; // ملفات الأنشطة الثقيلة
+
 self.addEventListener('install', e => {
   // تجهيز الصفحة الرئيسية في الكاش فور التثبيت — حتى أول فتحة بعد التحديث تكون فورية
   e.waitUntil((async () => {
@@ -13,18 +15,25 @@ self.addEventListener('install', e => {
       // تطبيق الحلقة الأولى ومكتبته: يُفتح في الصف بلا إنترنت حتى لو نُشر تحديثٌ
       // بين ليلة الحفظ وصباح الحصة (كل نشرٍ يُنشئ كاشاً جديداً ويحذف القديم).
       ['/cycle1.html', '/vendor/supabase.js', '/manifest-cycle1.json', '/khottah1_icon_192.png'].forEach(f => cache.add(f).catch(() => {}));
-      // أنشطة حصص الاحتياط الجديدة: صفحاتٌ مستقلة تُفتح أمام صفٍّ قد يكون
-      // بلا إنترنت — فتُخزَّن مسبقاً كلّها مثل reserve.js، لا عند أول فتح.
-      // بلا انتظارٍ للتثبيت: كثيرةٌ والتثبيت لا يجوز أن يفشل بواحدةٍ منها.
-      const _acts = ['index.html', '_kit.css', '_kit.js',
-        '01-secret-box.html', '02-true-or-think.html', '03-one-minute-challenge.html',
-        '04-silent-leader.html', '05-what-would-you-do.html', '06-heroes-journey.html',
-        '07-classroom-detectives.html', '08-city-of-values.html', '09-build-the-bridge.html',
-        '10-skills-market.html', '11-choose-your-path.html', '12-knowledge-star.html',
-        '13-the-picture-speaks.html', '14-mystery-sound.html', '15-surprise-wheel.html',
-        '16-heroes-academy.html', '17-mini-career-day.html', '18-save-the-school.html',
-        '19-five-word-story.html', '20-draw-what-you-hear.html', '21-appreciation-message.html'];
-      _acts.forEach(f => cache.add('/activities/' + f).catch(() => {}));
+// أنشطة حصص الاحتياط (الحلقتان): صفحاتٌ تُفتح أمام صفٍّ قد يكون بلا إنترنت فتُخزَّن
+      // مسبقاً. الصفحات مع كل نشر، والثقيل منها (المشاهد والصور والرموز والخطوط) في مخزنٍ
+      // يبقى عبر التحديثات، يُجلب الناقص منه وحده. ACTS_V يُرفع عند تغيير تلك الملفات.
+      const _a1 = ['index.html', '_kit.css', '_kit.js', 'look.js', '01-secret-box.html', '02-true-or-think.html', '03-one-minute-challenge.html', '04-silent-leader.html', '05-what-would-you-do.html', '06-heroes-journey.html', '07-classroom-detectives.html', '08-city-of-values.html', '09-build-the-bridge.html', '10-skills-market.html', '11-choose-your-path.html', '12-knowledge-star.html', '13-the-picture-speaks.html', '14-mystery-sound.html', '15-surprise-wheel.html', '16-heroes-academy.html', '17-mini-career-day.html', '18-save-the-school.html', '19-five-word-story.html', '20-draw-what-you-hear.html', '21-appreciation-message.html'];
+      const _a2 = ['index.html', '01-fort-escape.html', '02-news-detective.html', '03-code-the-robot.html', '04-startup-market.html', '05-smart-budget.html', '06-debate-arena.html', '07-mars-mission.html', '08-cyber-guardian.html', '09-estimation-challenge.html', '10-innovation-lab.html', '11-brain-gym.html'];
+      _a1.forEach(f => cache.add('/activities/' + f).catch(() => {}));
+      _a2.forEach(f => cache.add('/activities2/' + f).catch(() => {}));
+      caches.open(ACTS_V).then(async c => {
+        const L = ['world.js', 'f/lalezar.woff2', 'f/lalezar-lat.woff2', 'f/readex-ar.woff2', 'f/readex-lat.woff2'];
+        for (let i = 1; i <= 21; i++) L.push('posters/a' + String(i).padStart(2, '0') + '.webp');
+        for (let i = 1; i <= 11; i++) L.push('posters/b' + String(i).padStart(2, '0') + '.webp');
+        for (const p of ['p1', 'p2', 'p3', 'p4', 'q1', 'q2', 'q3']) L.push('pics/' + p + '.webp');
+        const kit = await fetch('/activities/_kit.js').then(r => r.text()).catch(() => '');
+        const em = (kit.match(/new Set\(\('([^']+)'\)/) || [])[1];
+        if (em) em.split(' ').forEach(x => L.push('em/' + x + '.webp'));
+        const miss = []; for (const f of L) if (!await c.match('/activities/' + f)) miss.push('/activities/' + f);
+        const go = async () => { while (miss.length) { const f = miss.shift(); await c.add(f).catch(() => {}); } };
+        await Promise.all([go(), go(), go(), go()]);
+      }).catch(() => {});
       // html2canvas: تحويل الشهادة إلى صورة. ١٩٥ك فلا نُلزم به التثبيت —
       // نطلبه بلا انتظار، فإن وصل عمل التنزيل بلا إنترنت، وإلا فللشهادات
       // مسار طباعة يعمل دونه.
@@ -39,7 +48,7 @@ self.addEventListener('activate', e => {
     // حذف الكاشات القديمة من إصدارات سابقة
     const keys = await caches.keys();
     // khotta-files: ما حفظته المعلّمة للعمل بلا إنترنت · khotta-fonts: الخطوط — كلاهما يبقى عبر التحديثات
-    const KEEP = [CACHE_NAME, 'khotta-files', 'khotta-fonts'];
+    const KEEP = [CACHE_NAME, ACTS_V, 'khotta-files', 'khotta-fonts'];
     await Promise.all(keys.filter(k => !KEEP.includes(k)).map(k => caches.delete(k)));
     await clients.claim();
   })());

@@ -4,7 +4,7 @@
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
 <title>برمج الروبوت</title>
-<link rel="stylesheet" href="_kit.css"/>
+<link rel="stylesheet" href="../activities/_kit.css"/>
 <style>
 .lab{display:flex;gap:22px;flex-wrap:wrap;justify-content:center;align-items:flex-start;width:100%;max-width:1200px}
 .grid{direction:ltr;display:grid;grid-template-columns:repeat(6,clamp(46px,6.2vw,78px));gap:4px;background:var(--ink);padding:4px;border-radius:14px;box-shadow:var(--sh)}
@@ -26,7 +26,8 @@
 </style>
 </head>
 <body>
-<script src="_kit.js"></script>
+<script src="../activities/look.js"></script>
+<script src="../activities/_kit.js"></script>
 <script>
 /* ═══════════════════════════════════════════════════════════════════
    الحلقة الثانية — برمج الروبوت (التفكير الحاسوبي بلا حاسوب)
@@ -66,16 +67,9 @@ const PREDICT = [
 ];
 let LEVELS = BASE;
 const DIRS = { '⬆': [-1, 0], '⬇': [1, 0], '⬅': [0, -1], '➡': [0, 1] };
-const SCENE = `<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-  <rect width="1600" height="900" fill="#EAF0F8"/>
-  <g stroke="#1F5FD1" stroke-width="3" opacity=".12" fill="none">
-    ${Array.from({ length: 30 }, (_, i) => `<path d="M${i * 60} 0v900"/>`).join('')}${Array.from({ length: 16 }, (_, i) => `<path d="M0 ${i * 60}h1600"/>`).join('')}
-  </g>
-</svg>`;
-
 let lv0 = 'b', K, teams, lv = 0, prog = [], running = false;
 K = Kit.build({
-  title: 'برمج الروبوت', accent: '#0E7C66', accent2: '#08584A', scene: SCENE,
+  title: 'برمج الروبوت', accent: '#0E7C66', accent2: '#08584A', 
   onRestart: () => home(),
   teacher: {
     goal: 'التفكير الحاسوبي: تحويل الحلّ إلى تعليماتٍ دقيقة مرتّبة (خوارزمية)، واكتشاف التكرار لاختصار البرنامج، وتصحيح الأخطاء (Debugging) حين يصطدم الروبوت.',
@@ -92,6 +86,7 @@ K = Kit.build({
 });
 
 function home() {
+  K.world(w => w.scene.demo());
   lv = 0;
   K.start({ emblem: '🤖', sub: 'اكتبوا للروبوت برنامجاً من الأسهم يوصله إلى الهدف — بأقلّ عددٍ من الأوامر.',
     meta: [['الصفوف', '٥ – ١٠'], ['الزمن', '١٥ – ٢٥ دقيقة'], ['المهارة', 'التفكير الحاسوبي'], ['القيمة', 'الدقّة والتصحيح']],
@@ -110,6 +105,13 @@ function cellCls(L, r, c, trail, crash, hasKey) {
   return '';
 }
 function drawGrid(host, L, pos, trail, crash, hasKey) {
+  if (host.world) { // الشبكة ثلاثية الأبعاد
+    K.world(w => { const s = w.scene;
+      if (trail.length < 2 && !crash) { s.level(host.L, !!host.L.predict); if (host.guess != null) s.mark(host.guess); }
+      else if (crash) s.crash(); else s.go(pos[0], pos[1]);
+      if (hasKey && L.key && !crash && pos[0] === L.key[0] && pos[1] === L.key[1]) s.key(); });
+    return;
+  }
   let h = '';
   for (let r = 0; r < 6; r++) for (let c = 0; c < 6; c++) {
     let ic = '';
@@ -128,30 +130,38 @@ function simulate(L, pr) {
   for (const c of pr) for (let k = 0; k < c.n; k++) { const [dr, dc] = DIRS[c.d]; p = [p[0] + dr, p[1] + dc]; }
   return p;
 }
+/* في العالم ثلاثي الأبعاد: الشبكة هي المشهد نفسه، والأوامر في لوحٍ إلى يمينها */
+function shell(w, L) {
+  if (!K.has3d) { K.stage.appendChild(w); return; }
+  const v = K.el('div', ''); v.dataset.world = 'game'; K.onLost = level; w.className = 'gp side'; w.style.width = w.style.maxWidth = ''; v.appendChild(w); K.stage.appendChild(v);
+}
+function mkGrid(lab, L) { const g = K.el('div', 'grid'); if (K.has3d) { g.world = 1; g.L = L; } else lab.appendChild(g); return g; }
 function predictLevel() {
   const L = LEVELS[lv], end = simulate(L, L.prog);
   K.stage.innerHTML = '';
   const w = K.el('div', 'col'); w.style.width = '100%'; w.style.maxWidth = '1200px';
   w.innerHTML = `${K.progress(LEVELS.length, lv)}<div class="row"><span class="tag">🔮 ${L.name}</span></div><div class="muted" style="font-weight:600">💡 ${Kit.esc(L.tip)}</div>`;
   const lab = K.el('div', 'lab');
-  const grid = K.el('div', 'grid'); lab.appendChild(grid);
+  const grid = mkGrid(lab, L);
   const pr = K.el('div', 'prog');
   pr.innerHTML = `<div class="meter">البرنامج:</div><div class="cmds">${L.prog.map(p => `<span>${p.d}${p.n > 1 ? `<small>×${Kit.AR(p.n)}</small>` : ''}</span>`).join('')}</div>`;
   const run = K.el('button', 'btn p big', '▶ شغّل للتحقّق'); run.disabled = true;
   pr.appendChild(run); lab.appendChild(pr); w.appendChild(lab);
   const tb = K.el('div', 'teams'); w.appendChild(tb);
-  K.stage.appendChild(w);
+  shell(w, L);
   if (!teams) teams = K.Teams(tb, home.n || 3); else teams.mount(tb);
   w.appendChild(K.valuesRow(teams, [[2, 'توقّعٌ صحيح'], [1, 'شرح التتبّع']]));
   let guess = null;
   const G = { goal: [-9, -9], walls: L.walls };
   const draw = (pos, trail) => { drawGrid(grid, G, pos, trail || [], null, true);
-    if (guess) grid.children[guess[0] * 6 + guess[1]].style.boxShadow = 'inset 0 0 0 4px var(--gold)'; };
+    if (guess && !grid.world) grid.children[guess[0] * 6 + guess[1]].style.boxShadow = 'inset 0 0 0 4px var(--gold)'; };
   draw(L.start);
+  const choose = i => { guess = [Math.floor(i / 6), i % 6]; grid.guess = i; K.SFX.tap(); run.disabled = false; draw(L.start); };
+  if (grid.world) K.world(x => { x.onPick = p => { if (grid.onclick && /^c\d/.test(p)) choose(+p.slice(1)); }; });
   grid.onclick = e => { const i = [...grid.children].indexOf(e.target.closest('div')); if (i < 0) return;
     guess = [Math.floor(i / 6), i % 6]; K.SFX.tap(); run.disabled = false; draw(L.start); };
   run.onclick = async () => {
-    run.disabled = true; grid.onclick = null;
+    run.disabled = true; grid.onclick = null; if (grid.world) await new Promise(r => setTimeout(r, 200));
     let p = L.start.slice(), trail = [p.slice()];
     for (const c of L.prog) for (let k = 0; k < c.n; k++) { await new Promise(r => setTimeout(r, 330)); const [dr, dc] = DIRS[c.d]; p = [p[0] + dr, p[1] + dc]; trail.push(p.slice()); K.SFX.tick(); draw(p, trail); }
     const ok = guess[0] === end[0] && guess[1] === end[1];
@@ -170,7 +180,7 @@ function level() {
   w.innerHTML = `${K.progress(LEVELS.length, lv)}<div class="row"><span class="tag">المستوى ${Kit.AR(lv + 1)} من ${Kit.AR(LEVELS.length)} — ${L.name}</span></div>
     <div class="muted" style="font-weight:700">💡 ${Kit.esc(L.tip)}</div>`;
   const lab = K.el('div', 'lab');
-  const grid = K.el('div', 'grid'); lab.appendChild(grid);
+  const grid = mkGrid(lab, L);
   const pr = K.el('div', 'prog');
   pr.innerHTML = `<div class="meter">الأوامر: <b class="n">٠</b> من ${Kit.AR(L.max)} كحدٍّ أقصى</div><div class="cmds"></div>`;
   const keys = K.el('div', 'keys');
@@ -184,7 +194,7 @@ function level() {
   acts.append(run, clr); pr.appendChild(acts);
   lab.appendChild(pr); w.appendChild(lab);
   const tb = K.el('div', 'teams'); w.appendChild(tb);
-  K.stage.appendChild(w);
+  shell(w, L);
   if (!teams) teams = K.Teams(tb, home.n || 3); else teams.mount(tb);
   w.appendChild(K.valuesRow(teams, [[2, 'نجح من أول تشغيل'], [1, 'وجد الخطأ وصحّحه'], [1, 'أقصر برنامج']]));
   function paint() {
@@ -220,12 +230,13 @@ async function exec(grid, L, run) {
     }
   }
   const atGoal = pos[0] === L.goal[0] && pos[1] === L.goal[1];
-  if (atGoal && (!L.key || hasKey)) { K.SFX.win(); K.say(`نجح البرنامج بـ${Kit.AR(count())} أوامر!`); return end(true); }
+  if (atGoal && (!L.key || hasKey)) { K.SFX.win(); K.say(count() === 1 ? 'نجح البرنامج بأمرٍ واحد!' : count() === 2 ? 'نجح البرنامج بأمرين فقط!' : `نجح البرنامج بـ${Kit.AR(count())} أوامر!`); return end(true); }
   K.SFX.soft(); K.say(atGoal ? 'وصل الروبوت… لكن بلا المفتاح!' : 'انتهى البرنامج قبل الوصول للهدف.', 'warn'); end(false);
   function end(ok) {
+    if (ok) K.world(x => x.scene.win && x.scene.win());
     running = false; run.disabled = false;
     if (!ok) return;
-    const w = K.stage.querySelector('.col');
+    const w = K.stage.querySelector('.col,.gp');
     const nx = K.el('button', 'btn p big', lv < LEVELS.length - 1 ? 'المستوى التالي ←' : 'ختام النشاط ←');
     nx.onclick = () => { K.SFX.tap(); if (lv < LEVELS.length - 1) { lv++; level(); } else K.reflect({ value: 'الدقّة وتصحيح الأخطاء', questions: ['ما الخوارزمية؟ عبّر بكلماتك.', 'كيف ساعدكم التكرار على اختصار البرنامج؟', 'أين ترى خوارزمياتٍ في حياتك اليومية؟'] }, home); };
     w.insertBefore(nx, w.querySelector('.teams'));
