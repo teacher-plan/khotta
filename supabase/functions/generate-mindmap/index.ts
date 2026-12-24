@@ -9,6 +9,7 @@
 import { withSubject, isEnglishSubject } from "../_shared/subjectProfile.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { takeQuota, refundQuota, logAiCost } from "../_shared/quota.ts";
+import { guardVerses } from "../_shared/quran.ts";
 import { orFetch } from "../_shared/ai.ts";
 import { parseAiJson } from "../_shared/aiJson.ts";
 import { curFor, readCache, ensureExtract, extractVersionFor } from "../_shared/lessonExtract.ts";
@@ -118,13 +119,13 @@ Deno.serve(async (req) => {
     const r = await orFetch("https://openrouter.ai/api/v1/chat/completions", {
       method: "POST",
       headers: { "Authorization": "Bearer " + apiKey, "Content-Type": "application/json", "HTTP-Referer": "https://khotati.com", "X-Title": "Khotta Mind Maps" },
-      body: JSON.stringify({ model, messages: [{ role: "system", content: withSubject(system, subject, "mindmap") }, { role: "user", content: src }], temperature: 0.3, max_tokens: 4000, response_format: { type: "json_object" } }),
+      body: JSON.stringify({ model, messages: [{ role: "system", content: withSubject(system, subject, "mindmap", grade) }, { role: "user", content: src }], temperature: 0.3, max_tokens: 4000, response_format: { type: "json_object" } }),
     }, { st, task: "summary" });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) return await refund({ error: "provider_error", detail: String(j?.error?.message || "").slice(0, 200) }, 502);
     await logAiCost(admin, user.id, "generate-mindmap", "text", model, j?.usage);
     const p = parseAiJson(String(j?.choices?.[0]?.message?.content || ""));
-    const raw: Any = p.ok ? p.value : null;
+    const raw: Any = p.ok ? guardVerses(p.value, "mindmap " + cur.id) : null;
     const maps = (Array.isArray(raw?.maps) ? raw.maps : []).map(clean).filter(Boolean);
     if (!maps.some((m: Any) => m.type === "radial")) return await refund({ error: "bad_output" }, 502);
     const out = { v: mmVersion(subject), ex_v: extractVersionFor(subject), cur_id: cur.id, lesson: cur.lesson, unit: cur.unit, grade, subject, icon: String(raw?.icon || "").slice(0, 8), maps, model, at: new Date().toISOString() };
