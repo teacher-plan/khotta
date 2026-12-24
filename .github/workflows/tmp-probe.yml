@@ -1,0 +1,10 @@
+name: tmp probe
+on: { push: { branches: [claude/wizardly-brahmagupta-zzk93i], paths: ['.github/workflows/tmp-probe.yml'] } }
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - env: { TOKEN: '${{ secrets.SUPABASE_ACCESS_TOKEN }}' }
+        run: |
+          curl -s -X POST https://api.supabase.com/v1/projects/mkdsnnfkkdwdkywnwnjh/database/query -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+            --data '{"query":"select c.id,c.grade,c.subject,c.semester,c.lesson,c.page,(select min(d.page) from curriculum d where d.grade=c.grade and d.subject=c.subject and d.semester=c.semester and coalesce(d.book_no,1)=coalesce(c.book_no,1) and d.sort>c.sort and d.page>c.page) nx,b.base_path,b.offset_pages,b.page_count from curriculum c left join book_sources b on b.grade=c.grade::text and b.subject=c.subject and b.semester=c.semester and b.book_no=coalesce(c.book_no,1) where c.id in (5182,5138,5152,5292,4951,5186,5295)"}'
