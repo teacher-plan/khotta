@@ -11,9 +11,10 @@
 //   bg   — خلفية بشخصيتين وزخارف ومساحة فارغة للمحتوى (اللغات والرياضيات والتربية
 //          الإسلامية…)، وتُحفظ لكل وحدة فتُعاد بلا تكلفة رسمٍ لبقية دروسها.
 // ════════════════════════════════════════════════════════════════
-import { subjectRules, isEnglishSubject } from "../_shared/subjectProfile.ts";
+import { subjectRules, sourceRules, isEnglishSubject } from "../_shared/subjectProfile.ts";
 import { r2Put, r2Exists, r2PublicUrl } from "../_shared/r2.ts";
 import { refundQuota, logAiCost } from "../_shared/quota.ts";
+import { guardVerses } from "../_shared/quran.ts";
 import { orFetch, orErrCode } from "../_shared/ai.ts";
 import { parseAiJson } from "../_shared/aiJson.ts";
 import { curFor, ensureExtract } from "../_shared/lessonExtract.ts";
@@ -76,7 +77,7 @@ function contentPrompt(layout: "cols" | "bg", cur: Any, grade: string, subject: 
     "الشروط: عربية فصحى سليمة إملائياً؛ انقل التعريفات والقواعد والمصطلحات والأرقام كما وردت؛ لا تُضف معلومة علمية ليست في المستخلص (الشرح إعادة صياغةٍ لما فيه، لا إضافة)؛ لا أسئلة للطالب؛ كل جملة ≤ ٢٢ كلمة؛ الأرقام بالأرقام العربية (٠١٢٣٤٥٦٧٨٩) ما لم ترد بغيرها؛ المصطلح الإنجليزي بين قوسين إن ورد في الكتاب؛ القوانين بالرموز العربية كما في الكتاب (مثل: م = ل × ض). الجدول اختياري (٢–٣ أعمدة) ويُترك فارغاً إن لم يناسب.",
     teacher ? `توجيهات المعلّم (لها الأولوية ما لم تخالف الشروط): ${teacher}` : "",
     `أعد JSON فقط بهذا الشكل: ${shape}`,
-    subjectRules(subject, "infographic"),
+    subjectRules(subject, "infographic", grade) || sourceRules(subject),
   ].filter(Boolean).join("\n");
 }
 
@@ -148,7 +149,7 @@ export async function layeredInfographic(admin: Any, user: Any, st: Record<strin
     if (!r.ok) return await refund({ error: "provider_error", detail: String(j?.error?.message || "").slice(0, 200) }, 502);
     await logAiCost(admin, user.id, "generate-infographic", "text", model, j?.usage);
     const p = parseAiJson(String(j?.choices?.[0]?.message?.content || ""));
-    content = p.ok ? cleanContent(layout, p.value, cur) : null;
+    content = p.ok ? cleanContent(layout, guardVerses(p.value, "infographic"), cur) : null;
     if (!content) return await refund({ error: "bad_output" }, 502);
   }
 

@@ -71,6 +71,6 @@ export function conceptPrompt(o: Any, src: Any, meta: { grade: string; subject: 
     "الرسوم: الهوية العُمانية إن ظهرت شخصيات، بلا أي تلامسٍ جسدي بين الشخصيات، ولا صور فوتوغرافية.",
     "قبل الإخراج النهائي راجع كل كلمةٍ مكتوبة إملائياً، وتأكّد أن كل سهمٍ وعبارة ربطٍ في موضعها الصحيح وأن الخريطة غير مزدحمة.",
     o.extra ? `توجيهات المعلّم (لها الأولوية ما لم تخالف الشروط أعلاه): ${String(o.extra).slice(0, 800)}` : "",
-    subjectRules(meta.subject, "infographic"),
+    subjectRules(meta.subject, "infographic", meta.grade),
   ].filter(Boolean).join("\n\n");
 }

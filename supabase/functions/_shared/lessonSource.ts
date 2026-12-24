@@ -12,6 +12,7 @@
 // تغيير تعليمات نسخةٍ = رفع رقمها في VERSIONS وإعادة اشتقاقها من النصّ، بلا قراءة الصفحات من جديد.
 // ════════════════════════════════════════════════════════════════
 import { withSubject } from "./subjectProfile.ts";
+import { guardVerses, guardItems } from "./quran.ts";
 import { orFetch, ensureVision } from "./ai.ts";
 import { parseAiJson } from "./aiJson.ts";
 import { logAiCost } from "./quota.ts";
@@ -92,7 +93,7 @@ export async function buildMaster(admin: Any, st: Record<string, string>, apiKey
   const content: Any[] = [{ type: "text", text: `الصف: ${meta.grade} | المادة: ${meta.subject} | الوحدة: ${cur.unit} | الدرس: ${cur.lesson}` }];
   images.slice(0, 22).forEach((u, i) => { content.push({ type: "text", text: `الصورة ${i}` }); content.push({ type: "image_url", image_url: { url: u } }); });
   const r = await chat(admin, st, apiKey, meta.userId, "lesson-master", {
-    model, messages: [{ role: "system", content: withSubject(system, meta.subject, "extract") }, { role: "user", content }],
+    model, messages: [{ role: "system", content: withSubject(system, meta.subject, "extract", meta.grade) }, { role: "user", content }],
     temperature: 0.1, max_tokens: 24000, response_format: { type: "json_object" }, reasoning: { effort: "medium" },
   }, "summary");
   if (!r.ok || !r.value || typeof r.value !== "object") { console.error("lesson_master", r.err); return null; }
@@ -102,7 +103,7 @@ export async function buildMaster(admin: Any, st: Record<string, string>, apiKey
     const t = await guideContextFor(admin, st, apiKey, String(meta.grade), meta.subject, cur.unit, cur.lesson, meta.semester || cur.semester || "");
     guide = t ? JSON.parse(t) : null;
   } catch { guide = null; }
-  const out = { v: MASTER_VERSION, lesson: cur.lesson, unit: cur.unit, grade: meta.grade, subject: meta.subject, imgs: images.slice(0, 22), act: actN, model, at: new Date().toISOString(), data: r.value, guide };
+  const out = { v: MASTER_VERSION, lesson: cur.lesson, unit: cur.unit, grade: meta.grade, subject: meta.subject, imgs: images.slice(0, 22), act: actN, model, at: new Date().toISOString(), data: guardVerses(r.value, "master " + cur.id), guide };
   await save(admin, key, out);
   return out;
 }
@@ -189,7 +190,7 @@ async function bankExemplars(admin: Any, curId: number | string): Promise<Any[]>
 }
 
 // تدقيقٌ مستقل للبذور: نموذجٌ ثانٍ يحلّ كل بذرة بنفسه ثم يحكم؛ تُحذف التي يخالفها أو التي لها أكثر من إجابة
-async function verifySeeds(admin: Any, st: Record<string, string>, apiKey: string, userId: string | undefined, seeds: Any[], subject: string): Promise<{ kept: Any[]; dropped: Any[] }> {
+async function verifySeeds(admin: Any, st: Record<string, string>, apiKey: string, userId: string | undefined, seeds: Any[], subject: string, grade: string | number): Promise<{ kept: Any[]; dropped: Any[] }> {
   if (!seeds.length) return { kept: [], dropped: [] };
   const model = st.model_lesson_verify || CHEAP;
   const list = seeds.map((s, i) => ({ i, stem: s.stem, parts: s.parts, choices: s.choices, figure: s.figure, proposed: s.answer, steps: s.steps }));
@@ -200,7 +201,7 @@ async function verifySeeds(admin: Any, st: Record<string, string>, apiKey: strin
         "أنت مدقّق أسئلة اختبارات. لكل سؤال: حلّه بنفسك أولاً حلاً كاملاً دون النظر إلى الإجابة المقترحة، ثم قارن.",
         "ok = true فقط إذا: إجابتك تطابق المقترحة، وللسؤال إجابة صحيحة واحدة، وكل بديلٍ خاطئ خاطئٌ فعلاً، والسؤال واضح لا يحتمل فهمين، والرسم الموصوف (إن وُجد) كافٍ للحل.",
         'أعد JSON فقط: {"r":[{"i":0,"mine":"إجابتك","ok":true,"why":"سبب الرفض باختصار"}]}',
-      ].join("\n"), subject, "extract") },
+      ].join("\n"), subject, "extract", grade) },
       { role: "user", content: JSON.stringify(list) },
     ],
   }, "summary");
@@ -224,13 +225,16 @@ export async function deriveVersion(admin: Any, st: Record<string, string>, apiK
   const r = await chat(admin, st, apiKey, meta.userId, "lesson-" + kind, {
     model, temperature: kind === "exam" ? 0.4 : 0.3, max_tokens: kind === "exam" ? 20000 : 10000, response_format: { type: "json_object" },
     reasoning: { effort: kind === "exam" ? "medium" : "low" },
-    messages: [{ role: "system", content: withSubject(system, meta.subject, "extract") }, { role: "user", content: ctx }],
+    messages: [{ role: "system", content: withSubject(system, meta.subject, "extract", meta.grade) }, { role: "user", content: ctx }],
   }, "summary");
   if (!r.ok || !r.value || typeof r.value !== "object") { console.error("lesson_" + kind, r.err); return null; }
-  const data = r.value;
+  // الأسئلة والألعاب أولاً (يُحذف ما حُرّفت فيه آية)، ثم بقية النصوص
+  if (kind === "exam" && Array.isArray(r.value.seeds)) r.value.seeds = guardItems(r.value.seeds, "seeds " + cur.id);
+  if (kind === "games") for (const k of Object.keys(r.value)) if (Array.isArray(r.value[k])) r.value[k] = guardItems(r.value[k], `games ${cur.id} ${k}`);
+  const data = guardVerses(r.value, `${kind} ${cur.id}`);
   let dropped: Any[] = [];
   if (kind === "exam" && Array.isArray(data.seeds)) {
-    const v = await verifySeeds(admin, st, apiKey, meta.userId, data.seeds, meta.subject);
+    const v = await verifySeeds(admin, st, apiKey, meta.userId, data.seeds, meta.subject, meta.grade);
     data.seeds = v.kept; dropped = v.dropped;
   }
   const out = { v: VERSIONS[kind], kind, lesson: cur.lesson, unit: cur.unit, master_at: master.at, model, at: new Date().toISOString(), data, ...(dropped.length ? { dropped } : {}) };
