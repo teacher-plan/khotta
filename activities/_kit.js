@@ -389,6 +389,16 @@
       stage.appendChild(s);
     };
     api.confetti = confetti;
+    /* عدٌّ تنازليّ يسبق كل كشف، وتعليقٌ أسفل المشهد. كلاهما يزول إن تبدّلت الشاشة */
+    api.count = function (cb, from) {
+      const v = stage.firstElementChild, c = el('div', 'count'); let n = from || 3; document.body.appendChild(c);
+      const step = () => { if (stage.firstElementChild !== v) return c.remove(); if (!n) { c.remove(); return cb(); } c.innerHTML = '<b>' + AR(n) + '</b>'; SFX.play('tock', .6); n--; setTimeout(step, 850); };
+      step();
+    };
+    api.cap = function (v, text) { let c = v.querySelector('.cap'); if (!c) { c = el('div', 'cap'); v.appendChild(c); } c.innerHTML = '<span>' + esc(text) + '</span>'; };
+    /* لوحٌ صغير داخل العالم */
+    api.panel = function (v, html, side) { const p = el('div', 'gp' + (side === false ? '' : ' side'), html); v.appendChild(p); return p; };
+    api.game = function (title) { stage.innerHTML = ''; const v = el('div', ''); v.dataset.world = 'game'; v.appendChild(el('div', 'gtitle', esc(title || ''))); stage.appendChild(v); return v; };
     api.progress = (total, at) => `<div class="progress">${Array.from({ length: total }, (_, i) => `<i class="${i < at ? 'done' : i === at ? 'on' : ''}"></i>`).join('')}</div>`;
     /* مؤقّتٌ جاهز بحلقته — يُضاف إلى أي حاوية */
     api.ringTimer = function (host, secs, onEnd) {

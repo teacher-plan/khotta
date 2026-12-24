@@ -33,6 +33,7 @@
   display:flex;align-items:center;gap:11px;min-height:56px}
 .testq button.on{background:var(--ok);color:#fff}
 .rowline{display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap}
+.pin.slot{width:52px;height:52px;padding:0;font-size:32px;line-height:1}@media(max-width:900px){.roles{grid-template-columns:1fr 1fr}.role{padding:8px}.role .f{font-size:28px}.pin.slot{width:44px;height:44px;min-height:0;font-size:26px}}.pin.slot[disabled]{background:#ff5a5f;color:#fff;opacity:.9}
 </style>
 </head>
 <body>
@@ -58,6 +59,7 @@ const MATERIALS = [
 ];
 const PHASES = [
   {id:'plan',  n:'التخطيط',  secs:180},
+  {id:'lab',   n:'المختبر',  secs:0},
   {id:'build', n:'البناء',   secs:420},
   {id:'test',  n:'الاختبار', secs:0},
   {id:'reflect', n:'التأمّل', secs:0},
@@ -80,11 +82,12 @@ K = Kit.build({
   onRestart: () => home(),
   teacher: {
     goal: 'التخطيط قبل التنفيذ والتعاون بأدوارٍ محدّدة: كل فريقٍ يبني جسراً ورقياً حقيقياً يعبر فجوةً ويحمل وزناً — والشاشة تضبط المراحل والوقت.',
-    tools: 'لكل فريق: ١٠ أوراق، ٤ أكواب ورقية، ٦ مشابك، ذراع شريطٍ لاصق، قلمان. وكتابان لصنع الفجوة.',
+    tools: 'لكل فريق: ١٠ أوراق، ٤ أكواب ورقية، ٦ مشابك، ذراع شريطٍ لاصق، قلمان. وكتابان لصنع الفجوة. وإن لم تتوفّر المواد فالمختبر على الشاشة يكفي وحده مع ورقةٍ للرسم.',
     groups: 'فرقٌ من أربعة، ولكل فردٍ دورٌ واحد: المخطّط، البنّاء، مراقب الوقت، المتحدّث. الأدوار تُعرض على الشاشة.',
     steps: [
       'وزّعي المواد واعرضي الأدوار — كل طالبٍ يعرف دوره قبل البدء.',
       'مرحلة التخطيط (٣ دقائق): رسمٌ ونقاش، ممنوع لمس المواد!',
+      'المختبر على الشاشة: يُدخل كل فريقٍ تصميمه (مواضع الأعمدة ونوع السطح)، ويتوقّع الصف وقوفاً أو جلوساً، ثم تعبر الأحمال حتى الفيل. الجولة الثانية نهرٌ جديد بنقاطٍ مضاعفة.',
       'مرحلة البناء (٧ دقائق): البنّاء وحده يلمس المواد، والبقية يوجّهون.',
       'الاختبار: كل فريقٍ يضع جسره بين كتابين، والمتحدّث يشرح، والصف يشاهد.',
       'علّمي معايير النجاح على الشاشة لكل فريق.',
@@ -118,26 +121,73 @@ function home() {
       <span class="chip">المهارة: <b>التخطيط والتعاون</b></span>
       <span class="chip">القيمة: <b>التفكير قبل العمل</b></span>
     </div>`;
-  const mats = K.el('div', 'mats');
-  mats.innerHTML = '<div style="width:100%;font-weight:800;margin-bottom:4px">📦 موادّ كل فريق:</div>' +
-    MATERIALS.map(m => `<span class="mat"><span class="f">${m.f}</span>${m.n}</span>`).join('');
-  s.appendChild(mats);
-  const roles = K.el('div', 'roles');
-  ROLES.forEach(r => roles.appendChild(K.el('div', 'role',
-    `<span class="f">${r.f}</span><b>${r.n}</b><p>${r.d}</p>`)));
-  s.appendChild(roles);
+  let n = 3; const tc = K.el('div', 'card', '<div style="font-weight:800">عدد الفرق</div><div class="tc" style="display:flex;gap:8px"></div>');
+  const pick = () => { const h = tc.lastChild; h.innerHTML = ''; [2, 3, 4, 5].forEach(k => { const b = K.el('button', 'btn sm' + (n === k ? ' p' : ''), Kit.AR(k)); b.onclick = () => { n = k; K.SFX.tap(); pick(); }; h.appendChild(b); }); }; pick(); s.appendChild(tc);
   const go = K.el('div', 'go');
   const b1 = K.el('button', 'btn p big', 'ابدأ التحدّي');
-  b1.onclick = () => { K.SFX.ok(); phase = 0; show(); };
+  b1.onclick = () => { K.SFX.ok(); teams = K.Teams(null, n); K.valuesRow(teams, [[2, 'التزامٌ بالأدوار'], [1, 'تخطيطٌ قبل العمل'], [1, 'تعلّم من السقوط']]); phase = 0; show(); };
   const b2 = K.el('button', 'btn big', 'تعليمات المعلّمة');
   b2.onclick = () => K.teacher.open();
   go.append(b1, b2); s.appendChild(go);
   K.stage.appendChild(s);
 }
 
+/* ══ مختبر الجسور: يُدخل كل فريقٍ تصميمه، ويُختبر حيّاً بأحمالٍ تزداد ══ */
+const DECKS = [['ورقة واحدة', 1], ['ورقتان', 2], ['ورقة مطويّة كالأكورديون', 4]], CUP = 3;
+const LOADS = [['قلم رصاص', '✏️'], ['علبة ألوان', '🎨'], ['شاحنة', '🚚'], ['فيل السيرك', '🐘']];
+// النهر: مواضع عميقة لا يقف فيها عمود، وميزانية القطع. الجولة الثانية بنقاطٍ مضاعفة
+const RIVERS = [[{ ban: [2], b: 10 }, { ban: [], b: 10 }], [{ ban: [1], b: 13 }, { ban: [3], b: 13 }]];
+let round = 0, river, tm = 0, des;
+const G3 = f => K.world(w => f(w.scene.play(), w));
+function lab() {
+  K.onLost = () => { phase++; show(); }; round = 0; river = K.shuffle(RIVERS[0])[0]; labBrief();
+}
+function labBrief() {
+  tm = 0; const v = K.game(''); G3((P, w) => { P.set({ sup: [0, 0, 0, 0, 0], ban: river.ban, deck: 0, fresh: 1 }); w.adjust({ ox: -.22, py: .2 }); });
+  const p = K.panel(v, `<span class="tag">${round ? 'الجولة الأخيرة: نقاطٌ مضاعفة!' : 'مختبر الجسور'}</span><h3>${round ? 'نهرٌ جديد أصعب' : 'هل يصمد تصميمكم؟'}</h3>
+    <p>معكم <b>${Kit.AR(river.b)} قطع</b>. العمود بـ${Kit.AR(CUP)} قطع، والسطح: ورقة بقطعة، ورقتان بقطعتين، والمطويّة بأربع.${river.ban.length ? ' والدائرة الحمراء ماءٌ عميق لا يقف فيه عمود.' : ''}</p>
+    <p>يعبر الجسر: قلم، ثم علبة ألوان، ثم شاحنة، ثم <b>فيل!</b> ارسموا تصميمكم على ورقة قبل أن تروا تصاميم غيركم.</p>`);
+  const tr = K.el('div', 'row'); p.appendChild(tr); timer = K.ringTimer(tr, 90, () => K.say('انتهى وقت الرسم!', 'info')); timer.start();
+  const b = K.el('button', 'btn p big', 'أدخلوا التصاميم'); b.onclick = () => { timer.pause(); K.SFX.ok(); design(); }; tr.appendChild(b);
+}
+function design() {
+  des = { sup: [0, 0, 0, 0, 0], deck: 0 }; const T = teams.list[tm], v = K.game('تصميم ' + T.name);
+  G3((P, w) => { P.near(innerWidth < innerHeight); P.set({ ...des, fresh: 1 }); w.adjust({ oy: .1, py: .2 }); });
+  const pins = [0, 1, 2, 3, 4].map(i => { const b = K.el('button', 'slot'); b.disabled = river.ban.includes(i); b.onclick = () => { if (!des.sup[i] && cost() + CUP > river.b) return poor(); des.sup[i] = des.sup[i] ? 0 : 1; K.SFX.play(des.sup[i] ? 'drop' : 'pop'); up(); }; K.pin(b, () => K.w3 ? K.w3.slot(i) : [0, 0, 0]); v.appendChild(b); return b; });
+  const cost = () => DECKS[des.deck][1] + CUP * des.sup.filter(Boolean).length, poor = () => { K.SFX.soft(); K.say('القطع لا تكفي. ماذا تتركون؟', 'warn'); };
+  const p = K.panel(v, '<div class="row"></div>', false); p.style.marginTop = 'auto'; const r = p.firstChild; const cost$ = K.el('span', 'chip');
+  const db = DECKS.map(([n, c], i) => { const b = K.el('button', 'btn', `${n}`); b.onclick = () => { if (cost() - DECKS[des.deck][1] + c > river.b) return poor(); des.deck = i; K.SFX.play('flip'); up(); }; r.appendChild(b); return b; });
+  const go = K.el('button', 'btn p', 'إلى الاختبار'); go.onclick = () => { K.SFX.ok(); run(0); }; r.append(cost$, go);
+  function up() { G3(P => { K.w3 = P; P.set(des); }); db.forEach((b, i) => b.classList.toggle('g', i === des.deck)); pins.forEach((b, i) => { b.textContent = river.ban.includes(i) ? '✕' : des.sup[i] ? '−' : '+'; b.setAttribute('aria-label', 'العمود ' + Kit.AR(i + 1)); b.classList.toggle('on', !!des.sup[i]); }); cost$.innerHTML = `بقي <b>${Kit.AR(river.b - cost())}</b> من ${Kit.AR(river.b)}`; } up();
+}
+function run(i) {
+  const T = teams.list[tm], L = LOADS[i], v = K.game(i ? 'صمد! والحمل التالي أثقل' : 'أول حمل'); G3((P, w) => { P.near(false); w.adjust(null); });
+  const bar = K.el('div', 'gbar'), b = K.el('button', 'btn p big', `${L[1]} أرسلوا: ${L[0]}`); bar.append(K.el('span', 'chip', 'من يتوقّع الصمود يقف، ومن يتوقّع الانهيار يبقى جالساً'), b); v.appendChild(bar);
+  b.onclick = () => { bar.remove(); v.querySelector('.gtitle').textContent = L[0] + ' على جسر ' + T.name;
+    K.count(() => G3(P => P.go(i, (e, x) => {
+      if (K.stage.firstElementChild !== v) return;
+      if (e === 'creak') K.SFX.play('creak', .7); else if (e === 'crack') K.SFX.play('groan', .8); else if (e === 'splash') K.SFX.play('splash', .8);
+      else if (e === 'ok') { K.SFX.play('cheer', .6); teams.award(tm, round ? 2 : 1, 'حمل ' + L[0]); if (i < 3) run(i + 1); else done(null, 4); }
+      else if (e === 'fail') done(x, i); }))); };
+}
+function done(sp, n) {
+  const T = teams.list[tm], v = K.game(''); G3((P, w) => w.adjust({ ox: -.22, py: .2 })); if (!sp) K.SFX.win();
+  const long = sp && sp[1] - sp[0] > 2;
+  const why = !sp ? 'مسافاتٌ متقاربة بين الأعمدة وسطحٌ مطويّ: توزّع الحمل فلم ينحنِ الجسر في موضعٍ واحد.'
+    : long ? 'سقط في أطول مسافةٍ بلا عمود. كلّما ابتعد العمودان زاد انحناء السطح بينهما. أين تضعون العمود لو أعدتم؟'
+    : des.deck < 2 ? 'الأعمدة موزّعة جيداً، لكن السطح رقيق. الورقة نفسها حين تُطوى كالأكورديون تحمل أضعاف ما تحمله وهي مستوية.'
+    : 'كان قريباً جداً! المسافة بين عمودين ما زالت طويلة على هذا الحمل.';
+  const p = K.panel(v, `<span class="tag">${Kit.esc(T.name)}</span><h3>${sp ? 'سقوطٌ يعلّمنا' : 'حمل الفيل!'}</h3><p>${why}</p><p>الأحمال التي عبرت: <b>${Kit.AR(n)}</b> من ${Kit.AR(4)}</p>`), r = K.el('div', 'row'); p.appendChild(r);
+  const add = (t, c, f) => { const b = K.el('button', 'btn ' + c, t); b.onclick = () => { K.SFX.tap(); f(); }; r.appendChild(b); };
+  if (tm < teams.list.length - 1) add('جسر ' + teams.list[tm + 1].name, 'p big', () => { tm++; design(); });
+  else { if (!round) add('الجولة الأخيرة', 'p big', () => { round = 1; river = K.shuffle(RIVERS[1])[0]; labBrief(); });
+    add('نبنيه بالورق', round ? 'p big' : '', () => { phase++; show(); }); add('نكتفي بالمختبر', '', () => { phase = PHASES.length - 1; show(); }); }
+}
+
 function phaseBar() {
   const bar = K.el('div', 'phasebar');
   PHASES.forEach((p, i) => {
+    if (p.id === 'lab' && !K.has3d) return;
     bar.appendChild(K.el('div', i < phase ? 'done' : (i === phase ? 'on' : ''), p.n));
   });
   return bar;
@@ -147,19 +197,20 @@ function show() {
   if (timer) timer.pause();
   const p = PHASES[phase];
   K.stage.innerHTML = '';
+  if (p.id === 'lab') { if (K.has3d) return lab(); phase++; return show(); }
   const wrap = K.el('div', 'ph');
   wrap.appendChild(phaseBar());
 
   if (p.id === 'plan') {
+    const roles = K.el('div', 'roles'); ROLES.forEach(r => roles.appendChild(K.el('div', 'role', `<span class="f">${r.f}</span><b>${r.n}</b><p>${r.d}</p>`))); wrap.appendChild(roles);
     wrap.appendChild(K.el('div', 'desc', `
       <b>📐 مرحلة التخطيط — ممنوع لمس المواد!</b>
       <ul>
         <li>المخطّط يرسم فكرة الجسر على ورقة.</li>
         <li>الفريق كلّه يقترح: كيف نجعله قوياً؟ ما الذي سيحمله؟</li>
         <li>قرّروا: ما دور كل قطعةٍ من موادّكم؟</li>
-        <li>مراقب الوقت: أعلن الوقت المتبقّي كل دقيقة.</li>
       </ul>`));
-    addTimer(wrap, p.secs, 'ابدأوا التخطيط', () => { K.say('انتهى التخطيط — إلى البناء!', 'info'); });
+    addTimer(wrap, p.secs, 'ابدأوا التخطيط', () => { K.say(K.has3d ? 'انتهى التخطيط، إلى المختبر!' : 'انتهى التخطيط، إلى البناء!', 'info'); });
   } else if (p.id === 'build') {
     wrap.appendChild(K.el('div', 'desc', `
       <b>🧱 مرحلة البناء — البنّاء وحده يلمس المواد!</b>
@@ -169,6 +220,7 @@ function show() {
         <li>مراقب الوقت: كل دقيقةٍ أعلن المتبقّي.</li>
         <li>انتهيتم مبكّراً؟ اختبروا جسركم سرّاً قبل العرض!</li>
       </ul>`));
+    wrap.appendChild(K.el('div', 'mats', MATERIALS.map(m => `<span class="mat"><span class="f">${m.f}</span>${m.n}</span>`).join('')));
     addTimer(wrap, p.secs, 'ابدأوا البناء', () => { K.say('انتهى البناء — ارفعوا الأيدي عن الجسور!', 'info'); });
   } else if (p.id === 'test') {
     wrap.appendChild(K.el('div', 'desc', `
