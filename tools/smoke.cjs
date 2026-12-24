@@ -14,7 +14,7 @@ const path = require('path');
 const { chromium } = require('playwright');
 
 const ROOT = path.resolve(__dirname, '..');
-const PAGES = ['yawmi', 'plan', 'students', 'studio', 'fahim', 'ach', 'lib'];
+const PAGES = ['yawmi', 'plan', 'students', 'studio', 'fahim', 'ach', 'lib', 'reserve'];
 const SIZES = [
   { name: 'هاتف', width: 390, height: 844, mobile: true },
   { name: 'آيباد', width: 820, height: 1180, mobile: true },

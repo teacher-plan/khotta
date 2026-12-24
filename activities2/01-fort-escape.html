@@ -4,13 +4,13 @@
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
 <title>الهروب من القلعة</title>
-<link rel="stylesheet" href="_kit.css"/>
+<link rel="stylesheet" href="../activities/_kit.css?v=2"/>
 <style>
 .locks{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
 .lk{width:64px;height:74px;border:1px solid var(--line);border-radius:12px;background:var(--paper);display:grid;place-items:center;font-size:30px;font-weight:700}
 .lk.on{background:var(--a);color:#fff}
 .lk.done{background:#DDF3E6;border-color:var(--ok);color:var(--ok)}
-.pad{display:grid;grid-template-columns:repeat(5,minmax(58px,76px));gap:8px;justify-content:center}
+.pad{display:grid;grid-template-columns:repeat(5,minmax(52px,76px));gap:8px;justify-content:center}
 .pad .btn{min-height:64px;font-size:28px}
 .wheel{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;max-width:980px}
 .wheel span{display:flex;flex-direction:column;align-items:center;border:1.5px solid var(--line);border-radius:8px;padding:3px 6px;min-width:34px;background:#fff;font-weight:700;font-size:clamp(15px,1.6vw,20px)}
@@ -22,10 +22,16 @@
 .code{display:flex;gap:10px;justify-content:center}
 .code div{width:clamp(60px,8vw,96px);height:clamp(74px,10vw,118px);border:1px solid var(--line);border-radius:14px;background:#fff;display:grid;place-items:center;font-size:clamp(40px,6vw,74px);font-weight:700}
 .treasure{font-size:clamp(90px,14vw,170px);line-height:1;animation:pop .6s both}
+body[data-mode=play] .pad{grid-template-columns:repeat(10,minmax(52px,76px))}
+@media(max-width:900px){body[data-mode=play] .pad{grid-template-columns:repeat(5,1fr)}}
+body .wheel{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));max-width:none;width:100%}
+body .wheel span{min-width:0;font-size:clamp(17px,1.9vw,28px)}
+@media(max-width:900px){body .wheel{grid-template-columns:repeat(7,1fr)}}
 </style>
 </head>
 <body>
-<script src="_kit.js"></script>
+<script src="../activities/look.js?v=2"></script>
+<script src="../activities/_kit.js?v=2"></script>
 <script>
 /* ═══════════════════════════════════════════════════════════════════
    الحلقة الثانية — الهروب من القلعة
@@ -101,20 +107,10 @@ const LOCKS_A = [
 ];
 let LOCKS = LOCKS_N;
 
-const SCENE = `<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-  <defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#DCE6F2"/><stop offset="1" stop-color="#F3E7D2"/></linearGradient></defs>
-  <rect width="1600" height="900" fill="url(#sk)"/>
-  <g fill="#D8B98A" stroke="#0E1B2E" stroke-width="5" opacity=".55">
-    <path d="M60 900V520h60v-40h40v40h40v-40h40v40h60v380z"/>
-    <path d="M1300 900V470h50v-40h40v40h40v-40h40v40h50v430z"/>
-    <circle cx="1400" cy="560" r="40" fill="#B89868"/>
-  </g>
-  <rect y="840" width="1600" height="60" fill="#CDB38A" opacity=".7"/>
-</svg>`;
 
 let K, teams, idx = 0, got = [], hints = 0, timer = null;
 K = Kit.build({
-  title: 'الهروب من القلعة', accent: '#8A5A1E', accent2: '#5E3B10', scene: SCENE,
+  title: 'الهروب من القلعة', accent: '#8A5A1E', accent2: '#5E3B10', 
   onRestart: () => home(),
   teacher: {
     goal: 'التفكير المنطقي والرياضي تحت ضغط الوقت، والعمل الجماعي في حلّ المشكلات: فكّ الشيفرة، والأنماط العددية، والاستنتاج من شروطٍ متعدّدة، والحساب الدوري.',
@@ -131,7 +127,7 @@ K = Kit.build({
 });
 
 function home() {
-  idx = 0; got = []; hints = 0; if (timer) timer.pause();
+  idx = 0; got = []; hints = 0; K.world(x => { x.scene.locks(0); x.scene.open(false); }); if (timer) timer.pause();
   K.start({ emblem: '🏰', sub: 'أربعة أقفال، وأربعة ألغاز، ورمزٌ واحد يفتح البوّابة. هل يخرج فريقكم أولاً؟',
     meta: [['الصفوف', '٥ – ١٠'], ['الزمن', '٢٠ – ٣٠ دقيقة'], ['المهارة', 'التفكير المنطقي'], ['القيمة', 'المثابرة والتعاون']],
     levels: [['n', 'متوسّط', 'الصفوف ٥ – ٧'], ['a', 'متقدّم', 'الصفوف ٨ – ١٠']],
@@ -180,11 +176,12 @@ function tryDigit(v, b, w, pad) {
 }
 
 function gate() {
-  K.stage.innerHTML = '';
-  const w = K.el('div', 'col');
+  K.stage.innerHTML = ''; K.onLost = gate;
+  const w = K.el('div', K.has3d ? 'gp side' : 'col'), v = K.has3d ? K.el('div', '') : null;
+  if (v) { v.dataset.world = 'game'; v.appendChild(K.el('div', 'gtitle', 'الأقفال الأربعة مفتوحة… أدخلوا الرمز')); v.appendChild(w); K.world(x => { x.scene.open(false); x.scene.locks(4); }); }
   let typed = [];
   const draw = () => w.querySelector('.code').innerHTML = [0, 1, 2, 3].map(i => `<div>${typed[i] != null ? Kit.AR(typed[i]) : ''}</div>`).join('');
-  w.innerHTML = `<div class="treasure">🚪</div><div class="big-q">أدخلوا الرمز الكامل بترتيب الأقفال</div><div class="code"></div>`;
+  w.innerHTML = v ? '<div class="code"></div>' : `<div class="treasure">🚪</div><div class="big-q">أدخلوا الرمز الكامل بترتيب الأقفال</div><div class="code"></div>`;
   const pad = K.el('div', 'pad');
   for (let d = 1; d <= 10; d++) {
     const v = d % 10, b = K.el('button', 'btn', Kit.AR(v));
@@ -197,13 +194,14 @@ function gate() {
     };
     pad.appendChild(b);
   }
-  w.appendChild(pad); K.stage.appendChild(w); draw();
+  w.appendChild(pad); K.stage.appendChild(v || w); draw();
 }
 
 function open(w) {
-  K.SFX.win();
-  w.innerHTML = `<div class="treasure">🏆</div><div class="big-q">انفتحت البوّابة! خرجتم من القلعة.</div>
-    <div class="muted">استخدمتم ${Kit.AR(hints)} ${hints === 1 ? 'تلميحاً' : 'تلميحات'}.</div>`;
+  K.SFX.win(); K.world(x => x.scene.open(true));
+  const t3 = K.stage.querySelector('.gtitle'); if (t3) t3.textContent = 'انفتحت البوّابة!';
+  w.innerHTML = `${t3 ? '' : '<div class="treasure">🏆</div>'}<div class="big-q">خرجتم من القلعة معاً.</div>
+    <div class="muted">${hints ? 'استخدمتم من التلميحات: ' + Kit.AR(hints) : 'وبلا أيّ تلميح!'}</div>`;
   const tb = K.el('div', 'teams'); w.appendChild(tb); teams.mount(tb);
   const nx = K.el('button', 'btn p big', 'ختام النشاط ←');
   nx.onclick = () => K.reflect({ value: 'المثابرة والتفكير المنظّم', questions: LOCKS.length ? ['أيّ الأقفال كان أصعب؟ ولماذا؟', 'ما الذي فعلتموه حين علقتم؟', 'أين نحتاج في الحياة إلى «فكّ شيفرة» أو استنتاجٍ من شروطٍ متعدّدة؟'] : [] }, home);
