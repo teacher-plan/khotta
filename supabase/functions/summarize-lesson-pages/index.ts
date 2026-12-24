@@ -11,6 +11,7 @@
 import { withSubject } from "../_shared/subjectProfile.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { takeQuota, refundQuota, logAiCost } from "../_shared/quota.ts";
+import { guardVerses } from "../_shared/quran.ts";
 import { orFetch, ensureVision, orErrCode } from "../_shared/ai.ts";
 import { curFor, ensureExtract, readCache, bookKey, EXTRACT_VERSION, extractVersionFor } from "../_shared/lessonExtract.ts";
 
@@ -116,7 +117,7 @@ Deno.serve(async (req) => {
       body: JSON.stringify({
         model,
         messages: [
-          { role: "system", content: withSubject(system, subject, "summary") },
+          { role: "system", content: withSubject(system, subject, "summary", grade) },
           { role: "user", content: userContent },
         ],
         temperature: 0.2,
@@ -129,7 +130,7 @@ Deno.serve(async (req) => {
       console.error(`openrouter ${r.status} في summarize-lesson-pages: ${_m}`);
       return refund({ error: orErrCode(r.status, _m), detail: _m.slice(0, 200) }, 502);
     }
-    const summary = (or?.choices?.[0]?.message?.content || "").trim();
+    const summary = guardVerses(String(or?.choices?.[0]?.message?.content || "").trim(), "summary");
     if (!summary) return refund({ error: "no_summary" }, 502);
     await logAiCost(admin, user.id, "summarize-lesson-pages", "text", model, or?.usage);
     return json({ summary, model, usage: or?.usage || null });

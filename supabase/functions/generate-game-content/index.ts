@@ -8,7 +8,8 @@
 // الأسرار: OPENROUTER_API_KEY
 // ════════════════════════════════════════════════════════════════
 import { gmSpellFix } from "./spellfix.ts";
-import { withSubject } from "../_shared/subjectProfile.ts";
+import { withSubject, NO_SOURCE } from "../_shared/subjectProfile.ts";
+import { guardVerses, guardItems } from "../_shared/quran.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { takeQuota, refundQuota, logAiCost } from "../_shared/quota.ts";
 import { parseAiJson, requireArray } from "../_shared/aiJson.ts";
@@ -156,7 +157,7 @@ Deno.serve(async (req) => {
         ? `مستخلص هذا الدرس من كتاب الطالب وكتاب النشاط ودليل المعلم المعتمدة — ابنِ المحتوى منه حصراً (لا من معرفة عامة):\n${bookContext}`
         : images.length
         ? "الصور المرفقة صفحات هذا الدرس من كتاب الطالب المعتمد — ابنِ المحتوى من مفاهيمها وأمثلتها الفعلية حصراً."
-        : "لا صور مرفقة من الكتاب — بناءً على خبرتك بمنهج كامبردج المعتمد في سلطنة عُمان لهذا الصف والمادة، توقّع المحتوى الفعلي المرجّح لهذا الدرس تحديداً (لا محتوى عام) واستخدمه مباشرة بثقة.",
+        : NO_SOURCE,
       structureNotes[structure],
       ["quiz", "blank", "tf", "spell"].includes(structure)
         ? "حقل e (تغذية راجعة تُعلّم): جملة واحدة قصيرة (٨–١٤ كلمة) بلغة طفلٍ في هذا العمر تشرح لماذا الإجابة الصحيحة صحيحة — القاعدة أو الفكرة أو طريقة الحلّ، لا تكرار الإجابة فقط ولا لوم. في صح/خطأ اشرح الصواب للعبارة الخاطئة. في الإملاء اذكر القاعدة (مثل: التاء المربوطة تُنطق هاءً عند الوقف)."
@@ -182,7 +183,7 @@ Deno.serve(async (req) => {
         body: JSON.stringify({
           model,
           messages: [
-            { role: "system", content: withSubject(system, subject, "game") },
+            { role: "system", content: withSubject(system, subject, "game", grade) },
             { role: "user", content: withImages ? userContent : userMsg },
           ],
           response_format: { type: "json_object" },
@@ -191,12 +192,12 @@ Deno.serve(async (req) => {
           max_tokens: Math.min(14000, 1200 + nOut * 420),
         }),
       }, { st, task: "game" });
-    let grounded = images.length > 0;
+    let grounded = !!bookContext || images.length > 0;
     let orResp = await callOr(images.length > 0);
     let or = await orResp.json();
     // النموذج لا يدعم الصور؟ نعيد المحاولة نصياً — مع إعلام الواجهة (grounded=false)
     if (!orResp.ok && images.length && /image input|multimodal|support image/i.test(JSON.stringify(or))) {
-      grounded = false;
+      grounded = !!bookContext;
       orResp = await callOr(false);
       or = await orResp.json();
     }
@@ -213,6 +214,10 @@ Deno.serve(async (req) => {
     if (!_p.ok) return refund({ error: "bad_output", detail: _p.raw }, 502);
     const _arr = requireArray(_p.value, "items");
     if (!_arr.ok) return refund({ error: "bad_output", detail: _arr.reason }, 502);
+    // الآيات: يُحذف كل بندٍ حُرّفت فيه آية أو لا يُعرف نصّها. إن لم يبقَ نصف المطلوب يُستردّ الرصيد
+    const _had = _arr.items.length;
+    _arr.items = guardItems(_arr.items, "game");
+    if (_arr.items.length < _had && _arr.items.length < Math.min(3, Math.ceil(_had / 2))) return refund({ error: "bad_output", detail: "verses" }, 502);
     await logAiCost(admin, user.id, "generate-game-content", "text", model, or?.usage);
     // النموذج يضع الإجابة الصحيحة غالباً في الخيار الأول، فلاحظ الطلاب النمط:
     // نخلط الخيارات هنا ونُحدّث موضع الإجابة (a) بعد الخلط.
@@ -231,7 +236,7 @@ Deno.serve(async (req) => {
     } else if (structure === "blank") {
       for (const it of _arr.items as { c?: unknown[] }[]) if (Array.isArray(it?.c)) _shuf(it.c);
     }
-    return json({ items: _arr.items, groupNames: _p.value.groupNames || null, structure, grounded, model, usage: or?.usage || null });
+    return json({ items: _arr.items, groupNames: guardVerses(_p.value.groupNames || null, "game"), structure, grounded, model, usage: or?.usage || null });
   } catch (e) {
     // لا استرداد هنا: قد يقع الخطأ قبل تعريف refund أصلاً (وقبل خصم الحصّة)
     console.error("server_error:", String(e));

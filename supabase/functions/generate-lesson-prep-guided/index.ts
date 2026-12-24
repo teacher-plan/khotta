@@ -14,6 +14,7 @@ import { withSubject } from "../_shared/subjectProfile.ts";
 import { r2Put } from "../_shared/r2.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { parseAiJson } from "../_shared/aiJson.ts";
+import { guardVerses } from "../_shared/quran.ts";
 import { orFetch, ensureVision, orErrCode } from "../_shared/ai.ts";
 import { buildGenericDocx } from "../_shared/docx.ts";
 
@@ -143,7 +144,7 @@ Deno.serve(async (req) => {
         body: JSON.stringify({
           model,
           messages: [
-            { role: "system", content: withSubject(system, cur.subject, "plan") },
+            { role: "system", content: withSubject(system, cur.subject, "plan", cur.grade) },
             { role: "user", content: userContent },
           ],
           response_format: { type: "json_object" },
@@ -161,7 +162,7 @@ Deno.serve(async (req) => {
       if (!val || !Array.isArray(val.sections) || val.sections.length < NOOR_SECTIONS.length) {
         return { ok: false as const, detail: text.slice(0, 300) };
       }
-      return { ok: true as const, content: val, usage: j?.usage || null };
+      return { ok: true as const, content: guardVerses(val, "guided " + curriculumId), usage: j?.usage || null };
     };
 
     let attempt = await callOnce();

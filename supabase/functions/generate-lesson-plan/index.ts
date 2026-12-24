@@ -6,7 +6,8 @@
 // النشر:  supabase functions deploy generate-lesson-plan
 // الأسرار: OPENROUTER_API_KEY
 // ════════════════════════════════════════════════════════════════
-import { withSubject } from "../_shared/subjectProfile.ts";
+import { withSubject, NO_SOURCE } from "../_shared/subjectProfile.ts";
+import { guardVerses } from "../_shared/quran.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { takeQuota, refundQuota, logAiCost } from "../_shared/quota.ts";
 import { parseAiJson, requireArray } from "../_shared/aiJson.ts";
@@ -150,7 +151,7 @@ Deno.serve(async (req) => {
         ? `ملخص فعلي لمحتوى هذا الدرس من كتاب الطالب المعتمد — استخدمه كمصدر أساسي حصري (لا من معرفة عامة):\n${bookContext}`
         : images.length
         ? "الصور المرفقة هي صفحات هذا الدرس من كتاب الطالب المعتمد. اقرأها بدقّة وابنِ التحضير من محتواها الفعلي حصراً (المفاهيم، الأمثلة، الأنشطة، الأرقام كما وردت) لا من معرفة عامة."
-        : "لا صور مرفقة من الكتاب — بناءً على خبرتك بمنهج كامبردج المعتمد في سلطنة عُمان لهذا الصف والمادة، توقّع المحتوى الفعلي المرجّح لهذا الدرس تحديداً (لا محتوى عام) وابنِ التحضير عليه مباشرة بثقة.",
+        : guideContext ? "صفحات كتاب الطالب غير متوفّرة: اعتمد دليل المعلم أعلاه وحده، ولا تخمّن ما في الكتاب." : NO_SOURCE,
       age ? `أعمار الطلاب: ${age} سنوات تقريباً (الصف ${grade}) — كل الصياغات والأنشطة والأمثلة يجب أن تناسب هذا العمر النمائي بدقة.` : "",
       "المخرجات التعليمية (outcomes): 3-5 مخرجات بصيغة «أنا أستطيع أن …» موزعة على مستويات بلوم مختلفة، وحقل level يحدد المستوى (التذكر، الفهم، التطبيق، التحليل...).",
       "الاستراتيجيات (strategies): 2-3 استراتيجيات تدريس حقيقية مناسبة للدرس والعمر (التعلم التعاوني، لعب الأدوار، الاستقصاء...).",
@@ -195,7 +196,7 @@ Deno.serve(async (req) => {
         body: JSON.stringify({
           model: fast ? FAST : withImages ? model : (st.model_plan || st.ai_model || "google/gemini-3.5-flash-lite"),
           messages: [
-            { role: "system", content: withSubject(system, subject, "plan") },
+            { role: "system", content: withSubject(system, subject, "plan", grade) },
             { role: "user", content: withImages && images.length ? userContent : userMsg },
           ],
           response_format: { type: "json_object" },
@@ -246,7 +247,11 @@ Deno.serve(async (req) => {
       return refund({ error: "bad_output", detail: attempt.detail }, 502);
     }
     await logAiCost(admin, user.id, "generate-lesson-plan", "text", model, attempt.usage);
-    return json({ plan: { ...(attempt.plan as Record<string, unknown>), _guide: !!guideContext }, model, usage: attempt.usage });
+    const plan = guardVerses(attempt.plan, "plan") as Record<string, unknown>;
+    const grounded = !!(bookContext || guideContext);
+    // بلا مصدر: يعرف المعلّم من التحضير نفسه أنه إطارٌ عام لا نقلٌ من الكتاب
+    if (!grounded) plan.tip = "تنبيه: لم تتوفّر صفحات هذا الدرس، فهذا التحضير إطار عام من عنوانه، راجعه مع كتاب الطالب." + (plan.tip ? " " + String(plan.tip) : "");
+    return json({ plan: { ...plan, _guide: !!guideContext }, grounded, model, usage: attempt.usage });
   } catch (e) {
     // لا استرداد هنا: قد يقع الخطأ قبل تعريف refund أصلاً (وقبل خصم الحصّة)
     console.error("server_error:", String(e));
