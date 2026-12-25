@@ -1,12 +1,12 @@
 // v2026.07.09 ════════════════════════════════════════════════════════════════
 // Edge Function: generate-lesson-plan
-// مساعد التحضير اليومي — يولّد خطة حصة (45 دقيقة) منظمة لدرس محدد
+// مساعد التحضير اليومي — يولّد خطة حصة (40 دقيقة) منظمة لدرس محدد
 // بنموذج نصي اقتصادي، وتُخزَّن في lesson_preps لإعادة الاستخدام.
 //
 // النشر:  supabase functions deploy generate-lesson-plan
 // الأسرار: OPENROUTER_API_KEY
 // ════════════════════════════════════════════════════════════════
-import { withSubject, NO_SOURCE } from "../_shared/subjectProfile.ts";
+import { withSubject, NO_SOURCE, curriculumName } from "../_shared/subjectProfile.ts";
 import { guardVerses } from "../_shared/quran.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { takeQuota, refundQuota, logAiCost } from "../_shared/quota.ts";
@@ -140,7 +140,7 @@ Deno.serve(async (req) => {
 
     const system = [
       "أنت خبير مناهج وطرائق تدريس متمرس في سلطنة عُمان، تعدّ تحضيراً رسمياً بهيكل منصة نور، مبنياً على أسس تربوية بحتة.",
-      "المنهج المعتمد: منهج كامبردج (Cambridge) كما يطبَّق في مدارس سلطنة عُمان — راعِ فلسفته: الفهم العميق، الاستقصاء، وربط التعلم بالحياة.",
+      `المنهج المعتمد: ${curriculumName(subject)} كما يطبَّق في مدارس سلطنة عُمان — راعِ فلسفته: الفهم العميق، الاستقصاء، وربط التعلم بالحياة.`,
       guideContext
         ? `ما ورد في دليل المعلم الرسمي لهذا الدرس (JSON مستخرج من صفحاته) — هو المرجع التربوي الأول: خذ منه نقاط التعلّم والأنشطة المقترحة والأخطاء الشائعة والمفردات والتمايز والتعليق على التمارين والواجب، ولا تُسقط شيئاً منه:\n${guideContext}`
         : "",
@@ -158,7 +158,7 @@ Deno.serve(async (req) => {
       "المصادر (resources): مصادر ووسائل واقعية متاحة في الصف العماني.",
       "المفاهيم (concepts): المفاهيم الأساسية التي يبنى عليها الدرس.",
       "التهيئة (warmup): فقرة تفصيلية عملية — ماذا يفعل المعلم خطوة خطوة وماذا يقول حرفياً (ضع أقواله بين «») وكيف يستحضر التعلم القبلي المرتبط.",
-      "الإجراءات (procedures): سير الدرس كاملاً من البداية للنهاية في 3-5 خطوات موقوتة (مجموعها ~45 دقيقة بعد التهيئة)، كل خطوة بتفصيل عملي: فعل المعلم، قوله الحرفي، عمل الطلاب.",
+      "الإجراءات (procedures): سير الدرس كاملاً من البداية للنهاية في 3-5 خطوات موقوتة (مجموعها مع التهيئة والتقويم الختامي 40 دقيقة)، كل خطوة بتفصيل عملي: فعل المعلم، قوله الحرفي، عمل الطلاب.",
       "التقويم التكويني (formative): آليات تحقق لحظية أثناء الدرس.",
       "التقويم الختامي (summative): 3 أسئلة تقيس المخرجات تحديداً، كل سؤال مرتبط بمخرج (حقل outcome) مع إجابته النموذجية.",
       "صُغ بالعربية الفصحى بلغة تربوية رسمية دقيقة.",
@@ -196,7 +196,7 @@ Deno.serve(async (req) => {
         body: JSON.stringify({
           model: fast ? FAST : withImages ? model : (st.model_plan || st.ai_model || "google/gemini-3.5-flash-lite"),
           messages: [
-            { role: "system", content: withSubject(system, subject, "plan", grade) },
+            { role: "system", content: withSubject(system, subject, "plan", grade, lesson) },
             { role: "user", content: withImages && images.length ? userContent : userMsg },
           ],
           response_format: { type: "json_object" },
