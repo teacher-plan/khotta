@@ -1,0 +1,67 @@
+// هوية «خُطّة الطالب» المشتركة (٢٥ ديسمبر): رسوم المواد وألوانها، والرفيق، والوضع الليلي، ووقت الراحة، وشريط التنقّل.
+// ملفٌّ مولَّد: عدّل tools/talib-identity/ ثم شغّل build.py. تحمّله الرئيسية وفهرس الاختبارات وكل صفحة اختبار (عبر exam.js).
+(function(){
+if(window.KH)return;
+const BASE=new URL('.',document.currentScript.src).href;
+const ART=/*ART*/{};
+const RX=[[/متقدمة/,'matha'],[/أساسية/,'mathb'],[/رياضيات/,'math'],[/أحب لغتي/,'love'],[/العربية/,'ar'],[/الإنجليزية/,'en'],[/الفيزياء/,'phy'],[/الكيمياء/,'chem'],[/الأحياء/,'bio'],
+  [/البيئية/,'env'],[/الحضارة/,'civ'],[/الإسلامية/,'isl'],[/ديني/,'dini'],[/الاقتصادية/,'geoe'],[/التقنيات الحديثة/,'geot'],[/الجغرافيا/,'geo'],[/التاريخ/,'hist'],[/وطني/,'watan'],[/الهوية/,'huw'],
+  [/الاجتماعية/,'soc'],[/من حولي/,'world'],[/تقنية/,'ict'],[/الرقمي/,'digi'],[/الحياتية/,'life'],[/الموسيقية/,'mus'],[/الرياضة/,'sport'],[/التشكيلية/,'art'],[/المهني/,'career'],[/العلوم/,'sci']];
+// رمز المادة في روابط الاختبارات ← رمز الرسمة
+const EXK={arb:'ar',eng:'en',ens:'en',wat:'watan'};
+const get=k=>{try{return localStorage.getItem(k);}catch(_){return null;}},set=(k,v)=>{try{localStorage.setItem(k,v);}catch(_){}};
+const key=n=>{const m=RX.find(r=>r[0].test(n||''));return m?m[1]:'love';};
+const art=(k,c)=>`<svg class="${c||'kart'}" viewBox="0 0 100 100" aria-hidden="true">${(ART[k]||ART.love)[1]}</svg>`;
+const color=k=>(ART[k]||ART.love)[0];
+const I={home:'M4 11l8-7 8 7v9H4z',exam:'M6 3h9l4 4v14H6zM9 12l2 2 4-4M9 18h6',ask:'M4 5h16v11h-8l-4 4v-4H4zM8 10.5h8',go:'M15 6l-6 6 6 6',back:'M9 6l6 6-6 6',moon:'M20 14A8 8 0 1 1 10 4a7 7 0 0 0 10 10z',sun:'M12 8a4 4 0 1 1 0 8a4 4 0 1 1 0-8M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5',play:'M16 5L5 12l11 7z',cam:'M4 8h3l2-3h6l2 3h3v11H4zM12 10a3.5 3.5 0 1 1 0 7a3.5 3.5 0 1 1 0-7'};
+const ic=k=>`<svg class="ki" viewBox="0 0 24 24" aria-hidden="true"><path d="${I[k]}"/></svg>`;
+const LOGO='<svg class="klg" viewBox="0 0 64 64" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="18" fill="#12315C"/><path d="M12 48c8-4 13 4 21 0s11 1 19-3" stroke="#FFC53D" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M41 11l11 10-18 20-13 4 3-14z" fill="#fff"/><path d="M41 11l11 10-6 6.5-11-10z" fill="#FF7A2F"/></svg>';
+
+/* ── الوضع الليلي ── */
+const root=document.documentElement;
+function theme(v){if(v){set('talib_theme',v);root.dataset.theme=v;}return root.dataset.theme||'light';}
+root.dataset.theme=get('talib_theme')==='dark'?'dark':'light';
+
+/* ── الرفيق: سالم ومريم وحمد ونورة من «حارة الحسبة». نسخة الثانوي (T) للصفوف ١٠–١٢ ── */
+const BUD={salem:['سالم','#FFC53D','يحبّ المسائل الصعبة'],maryam:['مريم','#8CCBFF','ترتّب أفكارها قبل الحلّ'],hamad:['حمد','#86E0A6','يتعلّم باللعب والحركة'],noura:['نورة','#D3C0FF','ترسم ما تفهمه']};
+const buddy=()=>get('talib_buddy');            // اسم الرفيق، أو none، أو null لمن لم يختر بعد
+const src=(b,pose,g)=>BASE+'chars/'+b+(+g>=10?'T':'')+'-'+pose+'.svg';
+const img=(pose,cls,g)=>{const b=buddy();return BUD[b]?`<img class="kbud ${cls||''}" src="${src(b,pose,g||get('talib_grade'))}" alt="" aria-hidden="true">`:'';};
+function layer(html,label){const d=document.createElement('div');d.className='klay';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-label',label);d.innerHTML=html;document.body.appendChild(d);root.style.overflow='hidden';d.done=()=>{d.remove();root.style.overflow='';};return d;}
+function chooseBuddy(cb){
+  let cur=BUD[buddy()]?buddy():'salem';const g=get('talib_grade');
+  const d=layer(`<div class="ktop"><h1>اختر رفيقك</h1><p>يستقبلك، ويهوّن عليك الخطأ، وتغيّره متى شئت.</p></div><div class="kcp" role="radiogroup" aria-label="الرفاق">${Object.entries(BUD).map(([k,[n,c,t]])=>`<button type="button" role="radio" data-b="${k}" style="background:${c}"><img src="${src(k,'calm',g)}" alt=""><b>${n}</b><small>${t}</small></button>`).join('')}</div>
+    <div class="kact"><button type="button" class="kb2" data-x="none">بدون رفيق</button><button type="button" class="kb1" data-x="ok">هذا رفيقي</button></div>`,'اختيار الرفيق');
+  const up=()=>d.querySelectorAll('[data-b]').forEach(b=>{const on=b.dataset.b===cur;b.setAttribute('aria-checked',on);b.querySelector('img').src=src(b.dataset.b,on?'wave':'calm',g);});
+  d.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{cur=b.dataset.b;up();});up();
+  d.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{set('talib_buddy',b.dataset.x==='none'?'none':cur);d.done();if(cb)cb();});
+}
+
+/* ── وقت الراحة: بعد ٤٠ دقيقة نشطة، ويُعرض فقط عند نهاية درس أو اختبار أو في الرئيسية (لا يقطع عملاً بدأه الطالب) ── */
+const MAX=40,GAP=10*60000;
+const T=()=>{try{const t=JSON.parse(get('talib_study')||'');if(Date.now()-t.at<GAP)return t;}catch(_){}return {m:0,at:Date.now()};};
+setInterval(()=>{if(document.hidden)return;const t=T();set('talib_study',JSON.stringify({m:t.m+.5,at:Date.now()}));},30000);
+function rest(){
+  if(T().m<MAX||document.querySelector('.klay'))return false;
+  const m=Math.round(T().m),reset=()=>set('talib_study',JSON.stringify({m:0,at:Date.now()}));let iv;
+  const d=layer(`<div class="krest">${img('calm')}<h1>وقت استراحة قصيرة</h1><p>درست نحو ${ar(m)} دقيقة. اشرب ماءً وحرّك جسمك، وتقدّمك محفوظ في مكانه.</p></div><div class="kact"><button type="button" class="kb2" data-x="go">أكمل الآن</button><button type="button" class="kb1" data-x="r">خمس دقائق</button></div>`,'وقت استراحة');
+  d.classList.add('kr');
+  const end=()=>{clearInterval(iv);reset();d.done();};
+  d.querySelector('[data-x=go]').onclick=end;
+  d.querySelector('[data-x=r]').onclick=e=>{e.target.hidden=true;const t0=Date.now(),h=d.querySelector('h1'),p=d.querySelector('p');
+    const f=()=>{const l=Math.max(0,300-Math.floor((Date.now()-t0)/1000));h.textContent=l?ar(Math.floor(l/60)+':'+String(l%60).padStart(2,'0')):'أهلاً بعودتك';p.textContent=l?'أبعد عينيك عن الشاشة قليلاً.':'متى كنت مستعداً نكمل.';if(!l){clearInterval(iv);d.querySelector('[data-x=go]').textContent='نكمل';}};
+    f();iv=setInterval(f,1000);};
+  return true;
+}
+const ar=s=>String(s).replace(/\d/g,x=>'٠١٢٣٤٥٦٧٨٩'[x]);
+
+/* ── شريط التنقّل ── */
+function tabs(on){
+  const n=document.createElement('nav');n.className='ktab';n.setAttribute('aria-label','التنقّل');const g=get('talib_grade');
+  n.innerHTML=[['home','الرئيسية',BASE],['exam','الاختبارات',BASE+'exams/'+(+g>=5?'#'+g:'')],['ask','اسأل',BASE+'#/new']].map(([k,t,h],i)=>`<a href="${h}"${i===on?' aria-current="page"':''}>${ic(k)}<span>${t}</span></a>`).join('');
+  document.body.appendChild(n);return n;
+}
+
+const css=document.createElement('style');css.textContent=`/*CSS*/`;document.head.appendChild(css);
+window.KH={BASE,ART,EXK,BUD,LOGO,key,art,color,ic,theme,buddy,img,chooseBuddy,rest,tabs,ar,name:k=>(ART[k]||[])[2]||k};
+})();

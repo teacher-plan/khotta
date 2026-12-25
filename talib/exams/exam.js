@@ -84,6 +84,7 @@ try{const sv=JSON.parse(localStorage.getItem(KEY)||'null');if(sv&&sv.ans)st=sv;}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st));}catch(_){}};
 
 // ═════ مؤقّت الوقت الحقيقي للامتحان (يبدأ عند «ابدأ الاختبار» ويُحفظ مع الحل) ═════
+const EXG=(/g(\d+)-/.exec(location.pathname)||[])[1];
 const LIM=(EX.mins||90)*60000;let TI=null;
 const left=()=>st.t0?Math.max(0,LIM-(Date.now()-st.t0)):LIM;
 const clock=ms=>{const t=Math.ceil(ms/1000),h=Math.floor(t/3600),m=Math.floor(t%3600/60),x=t%60;return ar((h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0'));};
@@ -96,20 +97,28 @@ function tick(){
   el.classList.toggle('warn',!st.end&&l<=5*60000);
   el.classList.toggle('done',!!st.end);
   const ck=ms=>'<bdi dir="ltr">'+clock(ms)+'</bdi>';
-  el.querySelector('b').innerHTML=st.end?(l>0?'الوقت المستغرق '+ck(st.end-st.t0):'انتهى الوقت'):ck(l);
+  el.querySelector('b').innerHTML=st.end?(l>0?'استغرقت '+ck(st.end-st.t0):'انتهى الوقت'):ck(l);
   el.querySelector('i').style.width=(l/LIM*100)+'%';
   if(on&&l<=0){st.end=st.t0+LIM;save();go(Q.length);}
 }
 function startTimer(){if(!st.t0){st.t0=Date.now();save();}if(!TI)TI=setInterval(tick,1000);tick();}
 (function(){const t=document.createElement('div');t.id='timer';t.className='timer';t.hidden=true;t.setAttribute('role','timer');t.setAttribute('aria-live','off');
   t.innerHTML='<span class="ic" aria-hidden="true">⏱</span><b></b><span class="tl">من '+ar(EX.mins||90)+' دقيقة</span><i></i>';
-  const h=document.querySelector('header');h.parentNode.insertBefore(t,h.nextSibling);})();
+  // رأس الصفحة بلون المادة ورسمتها (هوية «حيوي»، ٢٥ ديسمبر): رجوع، ورقم السؤال، والوقت، وشريط التقدّم
+  const h=document.querySelector('header'),m=/g(\d+)-([a-z]+)-/.exec(location.pathname.split('/').pop())||[,'','math'],k=KH.EXK[m[2]]||m[2],br=h.querySelector('.brand');
+  document.documentElement.style.setProperty('--c',KH.color(k));
+  br.className='back';br.href='./#'+(/-s2(-|\.|$)/.test(location.pathname)?'f2/':'')+m[1]+'/'+m[2];br.innerHTML=KH.ic('back');
+  const tt=document.createElement('div'),sm=document.createElement('small');tt.className='htt';sm.textContent=KH.name(k)+(m[1]?' · الصف '+ar(m[1]):'');tt.append(sm,h.querySelector('#meta'));br.after(tt);
+  h.append(t,document.querySelector('.bar'));h.insertAdjacentHTML('beforeend',KH.art(k,'hart'));document.body.prepend(h);})();
 
+// RV: أرقام الأسئلة التي نقصت درجتها، حين يضغط الطالب «راجع أخطاءك»
+let RV=null;
 function render(){
   const app=$('#app'),dock=$('#dock');tick();
+  document.body.dataset.v=st.i<0?'intro':st.i>=Q.length?'end':'q';
   $('#prog').style.width=(st.i<0?0:st.i>=Q.length?100:(st.i/Q.length*100))+'%';
   if(st.i<0){audFor(null);
-    $('#meta').textContent=ar(TOTAL)+' درجة';
+    $('#meta').textContent='اختبار الوزارة';
     const any=Object.keys(st.checked).length;
     app.innerHTML=`<section class="sheet intro"><span class="pill">وزارة التربية والتعليم · سلطنة عُمان</span>
       <h1>${EX.h1}</h1><p>${EX.sub}</p>
@@ -121,16 +130,16 @@ function render(){
   audFor(st.i>=0&&st.i<Q.length?Q[st.i]:null);
   if(st.i>=Q.length)return renderEnd();
   const q=Q[st.i],n=st.i+1;
-  $('#meta').textContent=`${ar(n)} / ${ar(Q.length)}`;
-  app.innerHTML=`<section class="sheet" aria-live="polite"><div class="qno"><b>${ar(n)})</b><span>[${ar(q.m)} ${q.m>2?'درجات':q.m==2?'درجتان':'درجة'}]</span></div>
+  $('#meta').textContent=`السؤال ${ar(n)} من ${ar(Q.length)}`;
+  app.innerHTML=`<section class="sheet" aria-live="polite"><div class="qno"><span>${q.m==1?'درجة واحدة':q.m==2?'درجتان':ar(q.m)+(q.m>2?' درجات':' درجة')}</span></div>
     <div class="stem"${EN?' dir="ltr" lang="en"':''}>${q.t}</div>${q.f||''}<div id="ans"${EN?' dir="ltr" lang="en"':''}>${body(q)}</div><div class="fb" id="fb"></div></section>`;
   bind(q);
   if(st.checked[st.i])showFb(q);
-  mathify($('#app'));
+  mathify($('#app'));fit();
   // «تخطَّ» (١٩ ديسمبر): لا يُجبَر الطالب على الإجابة قبل الانتقال (أسئلة الرسم مثلاً لا تُحلّ في الصفحة)؛ السؤال المتخطّى درجته صفر ويظهر في النتيجة.
-  dock.innerHTML=`<button class="btn sec" id="prev">السابق</button>`+(st.checked[st.i]?`<button class="btn" id="next">${st.i==Q.length-1?'النتيجة':'التالي'}</button>`:`<button class="btn sec" id="skip">${st.i==Q.length-1?'النتيجة':'تخطَّ'}</button><button class="btn" id="chk">تحقّق</button>`);
+  dock.innerHTML=`<button class="btn sec" id="prev">السابق</button>`+(st.checked[st.i]?`<button class="btn" id="next">${RV?(RV.some(x=>x>st.i)?'الخطأ التالي':'النتيجة'):st.i==Q.length-1?'النتيجة':'التالي'}</button>`:`<button class="btn sec" id="skip">${st.i==Q.length-1?'النتيجة':'تخطَّ'}</button><button class="btn" id="chk">تحقّق</button>`);
   $('#prev').onclick=()=>go(st.i-1);
-  if($('#next'))$('#next').onclick=()=>go(st.i+1);
+  if($('#next'))$('#next').onclick=()=>go(RV?RV.find(x=>x>st.i)??Q.length:st.i+1);
   if($('#skip'))$('#skip').onclick=()=>go(st.i+1);
   if($('#chk'))$('#chk').onclick=check;
 }
@@ -222,6 +231,11 @@ function answered(q,a){
   if(q.k==='txt')return q.p.every((p,j)=>String(a['t'+j]||'').trim());
   if(q.k==='wr')return String(a.w0||'').trim().length>0;
 }
+// الشاشات الصغيرة: خيارٌ أعرض من عموده يجعل الخيارات عموداً واحداً، والمعادلة الأطول من الشاشة تلتفّ
+function fit(){
+  document.querySelectorAll('.opts:not(.one)').forEach(o=>{if([...o.children].some(b=>b.scrollWidth>b.clientWidth+1))o.classList.add('one');});
+  document.querySelectorAll('#app .math').forEach(m=>{if(m.getBoundingClientRect().width>$('#app').clientWidth)m.style.whiteSpace='normal';});
+}
 function check(){
   const q=Q[st.i],a=st.ans[st.i]||{};
   if(!answered(q,a)){const b=$('#chk');b.textContent='أجب أولاً';setTimeout(()=>{if($('#chk'))$('#chk').textContent='تحقّق'},1300);return;}
@@ -248,7 +262,8 @@ function showFb(q){
     extra=`<p style="margin:0 0 6px">عدد كلماتك: <bdi dir="ltr">${n}</bdi>${q.min&&n<q.min?` <b style="color:var(--warn)">(أقل من ${ar(q.min)} كلمة)</b>`:''}</p>${q.tips?`<b>تأكّد أن كتابتك فيها:</b><ul class="en-l" dir="ltr">${q.tips.map(t=>`<li>${t}</li>`).join('')}</ul>`:''}${q.model?`<div class="mdl"><b>نموذج إرشادي (من إعداد خُطّة، وليس الإجابة الوحيدة):</b><p dir="ltr" lang="en" class="en-p">${q.model}</p></div>`:''}<b>سلّم التصحيح الرسمي: اختر الدرجة التي تستحقها كتابتك</b><div class="rub">${q.rub.map(([b,t])=>`<button data-band="${b}" aria-pressed="${a.band===b}"><span class="bn">${ar(b)}</span><span dir="ltr" lang="en">${t}</span></button>`).join('')}</div>`;}
   if(q.tr)extra+=`<details class="trs"${q.k==='yn'||q.k==='mc'?' open':''}><summary>نص الاستماع</summary><div dir="ltr" lang="en">${q.tr}</div></details>`;
   fb.className='fb show '+cls;
-  fb.innerHTML=`<h4>${title} · ${fmt(sc)} من ${ar(q.m)}</h4>${extra}${q.s&&q.s.length?`<b>${q.k==='txt'?'ملاحظات التصحيح':'خطوات الحل'}:</b><ol>${q.s.map(x=>`<li${EN?' dir="auto"':''}>${x}</li>`).join('')}</ol>`:''}${q.per?`<p style="margin:6px 0 0;font-size:16px;color:var(--ink2)">توزيع الدرجة: ${q.per}</p>`:''}`;
+  // الرفيق يظهر بعد التحقّق فقط، وحين تنقص الدرجة
+  fb.innerHTML=`${!pend&&cls!=='good'?KH.img('think','',EXG):''}<h4>${title}</h4><small>درجتك: ${fmt(sc)} من ${ar(q.m)}</small>${extra}${q.s&&q.s.length?`<b>${q.k==='txt'?'ملاحظات التصحيح':'خطوات الحل'}:</b><ol>${q.s.map(x=>`<li${EN?' dir="auto"':''}>${x}</li>`).join('')}</ol>`:''}${q.per?`<p style="margin:6px 0 0;font-size:16px;color:var(--ink2)">توزيع الدرجة: ${q.per}</p>`:''}`;
   fb.querySelectorAll('[data-band]').forEach(b=>b.onclick=()=>{const A2=st.ans[st.i]=st.ans[st.i]||{};A2.band=+b.dataset.band;st.score[st.i]=grade(q,A2)[0];save();render();});
   fb.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{const A2=st.ans[st.i]=st.ans[st.i]||{};A2['g'+b.dataset.g]=+b.dataset.v;st.score[st.i]=grade(q,A2)[0];save();render();});
 }
@@ -260,14 +275,17 @@ function renderEnd(){
   if(st.t0&&!st.end){st.end=Math.min(Date.now(),st.t0+LIM);save();}tick();
   $('#meta').textContent='النتيجة';
   const tot=Q.reduce((s,q,i)=>s+(st.score[i]||0),0),done=Object.keys(st.checked).length,pct=tot/TOTAL;
-  const msg=pct>=.9?'ممتاز! أداء يستحق الفخر.':pct>=.75?'جيد جداً، راجع الأسئلة الملوّنة لتصل إلى الدرجة الكاملة.':pct>=.5?'جيد، وتستطيع أفضل. راجع خطوات حل الأسئلة الحمراء.':'لا بأس، ابدأ بمراجعة خطوات الحل لكل سؤال ثم أعد المحاولة.';
-  $('#app').innerHTML=`<section class="sheet score"><div class="qno" style="justify-content:center"><b>نتيجتك</b></div>
-    <div class="big">${fmt(tot)} <small>/ ${ar(TOTAL)}</small></div><p style="font-family:Harmattan;font-size:22px;margin:4px 0 0">${msg}</p>
-    ${done<Q.length?`<p style="color:var(--warn);font-weight:700">لم تتحقّق من ${ar(Q.length-done)} ${Q.length-done>2?'أسئلة':'سؤال'} بعد.</p>`:''}
-    <div class="rv">${Q.map((q,i)=>{const s=st.score[i],c=!st.checked[i]?'':s>=q.m?'g':s>0?'p':'n';return `<button class="${c}" data-go="${i}" aria-label="السؤال ${i+1}">${ar(i+1)}<small>${st.checked[i]?fmt(s)+'/'+ar(q.m):'—'}</small></button>`}).join('')}</div></section>`;
+  const lost=Q.map((q,i)=>i).filter(i=>st.checked[i]&&(st.score[i]||0)<Q[i].m);RV=null;
+  const msg=pct>=.95?'ممتاز، أتقنت هذا الاختبار':pct>=.75?'أحسنت، أنت قريب من الدرجة الكاملة':pct>=.5?'عمل جيد، ومراجعة أخطائك ترفع درجتك':'بداية تتعلّم منها، راجع الحلول ثم أعد المحاولة',b=KH.img(pct>=.5?'cheer':'show','rbud',EXG);
+  $('#app').innerHTML=`<section class="score"><div class="scw"><div class="ring"><svg viewBox="0 0 220 150" aria-hidden="true"><path d="M30 84C22 34 78 10 128 16s78 38 66 78-64 48-110 40S28 104 40 62"/></svg><div class="big">${fmt(tot)}</div><small>من ${ar(TOTAL)}</small></div>${b}</div><h1>${msg}</h1></section>
+    <section class="sheet"><h2>أسئلتك</h2>${done<Q.length?`<p>لم تتحقّق من ${ar(Q.length-done)} ${Q.length-done>2&&Q.length-done<11?'أسئلة':'سؤال'} بعد.</p>`:''}
+    <div class="rv">${Q.map((q,i)=>{const s=st.score[i],c=!st.checked[i]?'':s>=q.m?'g':s>0?'p':'n';return `<button class="${c}" data-go="${i}" aria-label="السؤال ${ar(i+1)}، ${!c?'لم يُجب':fmt(s)+' من '+ar(q.m)}">${ar(i+1)}<small>${c?fmt(s)+'/'+ar(q.m):'—'}</small></button>`}).join('')}</div>
+    <div class="lgd"><span class="g">صحيح</span><span class="p">بعض الدرجة</span><span class="n">يحتاج مراجعة</span></div></section>`;
   document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(+b.dataset.go));
-  $('#dock').innerHTML=`<button class="btn" id="rst">أعد الاختبار</button>${done<Q.length?`<button class="btn sec" id="cont">أكمل</button>`:''}`;
-  $('#rst').onclick=resetAll;if($('#cont'))$('#cont').onclick=()=>go(firstOpen());
+  const cont=done<Q.length;
+  $('#dock').innerHTML=(lost.length?`<button class="btn" id="rvw">راجع أخطاءك</button>`:'')+(cont?`<button class="btn${lost.length?' sec':''}" id="cont">أكمل</button>`:'')+(lost.length&&cont?'':`<button class="btn${lost.length||cont?' sec':''}" id="rst">أعد الاختبار</button>`);
+  if($('#rst'))$('#rst').onclick=resetAll;if($('#cont'))$('#cont').onclick=()=>go(firstOpen());
+  if($('#rvw'))$('#rvw').onclick=()=>{RV=lost;go(lost[0]);};
 }
 // للاختبار الآلي
 window.__khx={get st(){return st},Q,TOTAL};
