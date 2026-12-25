@@ -62,12 +62,13 @@ def build(ex):
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@500;600;700;800&family=Harmattan:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="exam.css">
+<script src="../kh.js"></script>
+<link rel="stylesheet" href="exam.css?v=2">
 </head>
 <body>
 <div class="wrap">
   <header>
-    <a class="brand" href="/" aria-label="خُطّة الطالب"><span class="lg">خ</span>خُطّة الطالب</a>
+    <a class="brand" href="./" aria-label="رجوع إلى الاختبارات"></a>
     <span class="pill" id="meta"></span>
   </header>
   <div class="bar" aria-hidden="true"><i id="prog"></i></div>
@@ -80,7 +81,7 @@ def build(ex):
 window.EXAM={{{json.dumps({k: ex[k] for k in ('id', 'h1', 'sub', 'mins', 'note', 'lang', 'audio', 'tts') if k in ex}, ensure_ascii=False)[1:-1]},Q:{json.dumps(Q, ensure_ascii=False, indent=0)}}};
 </script>
 <script src="pv.js"></script>
-<script src="exam.js"></script>
+<script src="exam.js?v=2"></script>
 </body>
 </html>
 '''
