@@ -20,11 +20,11 @@ ref=ref||now;
 if(ref)document.querySelectorAll('a[href^="/subscribe.html"]').forEach(a=>{const u=new URL(a.href,location.href);u.searchParams.set('ref',ref);a.href=u.pathname+u.search;});
 LN.rating=()=>post('rpc/landing_rating').then(r=>r.ok?r.json():null).catch(()=>null);
 LN.visits=()=>post('rpc/landing_visits').then(r=>r.ok?r.json():null).catch(()=>null);
-// آراء المعلّمين المنشورة من لوحة الإدارة («الترويج»)، عدا رأيين أُضيفا مع إنشاء الجدول بانتظار تأكيد الأستاذ عيسى
+// آراء المعلّمين المنشورة من لوحة الإدارة («الترويج»)
 // الشبكة الضعيفة: يُعاد طلب الآراء مرتين قبل أن يُستغنى عن القسم
-LN.voices=(t=2)=>fetch(U+'/rest/v1/testimonials?select=teacher_name,quote&is_published=eq.true&created_at=gt.2026-08-31T11:00:00Z&order=sort_order,created_at.desc',{headers:{apikey:K,Authorization:'Bearer '+K}}).then(r=>{if(!r.ok)throw 0;return r.json();}).catch(()=>t?new Promise(r=>setTimeout(r,2500)).then(()=>LN.voices(t-1)):[]);
+LN.voices=(t=2)=>fetch(U+'/rest/v1/testimonials?select=teacher_name,quote&is_published=eq.true&order=sort_order,created_at.desc',{headers:{apikey:K,Authorization:'Bearer '+K}}).then(r=>{if(!r.ok)throw 0;return r.json();}).catch(()=>t?new Promise(r=>setTimeout(r,2500)).then(()=>LN.voices(t-1)):[]);
 const page=document.documentElement.dataset.page;
-if(!/\/preview\//.test(location.pathname)&&/khotati\.com$/.test(location.hostname))post('page_views',{page,ref},{Prefer:'return=minimal'}).catch(()=>{});
+if(!/\/preview(-\w+)?\//.test(location.pathname)&&/khotati\.com$/.test(location.hostname))post('page_views',{page,ref},{Prefer:'return=minimal'}).catch(()=>{});
 post('rpc/sub_offer').then(r=>r.ok?r.json():null).then(o=>{if(!o||!o.full_price)return;
  const set=(k,v)=>document.querySelectorAll('[data-p="'+k+'"]').forEach(e=>e.textContent=ar(v));
  // السعر ثابتٌ من لوحة الإدارة، ولا يتغيّر بعدد المشتركين
