@@ -27,7 +27,7 @@ async function pages() {
 const auth = { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' };
 async function logs() {
   // نعدّ كل النداءات مع أخطائها: صفر نداءات يعني أن القراءة نفسها معطّلة، لا أن الدوال سليمة
-  const sql = `select log_attributes['request.pathname'] as path, countIf(toInt32OrZero(log_attributes['response.status_code']) >= 500) as n, countIf(toInt32OrZero(log_attributes['response.status_code']) > 0) as total from logs where source_name = 'function_edge_logs' group by path order by n desc limit 200`;
+  const sql = `select log_attributes['request.pathname'] as path, countIf(toInt32OrZero(log_attributes['response.status_code']) >= 500) as n, countIf(toInt32OrZero(log_attributes['response.status_code']) > 0) as total from logs where source = 'function_edge_logs' group by path order by n desc limit 200`;
   const end = new Date(), start = new Date(end - 24 * 3600e3 + 60e3);
   const r = await fetch(`${API}/analytics/endpoints/logs?` + new URLSearchParams({ sql, iso_timestamp_start: start.toISOString(), iso_timestamp_end: end.toISOString() }), { headers: auth });
   const j = await r.json().catch(() => ({}));
