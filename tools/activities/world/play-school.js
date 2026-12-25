@@ -13,7 +13,7 @@ export function fuse(root, deep = true) {
   for (const q of sets.values()) { const e = mergeGeometries(q.L), m = q.plain ? (flat[q.m.side] = flat[q.m.side] || new T.MeshStandardMaterial({ vertexColors: true, roughness: .55, side: q.m.side })) : q.m, o = new T.Mesh(e, m); o.castShadow = q.sh; o.receiveShadow = true; root.add(o); }
   return root;
 }
-const light = k => { k.arms.forEach(a => fuse(a)); fuse(k.head); fuse(k.body, false); return k; };
+export const light = k => { k.arms.forEach(a => fuse(a)); fuse(k.head); fuse(k.body, false); return k; };
 
 export function school({ g: world, kid: kid0, tick, env, S }) {
   const g = grp(world), kid = (...a) => { const k = kid0(...a); g.add(k); light(k); k.live = 1; return k; }, stat = o => { o.live = 1; return fuse(o); };
