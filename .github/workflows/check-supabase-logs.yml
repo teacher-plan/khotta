@@ -39,21 +39,21 @@ jobs:
           set -uo pipefail
           START=$(date -u -d "-${HOURS} hours" +%Y-%m-%dT%H:%M:%S.000Z)
           END=$(date -u +%Y-%m-%dT%H:%M:%S.000Z)
-          # صيغة Logflare القانونية (نفس ما يولّده Logs Explorer في اللوحة).
+          # صيغة ClickHouse في العنوان الجديد (أُوقف logs.all في ٢٣ سبتمبر ٢٠٢٦ وصار يردّ ٤١٠).
           # postgres_logs فقط له metadata.parsed.error_severity منظَّم؛
           # storage_logs لا يملك هذا الحقل فيُكتفى بتصفية نصّية على الرسالة.
           if [ -n "$RAW_SQL" ]; then
             SQL="$RAW_SQL"
           elif [ "$SOURCE" = "postgres_logs" ]; then
-            SQL="select ${SOURCE}.timestamp, id, event_message, parsed.error_severity, parsed.query from ${SOURCE} cross join unnest(metadata) as m cross join unnest(m.parsed) as parsed where parsed.error_severity in ('ERROR','FATAL','PANIC') order by timestamp desc limit 30"
+            SQL="select timestamp, event_message, log_attributes['parsed.error_severity'] as severity, log_attributes['parsed.query'] as query from logs where source = 'postgres_logs' and log_attributes['parsed.error_severity'] in ('ERROR','FATAL','PANIC') order by timestamp desc limit 30"
           else
-            SQL="select ${SOURCE}.timestamp, id, event_message from ${SOURCE} where event_message ilike '%error%' order by timestamp desc limit 30"
+            SQL="select timestamp, event_message from logs where source = '${SOURCE}' and event_message ilike '%error%' order by timestamp desc limit 30"
           fi
           ENC_SQL=$(python3 -c "import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1]))" "$SQL")
 
           echo "── المصدر: $SOURCE — من $START إلى $END ──"
           code=$(curl -s -o /tmp/logs.json -w '%{http_code}' \
-            "https://api.supabase.com/v1/projects/$REF/analytics/endpoints/logs.all?sql=${ENC_SQL}&iso_timestamp_start=${START}&iso_timestamp_end=${END}" \
+            "https://api.supabase.com/v1/projects/$REF/analytics/endpoints/logs?sql=${ENC_SQL}&iso_timestamp_start=${START}&iso_timestamp_end=${END}" \
             -H "Authorization: Bearer $TOKEN")
 
           if [ "$code" = "200" ]; then
