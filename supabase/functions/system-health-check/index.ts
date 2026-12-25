@@ -417,6 +417,13 @@ Deno.serve(async (req) => {
   // فإقفالُ daily-summary وcredit-monitor لا يجعلهما «معطوبتين» عنده.
   if (!(await isServiceRoleRequest(req))) return unauthorized(cors);
 
+  // رسالة الفحص اليومي (tools/daily-check.mjs): إرسالٌ فقط، بلا تشغيل فحوص هذه الدالة
+  const body = await req.json().catch(() => null);
+  if (typeof body?.notify === "string" && body.notify.trim()) {
+    const r = await sendTelegram(escHtml(body.notify.slice(0, 3500)), { parse_mode: "HTML" });
+    return json({ sent: r.ok }, r.ok ? 200 : 502);
+  }
+
   const sb = createClient(
     Deno.env.get("SUPABASE_URL")!,
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!

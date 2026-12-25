@@ -68,6 +68,16 @@ jobs:
             for f in preview/*.html; do sed -i 's#<head>#<head><meta name="robots" content="noindex,nofollow">#' "$f"; done
             echo "preview: $(ls preview | wc -l) files"
           fi
+      # معاينة مستقلة لكل محادثة (٢٥ ديسمبر): كان الفرعان يتزاحمان على /preview/ فيختفي رابط
+      # أُرسل للأستاذ عيسى. الفرع claude/lab يظهر في /preview-lab/ وclaude/promo في /preview-promo/
+      - name: Per-conversation previews
+        run: |
+          for n in lab promo; do
+            git clone -q --depth 1 --single-branch -b "claude/$n" "https://github.com/${{ github.repository }}" "preview-$n" 2>/dev/null || { rm -rf "preview-$n"; echo "claude/$n: لا يوجد فرع"; continue; }
+            rm -rf "preview-$n/.git"
+            for f in "preview-$n"/*.html "preview-$n"/lab/*.html; do [ -f "$f" ] && sed -i 's#<head>#<head><meta name="robots" content="noindex,nofollow">#' "$f"; done
+            echo "preview-$n: $(du -sm "preview-$n" | cut -f1)MB"
+          done
       # مجلد مهارات Claude (.claude) للعمل داخل المستودع فقط — بعضها مهاراتٌ من حسابٍ مسجَّل
       # (Skillry) لا يجوز نشرها للعامّة، فلا يُرفع إلى الموقع
       # ١٥ ديسمبر (تقرير الفحص): كان الموقع ينشر المستودع كله تقريباً، فصار مصدر دوال الخادم
@@ -75,7 +85,7 @@ jobs:
       # لا صفحة تحمّل شيئاً من هذه (فحصتُ مراجع الصفحات وsw.js)، فتُحذف من نسخة الموقع وحدها.
       - name: Exclude private folders from the site
         run: |
-          for r in . preview; do
+          for r in . preview preview-lab preview-promo; do
             [ -d "$r" ] || continue
             ( cd "$r" && rm -rf .claude .github .gstack supabase tools drafts khotah-skill exam-khotta-skill \
                 test-agents.sh skills-lock.json loop-budget.md loop-constraints.md && \
