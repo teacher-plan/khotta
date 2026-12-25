@@ -6,7 +6,7 @@
 // والأسهم والنصوص بدقّة. نموذج الصور يرسم خلفيةً مزخرفة بلا كتابة بالنمط المختار،
 // تُحفظ للوحدة والنمط والمقاس فتُعاد بلا تكلفة. بلا رسوم ← بلا نداء صور إطلاقاً.
 // ════════════════════════════════════════════════════════════════
-import { subjectRules, sourceRules, isEnglishSubject } from "../_shared/subjectProfile.ts";
+import { allRules, drawRules, isEnglishSubject } from "../_shared/subjectProfile.ts";
 import { r2Put, r2Exists, r2PublicUrl } from "../_shared/r2.ts";
 import { refundQuota, logAiCost } from "../_shared/quota.ts";
 import { guardVerses } from "../_shared/quran.ts";
@@ -143,7 +143,7 @@ export async function layeredConcept(admin: Any, user: Any, st: Record<string, s
       young ? "الطلاب صغار (الصفوف ١–٤): كلمات قليلة سهلة." : "",
       S(o.extra, 600) ? `توجيهات المعلّم (لها الأولوية ما لم تخالف الشروط): ${S(o.extra, 600)}` : "",
       `أعد JSON فقط بهذا الشكل: ${shapeFor(type, detail)}`,
-      subjectRules(subject, "infographic", grade) || sourceRules(subject),
+      allRules(subject, "infographic", grade, cur.lesson, cur.unit), drawRules(subject),
     ].filter(Boolean).join("\n");
     const model = st.model_mindmap || st.model_summary || "google/gemini-3.5-flash-lite";
     const r = await orFetch("https://openrouter.ai/api/v1/chat/completions", {

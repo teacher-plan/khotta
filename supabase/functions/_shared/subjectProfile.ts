@@ -3,13 +3,14 @@
 // واللعبة والإنفوجرافيك للإنجليزية يخرج بالعربية. هنا تعليماتٌ إنجليزية تُضاف في آخر النظام
 // وتتقدّم صراحةً على قواعد اللغة والأرقام السابقة.
 
-import { inIslamicScope, islamicRules } from "./islamicProfile.ts";
+import { inIslamicScope, islamicRules, isIslamicSubject } from "./islamicProfile.ts";
+import { inArabicScope, arabicRules } from "./arabicProfile.ts";
 
 export function isEnglishSubject(subject: string): boolean {
   return /إنجليزي|انجليزي|الإنكليزي|english/i.test(String(subject || ""));
 }
 
-export type ContentTask = "plan" | "game" | "infographic" | "mindmap" | "exam" | "summary" | "chat" | "extract";
+export type ContentTask = "plan" | "game" | "infographic" | "mindmap" | "exam" | "summary" | "chat" | "extract" | "sheet";
 
 // مستوى الإنجليزية لكل صف (٢٤ ديسمبر): من أدلة المعلّم الرسمية. الصفوف ٩–١٢ لا يذكر دليلها مستوى CEFR،
 // فتُترك صفحات الدرس هي الحَكَم ولا يُخترع لها مستوى.
@@ -96,6 +97,7 @@ const taskRules = (g: number): Record<ContentTask, string> => ({
   summary: "Write the summary in English. Quote the exact target words, phrases, grammar examples, story lines, audio track numbers and activity instructions as printed in the book. Do not translate.",
   chat: "When the teacher asks for student-facing material for this English lesson, produce it in English; explanations addressed to the teacher may be in Arabic.",
   extract: "This is an English textbook/teacher's book: keep all extracted lesson content (vocabulary, structures, examples, activity instructions, objectives) in English exactly as printed.",
+  sheet: "Write the student summary in English at the level of this grade: target words with meanings, the grammar pattern with an example, and the main idea of the text.",
 });
 
 // قواعد المصدر لكل مادةٍ عربية التعليمات: الآيات والأحاديث لا تُكتب من ذاكرة النموذج
@@ -121,16 +123,31 @@ export function subjectRules(subject: string, task: ContentTask, grade?: string 
   return `${common(g)}\n${taskRules(g)[task]}`;
 }
 
-// يُلحق تعليمات المادة في آخر تعليمات النظام (فتتقدّم على ما قبلها)
-export function withSubject(system: string, subject: string, task: ContentTask, grade?: string | number, lesson?: string): string {
-  const own = inIslamicScope(subject, grade) ? islamicRules(task, grade, lesson) : "";
-  return `${system}\n\n${subjectRules(subject, task, grade) || [own, sourceRules(subject)].filter(Boolean).join("\n\n")}`;
+// ملفّ المادة (المرحلة الثانية): الإسلامية ٥–٩ والعربية ٥–١٢. ما لا ملفّ له يعيد فراغاً
+export function profileRules(subject: string, task: ContentTask, grade?: string | number, lesson?: string, unit?: string): string {
+  if (inIslamicScope(subject, grade)) return islamicRules(task, grade, lesson);
+  if (inArabicScope(subject, grade)) return arabicRules(task, grade, lesson, unit);
+  return "";
 }
+
+// تعليمات المادة كاملةً: الإنجليزية، أو ملفّ المادة ومعه قواعد النصوص الشرعية دائماً
+export const allRules = (subject: string, task: ContentTask, grade?: string | number, lesson?: string, unit?: string): string =>
+  subjectRules(subject, task, grade) || [profileRules(subject, task, grade, lesson, unit), sourceRules(subject)].filter(Boolean).join("\n\n");
+
+// يُلحق تعليمات المادة في آخر تعليمات النظام (فتتقدّم على ما قبلها)
+export function withSubject(system: string, subject: string, task: ContentTask, grade?: string | number, lesson?: string, unit?: string): string {
+  return `${system}\n\n${allRules(subject, task, grade, lesson, unit)}`;
+}
+
+// ما لا يُرسم في صور التربية الإسلامية، لكل الصفوف
+export const drawRules = (subject: string): string => isIslamicSubject(subject)
+  ? "لا ترسم النبي ﷺ ولا أحداً من الأنبياء عليهم السلام أو الصحابة رضي الله عنهم أو الملائكة، ولا ظلاً أو هيئةً تدل عليهم: استعمل الأماكن والأدوات والخرائط والزخارف." : "";
 
 // اسم المنهج في تعليمات النظام: الرياضيات والعلوم وحدها على سلسلة كامبردج، وما عداها منهجٌ عُماني (كانت العبارة لكل المواد)
 export const curriculumName = (subject: string): string =>
   /رياضيات|^\s*(ال)?علوم\s*$|فيزياء|كيمياء|أحياء|احياء/.test(String(subject || "")) ? "منهج كامبردج" : "المنهج العُماني المعتمد";
 
-// نسخ الدرس (اختبار/ألعاب/تحضير) تأخذ ملفّ المادة إن كان لها ملفّ، وإلا بقيت على مهمة النقل كما كانت
+// نسخ الدرس (اختبار/ألعاب/تحضير/ملخّص) تأخذ ملفّ المادة إن كان لها ملفّ، وإلا بقيت على مهمة النقل كما كانت
 export const versionTask = (kind: string, subject: string, grade?: string | number): ContentTask =>
-  inIslamicScope(subject, grade) ? (({ exam: "exam", games: "game", prep: "plan" } as Record<string, ContentTask>)[kind] || "extract") : "extract";
+  inIslamicScope(subject, grade) || inArabicScope(subject, grade)
+    ? (({ exam: "exam", games: "game", prep: "plan", summary: "sheet" } as Record<string, ContentTask>)[kind] || "extract") : "extract";

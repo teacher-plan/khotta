@@ -196,7 +196,7 @@ Deno.serve(async (req) => {
         body: JSON.stringify({
           model: fast ? FAST : withImages ? model : (st.model_plan || st.ai_model || "google/gemini-3.5-flash-lite"),
           messages: [
-            { role: "system", content: withSubject(system, subject, "plan", grade, lesson) },
+            { role: "system", content: withSubject(system, subject, "plan", grade, lesson, unit) },
             { role: "user", content: withImages && images.length ? userContent : userMsg },
           ],
           response_format: { type: "json_object" },
