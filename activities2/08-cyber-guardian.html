@@ -21,6 +21,17 @@
 .msg .hd small{display:block;font-weight:600;opacity:.7;direction:ltr;text-align:right}
 .msg .bd{padding:16px 18px;font-size:clamp(19px,2.4vw,29px);font-weight:700;line-height:1.55}
 .msg .lk{direction:ltr;display:inline-block;color:#1F5FD1;text-decoration:underline;font-size:.85em}
+/* اللعب داخل المشهد */
+body[data-mode=game] .gtitle span{display:inline-block;background:rgba(5,30,42,.88);color:#fff;border-radius:99px;padding:.22em 1em .1em;text-shadow:none}
+body[data-mode=game] .gtitle:empty,body[data-mode=game] .top .nm{display:none}
+.cap~.gbar{order:10;margin-top:0}.gp{position:relative;z-index:6}
+.tiles{direction:ltr;display:grid;grid-template-columns:repeat(4,1fr);gap:7px;width:100%}.tiles .btn{min-height:58px;padding:4px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;font:700 clamp(17px,1.5vw,22px)/1.15 ui-monospace,Consolas,monospace}.tiles small{font:600 14.5px var(--f);opacity:.75}.tiles .btn:disabled{opacity:.32}
+.slots{direction:ltr;display:flex;gap:5px;width:100%;min-height:44px}.slots span{flex:1;min-width:0;border:2px dashed var(--line);border-radius:11px;display:grid;place-items:center;font:700 clamp(13px,1.1vw,16px) ui-monospace,Consolas,monospace;overflow:hidden}.slots .on{border:0;background:var(--a);color:#fff}.slots .good{border:0;background:var(--ok);color:#fff}
+.clock{position:fixed;inset-inline:0;bottom:104px;text-align:center;z-index:5;pointer-events:none}.clock b{display:inline-block;background:rgba(5,30,42,.9);color:var(--gold);border-radius:26px;padding:.24em .8em .06em;font:400 clamp(34px,4.6vw,76px)/1.25 var(--d);min-width:6em}.clock small{display:table;margin:7px auto 0;background:rgba(5,30,42,.8);border-radius:99px;padding:4px 16px;font:700 clamp(15px,1.3vw,20px) var(--f);color:#e6f8fb}
+.why{display:grid;gap:7px;width:100%}.why div{background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 14px;font-weight:700;font-size:clamp(17px,1.45vw,21px);text-align:start;line-height:1.5}
+.mail{display:grid;gap:7px;width:100%}.mail button{font:700 clamp(17px,1.5vw,22px)/1.5 var(--f);color:var(--ink);text-align:start;background:#fff;border:2px solid var(--line);border-radius:14px;padding:8px 14px;min-height:54px;cursor:pointer}.mail button>small{display:block;font-size:15px;opacity:.7}.mail .u{direction:ltr;unicode-bidi:isolate;display:inline-block}.mail .bad{border-color:var(--red);background:#fdeef0}.mail .ok{border-color:var(--ok);background:#ebf8f0}.mail em{display:block;font-style:normal;font-size:clamp(16px,1.35vw,19px);margin-top:3px}.mail .bad em{color:var(--red)}.mail .ok em{color:var(--ok)}
+.dec{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%}.dec .btn{padding:8px 4px;min-height:60px;font-size:clamp(16px,1.35vw,20px)}
+@media(max-width:900px),(max-aspect-ratio:1/1){.gp:has(.tiles),.gp:has(.mail){max-height:66vh;padding:10px 12px;gap:7px}.gp h3{font-size:21px}.gp p{font-size:15px}.tiles{gap:5px}.tiles .btn{min-height:46px;font-size:15.5px}.tiles small{font-size:13px}.slots{min-height:36px}.slots span{font-size:12px}.mail button{padding:6px 11px;font-size:16px;min-height:46px}.mail em{font-size:15px}.dec .btn{font-size:15px;min-height:50px}.gtitle{font-size:20px!important;top:60px!important}.clock{bottom:225px}.why div{font-size:15.5px;padding:6px 11px}}
 </style>
 </head>
 <body>
@@ -65,6 +76,109 @@ const MSGS = [
     why: 'فضولٌ مصطنع لتضغط الرابط المختصر المجهول. قد يسرق حسابك أو يثبّت برنامجاً ضاراً. لا نضغط، ونُبلغ عن الحساب.' },
 ];
 
+/* ══ اللعب داخل المشهد ══
+   كل قطعةٍ من كلمة المرور صفٌّ في السور. الآلة هنا تعرف الكلمات والأسماء والسنوات، فلا تخمّن حرفاً حرفاً:
+   احتمالات القطعة = حجم القائمة التي أُخذت منها، والزمن = حاصل ضربها ÷ ١٠ مليارات ÷ ٢. الصمود = مئة سنة. */
+const SPACE = { name: 1e3, year: 100, seq: 10, word: 5e4, sym: 33, mix: Math.pow(95, 4) }, HOLD = 100 * 31557600, MAXP = 5;
+const W_ = [['nakhla', 'نخلة'], ['bahr', 'بحر'], ['qalaa', 'قلعة'], ['shams', 'شمس'], ['jamal', 'جمل'], ['luban', 'لبان'], ['safina', 'سفينة'], ['qalam', 'قلم'], ['jabal', 'جبل'], ['tamr', 'تمر'], ['matar', 'مطر'], ['sadaf', 'صدف'], ['najma', 'نجمة'], ['bab', 'باب'], ['ghazal', 'غزال'], ['wadi', 'وادي']];
+const NM = [['ahmed', 'أحمد'], ['salim', 'سالم'], ['fatma', 'فاطمة'], ['maryam', 'مريم'], ['said', 'سعيد']], YR = ['2012', '2014', '2011', '2013', '2010'], MX = [['x7#K', 'x7#k'], ['Q9$v', 'q9$V'], ['b2&Z', 'B2&z'], ['R5%n', 'r5%N'], ['m8?T', 'M8?t']], SY = ['!', '@', '*', '&', '?'];
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const crackT = p => p.reduce((a, q) => a * SPACE[q.k], 1) / GPS / 2;
+const P_ = (c, a) => ({ c, a });
+/* أجزاء كل رسالة: ما يُلمس، وهل هو علامة خطر، ولماذا */
+const MAIL = {
+  bank: { m: 0, who: 'خدمة العملاء', addr: 'support@bank-secure-login.xyz', body: 'أُوقف حسابك البنكي! أدخل كلمة مرورك خلال ساعتين لتفعيله.', link: 'bank-secure-login.xyz/verify', v: 'report', f: { addr: 'العنوان ليس عنوان المصرف الرسمي.', body: 'تهديدٌ ومهلةٌ قصيرة كي لا تفكّر، ويطلب كلمة المرور. المصرف لا يطلبها أبداً.', link: 'رابطٌ غريب يفتح صفحةً مزيّفة.' }, fact: 'ندخل تطبيق المصرف بأنفسنا، ولا نفتح رابطاً وصلنا في رسالة.' },
+  salem: { m: 3, who: 'صديقك سالم', addr: 'رقمٌ جديد غير محفوظ', body: 'هذا رقمي الجديد. وصلك رمز تحقّقٍ بالغلط، أرسله لي بسرعة.', v: 'check', f: { addr: 'أيّ شخصٍ يستطيع أن يكتب اسم سالم.', body: 'رمز التحقّق مفتاح حسابك أنت، ومن يأخذه يدخل بدلاً منك.' }, fact: 'اتّصلنا بسالم على رقمه القديم فقال: لم أرسل شيئاً! الرمز لا نعطيه لأحد.' },
+  game: { m: 2, who: 'منصّة الألعاب', addr: 'rewards@game-free-coins.top', body: 'ربحت ٥٠٠٠ جوهرة! سجّل الدخول خلال ١٠ دقائق.', link: 'game-free-coins.top/login', v: 'report', f: { addr: 'العنوان لا يحمل اسم اللعبة الحقيقي.', body: 'جائزةٌ لم تشارك فيها، ومهلةٌ قصيرة.', link: 'صفحة دخولٍ مزيّفة تسرق حسابك.' }, fact: 'الجوائز الحقيقية تظهر داخل اللعبة نفسها.' },
+  teacher: { m: 0, who: 'معلّم الرياضيات', addr: 'منصّة المدرسة الرسمية', body: 'اختبار الوحدة الثالثة يوم الأحد. راجعوا الصفحات ٤٠ إلى ٤٥.', v: 'ok', f: {}, fact: 'قناةٌ نعرفها، ولا تطلب بيانات، ولا رابط فيها ولا تهديد.' },
+  parcel: { m: 3, who: 'شركة التوصيل', addr: 'رقمٌ دولي', body: 'طردك معلّق. ادفع نصف ريالٍ لإعادة توصيله.', link: 'deliv-ery-om.info/pay', v: 'report', f: { addr: 'شركةٌ محلّية تراسلك من رقمٍ دولي؟', body: 'المبلغ الصغير طُعم، والهدف بيانات البطاقة. وهل طلبتَ طرداً أصلاً؟', link: 'اسمٌ مقطّع يقلّد اسم شركة.' }, fact: 'نبحث عن الطرد في تطبيق الشركة الرسمي.' },
+  admin: { m: 2, who: 'إدارة المدرسة', addr: 'admin@schoo1.example', body: 'نرجو تحديث كلمة المرور من الرابط قبل نهاية الدوام.', link: 'schoo1.example/reset', v: 'report', f: { addr: 'دقّقوا: schoo1 آخرها الرقم 1 وليس الحرف l.', body: 'يستعجلك لتغيّر كلمة المرور من رابط.', link: 'الحيلة نفسها: الرقم 1 مكان الحرف l.' }, fact: 'حرفٌ واحد يكفي للخداع. نفتح موقع المدرسة بأنفسنا أو نسأل الإدارة.' },
+  sister: { m: 1, who: 'أختك', addr: 'رقمها المحفوظ عندك', body: 'أرسل لي صورة بطاقتك الآن، ولا تتّصل فأنا مشغولة.', v: 'check', f: { body: 'طلبٌ غير معتاد، ومستعجل، ويمنعك من الاتصال. قد يكون حسابها مسروقاً.' }, fact: 'اتّصلنا بها فقالت: سُرق حسابي! الرقم المحفوظ وحده لا يكفي.' },
+  code: { m: 0, who: 'منصّة المدرسة', addr: 'المرسل المعتاد', body: 'رمز دخولك ٤٨٢٩١٣. لا تشاركه مع أحد. (كنتَ تسجّل الدخول الآن بنفسك)', v: 'ok', f: {}, fact: 'أنت من طلب الرمز، والرسالة لا تطلب منك شيئاً. نستعمله ولا نشاركه.' },
+};
+const GOODP = { addr: 'مرسلٌ نعرفه.', body: 'لا شيء مريب هنا.' };
+const G3 = f => K.world(w => f(w.scene.play(), w)), live = v => K.stage.firstElementChild === v;
+const view = t => { const v = K.game(''); v.querySelector('.gtitle').innerHTML = t ? '<span>' + Kit.esc(t) + '</span>' : ''; return v; };
+const btn = (t, c, f) => { const b = K.el('button', 'btn ' + c, t); b.onclick = () => { K.SFX.tap(); f(b); }; return b; };
+const side = w => w.adjust({ ox: -.22, py: .26 }), mid = w => w.adjust({ oy: .12, py: .1 });
+const add = (i, n) => { teams.list[i].score += n; teams.render(); };
+const UN = [[31557600, 'سنة', 'سنتين', 'سنوات', 'سنة'], [86400, 'يوم', 'يومين', 'أيام', 'يوماً'], [3600, 'ساعة', 'ساعتين', 'ساعات', 'ساعة'], [60, 'دقيقة', 'دقيقتين', 'دقائق', 'دقيقة'], [1, 'ثانية', 'ثانيتين', 'ثوانٍ', 'ثانية']];
+const time = s => { if (s < 1) return 'أقلّ من ثانية'; if (s >= HOLD * .999) return 'مئة سنة'; const u = UN.find(q => s >= q[0]), n = Math.floor(s / u[0]); return n === 1 ? u[1] : n === 2 ? u[2] : Kit.AR(n) + ' ' + (n < 11 ? u[3] : u[4]); };
+const forT = T => T.name.startsWith('ال') ? 'لل' + T.name.slice(2) : 'لـ ' + T.name;
+let ti = 0, set = [], mails = [], mi = 0, lost = 0;
+function enter(lv) {
+  K.onLost = () => { K.say('نكمل بلا مشهد', 'info'); bag = K.Bag(MSGS); round = 0; lab(); };
+  teams = K.Teams(null, home.n || 3); K.valuesRow(teams, [[1, 'كشف حيلة'], [1, 'تعليلٌ ذكي']]);
+  ti = 0; mi = 0; lost = 0; mails = (lv === 'x' ? ['admin', 'salem', 'code', 'parcel', 'sister', 'bank'] : ['bank', 'salem', 'teacher', 'game', 'parcel']).map(k => MAIL[k]);
+  G3(P => P.fort()); set = shuffle(W_); build(1);
+}
+/* ١ بناء السور */
+function build(tryN) {
+  const T = teams.list[ti], v = view('سور ' + T.name), wd = [0, 1, 2, 3, 4, 5].map(i => set[(ti * 3 + i) % set.length]);
+  const pool = build.pool = tryN > 1 ? build.pool : shuffle([...wd.map(([t, a]) => ({ t, a, k: 'word' })), { t: NM[ti][0], a: NM[ti][1], k: 'name' }, { t: YR[ti], a: 'سنة', k: 'year' }, { t: '1234', a: 'أرقام', k: 'seq' }, { t: SY[ti], a: 'رمز', k: 'sym' }, { t: MX[ti][0], a: 'خليط', k: 'mix' }, { t: MX[(ti + 1) % 5][0], a: 'خليط', k: 'mix' }]);
+  let pick = build.pick = []; G3((P, w) => { P.fort(); P.wall([]); side(w); });
+  const p = K.panel(v, `<h3>ابنوا كلمة مرور ${Kit.esc(T.name)}</h3><p>كل قطعةٍ صفٌّ في السور. لكم ${Kit.AR(MAXP)} قطع، وستُختبر ذاكرتكم بعدها!</p>`);
+  const sl = K.el('div', 'slots'), g = K.el('div', 'tiles'), bar = K.el('div', 'row'), un = btn('⌫ تراجع', '', () => { pick.pop(); paint(); }), go = btn('إلى الاختبار', 'p big', () => attack(pick, tryN));
+  const paint = () => { sl.innerHTML = [...Array(MAXP)].map((_, i) => `<span class="${pick[i] ? 'on' : ''}">${pick[i] ? Kit.esc(pick[i].t) : ''}</span>`).join(''); [...g.children].forEach((b, i) => { b.disabled = pick.includes(pool[i]) || pick.length >= MAXP; }); un.disabled = !pick.length; go.disabled = pick.length < 2; G3(P => P.wall(pick)); };
+  pool.forEach(q => { const b = K.el('button', 'btn', `${Kit.esc(q.t)}<small>${q.a}</small>`); b.onclick = () => { K.SFX.play('tock', .7); pick.push(q); paint(); }; g.appendChild(b); });
+  bar.append(un, go); p.append(sl, g, bar); paint();
+}
+/* ٢ آلة التخمين */
+function attack(pick, tryN) {
+  const T = teams.list[ti], v = view('آلة التخمين تهاجم سور ' + T.name), c = K.el('div', 'clock', '<b>٠</b><small>تجرّب ١٠ مليارات كلمةٍ في الثانية</small>'), s = crackT(pick), num = c.firstChild; v.appendChild(c);
+  G3((P, w) => { mid(w); P.attack(s, HOLD, (e, x) => { if (!live(v)) return; if (e === 'hit') K.SFX.play('clank', .5); if (e === 't') num.textContent = time(Math.min(x, Math.max(s, .1))); if (e === 'fall') { K.SFX.play('groan', .8); num.textContent = time(s); c.lastChild.textContent = 'انهار السور!'; } }, fell => { if (!live(v)) return; fell ? broke(pick, s, tryN) : (K.SFX.win(), num.textContent = 'صمد السور!', c.lastChild.textContent = 'مضت مئة سنة ولم تصل الآلة إلى الكلمة', add(ti, tryN > 1 ? 1 : 2), setTimeout(() => { if (live(v)) recall(pick, s); }, 2600)); }); });
+}
+function broke(pick, s, tryN) {
+  const k = pick.map(q => q.k), y = []; const T = teams.list[ti];
+  if (k.includes('seq')) y.push('<b>1234</b> من أول ما تجرّبه الآلة.');
+  if (k.includes('name') || k.includes('year')) y.push('الاسم والسنة يعرفهما كل من يعرفك، وخياراتهما قليلة.');
+  if (pick.length < MAXP) y.push(`بنيتم ${Kit.AR(pick.length)} صفوفٍ فقط. كل كلمةٍ عشوائية تضاعف الوقت ٥٠ ألف مرّة.`); else if (!y.length) y.push('السور يحتاج قطعاً أصعب.');
+  const v = view('كُسرت كلمة ' + T.name); G3((P, w) => side(w));
+  const p = K.panel(v, `<h3>كُسرت في ${time(s)}</h3><div class="why">${y.map(x => `<div>${x}</div>`).join('')}</div><p>لا بأس، هكذا نتعلّم بناء سورٍ أقوى.</p>`);
+  const b = K.el('div', 'row'); if (tryN < 2) b.append(btn('نرمّم السور', 'p big', () => build(2))); b.append(btn(ti < teams.list.length - 1 ? 'الفريق التالي' : 'إلى البوّابة', tryN < 2 ? '' : 'p big', nextTeam)); p.appendChild(b);
+}
+function nextTeam() { if (++ti < teams.list.length) build(1); else story(); }
+/* ٣ الذاكرة: كلمةٌ قويّة لا نتذكّرها لا تنفع */
+function recall(pick, s) {
+  const T = teams.list[ti], v = view('هل يتذكّرها ' + T.name + '؟'), pool = build.pool, twin = pick.filter(q => q.k === 'mix').map(q => ({ t: MX.find(m => m[0] === q.t)[1], a: 'خليط' }));
+  G3((P, w) => { P.hide(); side(w); }); const extra = shuffle(pool.filter(q => !pick.includes(q))).slice(0, 4 - twin.length), all = shuffle([...pick, ...twin, ...extra]); let i = 0, bad = false;
+  const p = K.panel(v, '<h3>افتحوا الحصن بكلمتكم</h3><p>اضغطوا القطع بترتيبها الذي بنيتموه، بلا مساعدة من الفرق الأخرى.</p>'), sl = K.el('div', 'slots', pick.map(() => '<span>؟</span>').join('')), g = K.el('div', 'tiles');
+  const end = ok => { g.remove(); ok ? (K.SFX.win(), add(ti, 1)) : K.SFX.soft(); const words = pick.every(q => q.k !== 'mix');
+    p.appendChild(K.el('div', 'why', `<div>${ok ? (words ? 'قويّةٌ وسهلة التذكّر! الكلمات ترسم صورةً في الذهن.' : 'ذاكرةٌ قويّة! لكن هل ستتذكّرونها بعد أسبوع؟') : 'الترتيب الصحيح: <span style="direction:ltr;unicode-bidi:isolate">' + pick.map(q => Kit.esc(q.t)).join(' - ') + '</span><br>من ينسى كلمته يكتبها على ورقة، والورقة تضيع أو تُسرق. تخيّلوا قصّةً تجمع القطع.'}</div>`));
+    p.appendChild(btn(ti < teams.list.length - 1 ? 'الفريق التالي' : 'إلى البوّابة', 'p big', nextTeam)); };
+  all.forEach(q => { const b = K.el('button', 'btn', `${Kit.esc(q.t)}<small>${q.a}</small>`); b.onclick = () => { if (bad) return; if (q === pick[i]) { K.SFX.play('ding', .5); b.disabled = true; sl.children[i].className = 'good'; sl.children[i].textContent = q.t; const r = i; G3(P => P.showRow(r)); if (++i === pick.length) end(true); } else { bad = true; end(false); } }; g.appendChild(b); });
+  p.append(sl, g);
+}
+/* ٤ البوّابة */
+function story() {
+  const v = view('الآن: البوّابة'); G3((P, w) => { P.fort(); P.come(0); mid(w); }); K.cap(v, 'السور القويّ لا يكفي، فالمخادع يطلب منك أن تفتح له الباب بنفسك.');
+  const g = K.el('div', 'gbar'); g.append(btn('من بالباب؟', 'p big', mail)); v.appendChild(g);
+}
+function mail() {
+  const M = mails[mi], t = mi % teams.list.length, T = teams.list[t], v = view(''); G3((P, w) => { P.come(M.m); side(w); });
+  const p = K.panel(v, `<span class="tag">الرسالة ${Kit.AR(mi + 1)} من ${Kit.AR(mails.length)}</span><p>المسوا أيّ جزءٍ لنفحصه، ثم القرار <b style="color:${T.color}">${Kit.esc(forT(T))}</b></p>`), m = K.el('div', 'mail'), d = K.el('div', 'dec');
+  [['addr', `${Kit.esc(M.who)}<small><span class="u">${Kit.esc(M.addr)}</span></small>`], ['body', Kit.esc(M.body)], ...(M.link ? [['link', `<span class="u" style="color:#1F5FD1;text-decoration:underline">${Kit.esc(M.link)}</span>`]] : [])].forEach(([k, h]) => {
+    const b = K.el('button', '', h); b.onclick = () => { if (b.className) return; const bad = M.f[k]; b.className = bad ? 'bad' : 'ok'; b.appendChild(K.el('em', '', (bad ? '⚠\uFE0E ' : '✓ ') + Kit.esc(bad || GOODP[k]))); K.SFX.play(bad ? 'tock' : 'ding', .6); }; m.appendChild(b); });
+  [['ok', 'افتحوا له'], ['check', 'نتحقّق أولاً'], ['report', 'نمنعه ونُبلغ']].forEach(([k, l]) => d.append(btn(l, k === 'ok' ? '' : '', () => decide3(M, k, t)))); p.append(m, d);
+}
+function decide3(M, v0, t) {
+  const danger = M.v !== 'ok', best = v0 === M.v, v = view(''), pts = best ? 2 : (danger && v0 !== 'ok') || (!danger && v0 === 'check') ? 1 : 0; G3((P, w) => mid(w));
+  const done = () => { if (live(v)) after(M, v0, t, pts); }, cap = x => { if (live(v)) K.cap(v, x); };
+  const gone = () => { cap('انكشف القناع!'); K.SFX.win(); G3(P => P.block(true, done)); };
+  if (v0 === 'ok') { cap('تُفتح البوّابة…'); const i = lost; if (danger) lost = Math.min(5, lost + 1); G3(P => P.open(danger, Math.min(4, i), done)); setTimeout(() => { if (!live(v)) return; if (danger) { K.SFX.soft(); cap('خدعنا! ضاعت نافذةٌ من الحصن.'); } else { K.SFX.win(); cap('أهلاً بك. رسالةٌ سليمة.'); } }, 2300); }
+  else if (v0 === 'report') { if (danger) gone(); else { cap('عاد حاملاً رسالته…'); K.SFX.soft(); G3(P => P.block(false, done)); } }
+  else { cap('نسأل صاحب الاسم نفسه بطريقةٍ نعرفها…'); G3(P => P.ask(M.m === 1, () => { if (!live(v)) return; if (danger) { cap('«لم أرسل شيئاً!»'); setTimeout(() => { if (live(v)) gone(); }, 1300); } else { cap('«نعم، أنا أرسلتها.»'); K.SFX.win(); G3(P2 => P2.open(false, 0, done)); } })); }
+}
+function after(M, v0, t, pts) {
+  const L = { ok: 'نفتح له', check: 'نتحقّق أولاً', report: 'نمنعه ونُبلغ' }, T = teams.list[t], v = view(''); add(t, pts); G3((P, w) => side(w));
+  const f = Object.values(M.f), p = K.panel(v, `<h3>القرار الأفضل: ${L[M.v]}</h3><div class="why"><div>${Kit.esc(M.fact)}</div>${f.map(x => `<div>⚠\uFE0E ${Kit.esc(x)}</div>`).join('')}</div><p><b style="color:${T.color}">${Kit.esc(T.name)}</b>: ${['لا نقاط', 'نقطة، قرارٌ حذر', 'نقطتان'][pts]}</p>`);
+  p.appendChild(btn(mi < mails.length - 1 ? 'الرسالة التالية' : 'كيف حال الحصن؟', 'p big', () => { ++mi < mails.length ? mail() : finish(); }));
+}
+function finish() {
+  const v = view(lost ? `سلمت ${Kit.AR(5 - lost)} نوافذ من ٥` : 'سلم الحصن كلّه!'); G3((P, w) => { P.party(); mid(w); }); K.SFX.win(); K.cap(v, lost ? 'إن ضغطتَ رابطاً بالخطأ: أخبر شخصاً كبيراً، وغيّر كلمة المرور، وفعّل التحقّق بخطوتين.' : 'كلمةٌ طويلة نتذكّرها، وبابٌ لا يُفتح إلا بعد التحقّق.');
+  const g = K.el('div', 'gbar'); g.append(btn('إلى التأمّل', 'p big', () => K.reflect({ value: 'الحذر والمسؤولية', questions: ['ما الذي جعل السور يصمد: صعوبة القطع أم عددها؟', 'ما العلامات التي تكشف رسالة التصيّد؟', 'ماذا تفعل إن ضغطت رابطاً مشبوهاً بالخطأ؟'] }, home))); v.appendChild(g);
+}
+
 let K, teams, bag, round = 0, cur, locked = false, timer;
 K = Kit.build({
   title: 'الحارس الرقمي', accent: '#127C8A', accent2: '#0B5560', 
@@ -73,11 +187,11 @@ K = Kit.build({
     goal: 'الأمن السيبراني: فهم ما يجعل كلمة المرور قويّة (الطول أولاً ثم التنوّع وتجنّب الشائع)، وكشف رسائل التصيّد وحيلها (المهلة، الجائزة، الرابط الغريب، طلب الرمز)، والتصرّف الصحيح: لا أضغط، أتحقّق، أُبلغ.',
     tools: 'الشاشة ولوحة مفاتيح.',
     groups: 'فرقٌ من ٣–٤ طلاب.',
-    steps: ['الجزء الأول: كل فريقٍ يقترح كلمة مرور ونكتبها على الشاشة (ليست كلمة أحدٍ الحقيقية!).', 'نقارن زمن الكسر: ماذا حدث حين أطلنا الكلمة؟ حين أضفنا رمزاً؟', 'الجزء الثاني: نعرض الرسالة، ونصف دقيقة للفريق: ما الحيلة؟', 'نقرّر: أضغط، أتجاهل وأُبلغ، أم أتحقّق أولاً؟', 'نكشف التحليل.'],
-    time: '٢٠–٢٥ دقيقة.',
+    steps: ['السور: يختار كل فريقٍ قطع كلمة مروره من الشاشة، وكل قطعةٍ صفٌّ من الحجارة. لا يكتب أحدٌ كلمته الحقيقية.', 'الهجوم: آلة التخمين تضرب السور. يصمد إن احتاجت أكثر من مئة سنة، وإلا انهار، وللفريق محاولةٌ ثانية.', 'الذاكرة: يفتح الفريق الحصن بترتيب قطعه نفسه. كلمةٌ قويّة لا نتذكّرها لا تنفع.', 'البوّابة: يصل حامل رسالة. يلمس الطلاب أجزاءها لفحصها، ثم يقرّر صاحب الدور: نفتح له، نتحقّق، أو نمنعه ونُبلغ.', 'نرى العاقبة ونقرأ السبب. من أدخل مخادعاً خسر الحصن نافذة.', 'على الأجهزة الضعيفة يظهر مختبر الكلمات والرسائل بلا مشهد.'],
+    time: '٢٥–٣٠ دقيقة لثلاثة فرق. لوقتٍ أقصر: فريقان، أو البوّابة في حصّةٍ أخرى.',
     script: 'اليوم أنتم حرّاس رقميون! المخترقون لا يكسرون الأبواب — بل يخدعون الناس ليفتحوها لهم. سنتعلّم كيف نبني باباً قوياً… وكيف نكشف من يطرق بخدعة.',
-    tips: 'أكّدوا: لا يكتب أحدٌ كلمته الحقيقية أبداً، والصفحة لا تحفظ شيئاً. والنصيحة الذهبية: عبارة مرور طويلة من كلماتٍ عشوائية أقوى من كلمةٍ قصيرة معقّدة.',
-    points: 'نقطتان لأقوى كلمة مرور يسهل تذكّرها، ونقطة لكل حيلة تصيّدٍ يكتشفها فريق، ونقطتان للقرار الصحيح مع تعليل.',
+    tips: 'أكّدوا: لا يكتب أحدٌ كلمته الحقيقية أبداً، والصفحة لا تحفظ شيئاً. والنصيحة الذهبية: عبارة مرور طويلة من كلماتٍ عشوائية أقوى من كلمةٍ قصيرة معقّدة. أزمنة الكسر تقديرية: نفترض آلةً تجرّب ١٠ مليارات كلمةٍ في الثانية وتعرف ٥٠ ألف كلمة.',
+    points: 'تُحسب آلياً: نقطتان لسورٍ يصمد من أول مرّة ونقطة من الثانية، ونقطة لتذكّر الكلمة، ونقطتان لأفضل قرارٍ عند البوّابة ونقطة للقرار الحذر. وتضيف أنت نقطة لمن كشف حيلةً أو علّل.',
     levels: 'للصفوف ٥–٦: نركّز على «لا تشارك الرمز» و«لا تضغط رابطاً غريباً». للصفوف ٩–١٠: نشرح المصادقة الثنائية ولماذا تحمي حتى لو سُرقت الكلمة.',
     close: ['ما الذي يجعل كلمة المرور قويّة فعلاً؟', 'ما العلامات التي تكشف رسالة التصيّد؟', 'ماذا تفعل إن ضغطت رابطاً مشبوهاً بالخطأ؟ (نخبر الكبار، نغيّر الكلمة، نفعّل التحقّق الثنائي)'],
   },
@@ -86,9 +200,10 @@ bag = K.Bag(MSGS);
 
 function home() {
   if (timer) timer.pause(); round = 0;
-  K.start({ emblem: '🛡️', sub: 'كم ثانية يحتاج المخترق لكسر كلمة مرورك؟ وهل تكشف الرسالة المزيّفة قبل أن تضغط؟',
-    meta: [['الصفوف', '٥ – ١٠'], ['الزمن', '٢٠ – ٢٥ دقيقة'], ['المهارة', 'الأمن الرقمي'], ['القيمة', 'الحذر والمسؤولية']],
-    teams: [3, [2, 3, 4, 5]], onGo: n => { teams = null; home.n = n; lab(); } });
+  K.start({ emblem: '🛡️', sub: K.has3d ? 'ابنوا سوراً من كلمة مروركم، واحموا بوّابته من المخادعين. هل يصمد حصنكم مئة سنة؟' : 'كم ثانية يحتاج المخترق لكسر كلمة مرورك؟ وهل تكشف الرسالة المزيّفة قبل أن تضغط؟',
+    meta: [['الصفوف', '٥ – ١٠'], ['الزمن', '٢٥ – ٣٠ دقيقة'], ['المهارة', 'الأمن الرقمي'], ['القيمة', 'الحذر والمسؤولية']],
+    levels: K.has3d ? [['n', 'أساسي', 'السور و٥ رسائل'], ['x', 'متقدّم', '٦ رسائل أدقّ خداعاً']] : null,
+    teams: [3, [2, 3, 4, 5]], onGo: (n, lv) => { teams = null; home.n = n; if (K.has3d) return enter(lv); lab(); } });
 }
 
 function lab() {
@@ -114,7 +229,7 @@ function lab() {
   const tb = K.el('div', 'teams'); w.appendChild(tb);
   if (!teams) teams = K.Teams(tb, home.n || 3); else teams.mount(tb);
   w.appendChild(K.valuesRow(teams, [[2, 'أقوى كلمة يسهل تذكّرها'], [1, 'ملاحظة ذكية']]));
-  const e = K.el('div', 'explain', '<b>الخلاصة:</b> الطول أقوى سلاح! عبارة مرور من ٤ كلمات عشوائية (مثل nakhla-bahr-qalaa-shams) أقوى من كلمةٍ قصيرة معقّدة وأسهل تذكّراً. ولا تُعِد استعمال الكلمة نفسها في أكثر من موقع. <span class="muted">(التقدير تقريبي: ١٠ مليارات تخمين في الثانية)</span>');
+  const e = K.el('div', 'explain', '<b>الخلاصة:</b> الطول أقوى سلاح! عبارة مرور من كلمات عشوائية لا رابط بينها (مثل nakhla-bahr-qalaa-shams) أقوى من كلمةٍ قصيرة معقّدة وأسهل تذكّراً. ولا تُعِد استعمال الكلمة نفسها في أكثر من موقع. <span class="muted">(التقدير تقريبي: ١٠ مليارات تخمين في الثانية، حرفاً حرفاً)</span>');
   w.appendChild(e);
   const nx = K.el('button', 'btn p big', 'الجزء ٢: هل تضغط؟ ←'); nx.onclick = () => { K.SFX.tap(); play(); }; w.appendChild(nx);
   K.stage.appendChild(w); setTimeout(() => inp.focus(), 100);
