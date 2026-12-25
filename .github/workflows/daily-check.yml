@@ -1,0 +1,29 @@
+# الفحص اليومي للمنصّة قبل الدوام: يفتح الصفحات الحيّة على مقاس الهاتف، ويقرأ أخطاء
+# الدوال والمهام المجدولة، ويرسل إلى تلغرام عند وجود مشكلة فقط. المنطق في tools/daily-check.mjs
+name: Daily platform check
+on:
+  schedule:
+    - cron: '47 1 * * *'   # ٥:٤٧ صباحاً بتوقيت مسقط
+  workflow_dispatch:
+    inputs:
+      test_alert:
+        description: 'أرسل رسالة تجربة إلى تلغرام'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: daily-check
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - run: npm i --no-save --no-package-lock playwright@1.63.0 && npx playwright install --with-deps chromium
+      - run: node tools/daily-check.mjs
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          TEST_ALERT: ${{ inputs.test_alert }}
