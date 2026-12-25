@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       ids: { description: 'معرّفات المواد مفصولة بمسافة، أو ALL', required: true }
-      mode: { description: 'books أو guides', required: false, default: 'books' }
+      mode: { description: 'books أو guides أو shift (ids = المجلد القديم:الجديد:العدد)', required: false, default: 'books' }
       set: { description: 's2 (الفصل الثاني) أو s1 (الفصل الأول)', required: false, default: 's2' }
 jobs:
   prep:
@@ -17,6 +17,7 @@ jobs:
           python3 - "${{ inputs.ids }}" >> $GITHUB_OUTPUT <<'P'
           import json,sys
           ids=sys.argv[1].split()
+          if '${{ inputs.mode }}'=='shift': print('m='+json.dumps(ids)); raise SystemExit
           if ids==['ALL']: ids=[p['id'] for p in json.load(open('tools/curriculum/${{ inputs.set }}/plan.json')) if p['books']]
           if '${{ inputs.mode }}'=='guides': g=json.load(open('tools/curriculum/${{ inputs.set }}/guides.json')); ids=[i for i in ids if i in g]
           print('m='+json.dumps(ids))
@@ -36,5 +37,10 @@ jobs:
         run: |
           SVC=$(supabase projects api-keys --project-ref mkdsnnfkkdwdkywnwnjh -o json | jq -r '.[]|select(.name=="service_role")|.api_key')
           echo "::add-mask::$SVC"
+          if [ "${{ inputs.mode }}" = shift ]; then
+            pip install -q requests pillow
+            IFS=: read -r OLD NEW N <<< "${{ matrix.id }}"
+            SVC="$SVC" python3 tools/storage/shift_book_r2.py "$OLD" "$NEW" "$N"; exit $?
+          fi
           pip install -q requests gdown pymupdf
           SET="${{ inputs.set }}" MODE="${{ inputs.mode }}" SVC="$SVC" SBT="$SUPABASE_ACCESS_TOKEN" python3 tools/storage/import_pdf_r2.py ${{ matrix.id }}
