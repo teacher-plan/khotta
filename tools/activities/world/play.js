@@ -1,11 +1,12 @@
-// العوالم التي تُلعب من الداخل: غرف المحقّقين، ومختبر الجسور، ورحلة المريخ، وإنقاذ المدرسة.
+// العوالم التي تُلعب من الداخل: غرف المحقّقين، ومختبر الجسور، ورحلة المريخ، وإنقاذ المدرسة، وتحدّي التقدير.
 // واجهة النشاط تبقى مشهدها الأصلي، ويُبنى عالم اللعب عند أول حاجةٍ إليه.
 import { T, PI, rnd, grp } from './parts.js';
 import { rooms } from './play-rooms.js';
 import { bridge } from './play-bridge.js';
 import { mars } from './play-mars.js';
 import { school } from './play-school.js';
-const MAKE = { a07: rooms, a09: bridge, b07: mars, a18: school };
+import { estimate } from './play-estimate.js';
+const MAKE = { a07: rooms, a09: bridge, b07: mars, a18: school, b09: estimate };
 export const io = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 
 export function withPlay(key, home) {
