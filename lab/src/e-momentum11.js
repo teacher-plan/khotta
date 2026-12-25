@@ -6,6 +6,12 @@ const f1 = v => ar((Math.abs(v) < .05 ? 0 : v).toFixed(1)), f2 = v => ar((Math.a
 const fs = v => ar(+v.toFixed(2) || 0);
 const still = R => (R.uA === 0) !== (R.uB === 0), same = R => R.mA === R.mB;
 
+/* العربة: خشب وعجلات صفراء كما في صورة الكتاب */
+export const cart = (G, n, col) => { const TL = 1.9, HB = TL / 2, Y = .2, pine = std(0xd9a45f, .55), yel = std(0xf2cf2a, .35), g = new T.Group(); G.add(g); mesh(box(TL, .34, .98, .05), pine, g, 0, .44); mesh(box(.26, .4, .98, .04), pine, g, HB - .13, .78);
+      g.wh = []; [-1, 1].forEach(x => [-1, 1].forEach(z => { const w = new T.Group(); w.position.set(x * .6, .24, z * .54); g.add(w); mesh(cyl(.24, .24, .13, 36), yel, w).rotation.x = Math.PI / 2; mesh(cyl(.07, .07, .15, 16), M.steel, w).rotation.x = Math.PI / 2; mesh(box(.05, .32, .142, .01), std(0xc9a915, .5), w); g.wh.push(w); }));
+      [1, -1].forEach(z => { const p = plate(g, n, .56, .32, 0, .45, z * .496, 215, col, '#1b1206'); if (z < 0) p.rotation.y = Math.PI; });
+      mesh(box(TL + .5, 1.7, 1.5, .05), inv(), g, 0, .75, 0, false); g.n = n; g.position.y = Y - .08; return g; };
+
 export const collide11 = { world: 'lab', unit, bright: true, name: 'تصادم العربات', lesson: 'التصادمات وكمّية التحرّك (٥-١ إلى ٥-٣)', hint: 'اسحب العربة A إلى الخلف حتى يشتدّ المطاط، ثم اضغط الزرّ الأحمر',
   view: a => a < 1 ? fit(a, 10, 13.6, v3(0, .72, 1), v3(0, 1.75, .4)) : fit(a, 16.4, 9.8, v3(0, .55, 1), v3(0, 1.85, .3)),
   missions: [
@@ -21,13 +27,7 @@ export const collide11 = { world: 'lab', unit, bright: true, name: 'تصادم �
     [-1, 1].forEach(k => { mesh(box(HL * 2, .16, .07, .02), std(0x23282c, .45, .4), G, 0, .16, k * .82); [-1, 1].forEach(q => { mesh(cyl(.07, .09, .85, 20), M.steel, G, k * XB, .5, q * .98); mesh(new T.SphereGeometry(.11, 20, 14), std(0xc23b2e, .4), G, k * XB, .93, q * .98); }); });
     for (let x = -Math.floor(XB); x <= XB; x++) mesh(box(.025, .01, x % 2 ? .2 : .34, .002), M.black, G, x, .123, .62, false);
     const band = [0, 1].map(() => wire(S, 0x2fae9d, .042));
-    /* العربة: خشب وعجلات صفراء كما في صورة الكتاب */
-    const pine = std(0xd9a45f, .55), yel = std(0xf2cf2a, .35);
-    const cart = (n, col) => { const g = new T.Group(); G.add(g); mesh(box(TL, .34, .98, .05), pine, g, 0, .44); mesh(box(.26, .4, .98, .04), pine, g, HB - .13, .78);
-      g.wh = []; [-1, 1].forEach(x => [-1, 1].forEach(z => { const w = new T.Group(); w.position.set(x * .6, .24, z * .54); g.add(w); mesh(cyl(.24, .24, .13, 36), yel, w).rotation.x = Math.PI / 2; mesh(cyl(.07, .07, .15, 16), M.steel, w).rotation.x = Math.PI / 2; mesh(box(.05, .32, .142, .01), std(0xc9a915, .5), w); g.wh.push(w); }));
-      [1, -1].forEach(z => { const p = plate(g, n, .56, .32, 0, .45, z * .496, 215, col, '#1b1206'); if (z < 0) p.rotation.y = Math.PI; });
-      mesh(box(TL + .5, 1.7, 1.5, .05), inv(), g, 0, .75, 0, false); g.n = n; g.position.y = Y - .08; return g; };
-    const A = cart('A', '#ffc864'), B = cart('B', '#86f0d3'); B.rotation.y = Math.PI;
+    const A = cart(G, 'A', '#ffc864'), B = cart(G, 'B', '#86f0d3'); B.rotation.y = Math.PI;
     const turns = 6, hx = Array.from({ length: 145 }, (_, i) => { const u = i / 144; return v3(u, Math.sin(u * turns * 6.2832) * .13, Math.cos(u * turns * 6.2832) * .13); }), spr = new T.Group(); spr.position.set(HB, .62, 0); A.add(spr); const coil = mesh(new T.TubeGeometry(new T.CatmullRomCurve3(hx), 260, .024, 6), M.steel, spr), cap = mesh(cyl(.2, .2, .05, 28), std(0xc23b2e, .4), spr); cap.rotation.z = Math.PI / 2;
     const pads = [A, B].map(c => { const g = new T.Group(); g.position.set(HB, .62, 0); c.add(g); mesh(box(.03, .56, .86, .01), M.steel, g, .015); mesh(box(PD - .03, .42, .6, .03), std(0xf5f3ec, .95), g, .03 + (PD - .03) / 2); return g; });
     /* الأثقال */
