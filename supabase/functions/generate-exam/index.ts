@@ -13,6 +13,7 @@ import { withSubject } from "../_shared/subjectProfile.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { takeQuota, refundQuota, logAiCost } from "../_shared/quota.ts";
 import { parseAiJson, requireArray } from "../_shared/aiJson.ts";
+import { guardItems } from "../_shared/quran.ts";
 import { orFetch, orErrCode } from "../_shared/ai.ts";
 
 const cors = {
@@ -118,7 +119,7 @@ Deno.serve(async (req) => {
       "صُغ الأسئلة باللغة العربية الفصحى السليمة، وفق مستوى الصف الدراسي المحدد.",
       referenceText
         ? "استند حصراً إلى «المرجع» المُرفق لصياغة الأسئلة؛ لا تختلق معلومات خارجه. إن لم يغطِّ المرجع نقطة، فتجاهلها."
-        : "استند إلى محتوى الدروس المُعطى. إن لم يتوفّر نص كافٍ، استعمل الموضوع المعروف للدرس بحذر.",
+        : "استند إلى محتوى الدروس المُعطى. إن لم يتوفّر نص كافٍ، استعمل موضوع الدرس من عنوانه بحذر، ولا تنسب إلى الكتاب ما لم يُرفق.",
       sampleExam
         ? "حاكِ أسلوب «النموذج» المُرفق وتنسيقه وصياغته وتوزيع درجاته قدر الإمكان، دون نسخ أسئلته حرفياً."
         : "",
@@ -161,7 +162,7 @@ Deno.serve(async (req) => {
       body: JSON.stringify({
         model,
         messages: [
-          { role: "system", content: withSubject(system, subject, "exam") },
+          { role: "system", content: withSubject(system, subject, "exam", grade) },
           { role: "user", content: userMsg },
         ],
         response_format: { type: "json_object" },
@@ -193,8 +194,10 @@ Deno.serve(async (req) => {
       return refund({ error: "bad_ai_output", detail: arr.reason }, 502);
     }
 
+    const questions = guardItems(arr.items, "exam");
+    if (!questions.length) return refund({ error: "bad_ai_output", detail: "verses" }, 502);
     await logAiCost(admin, user.id, "generate-exam", "text", model, or?.usage);
-    return json({ questions: arr.items, model, usage: or?.usage || null });
+    return json({ questions, model, usage: or?.usage || null });
   } catch (e) {
     // لا استرداد هنا: قد يقع الخطأ قبل تعريف refund أصلاً (وقبل خصم الحصّة)
     console.error("server_error:", String(e));

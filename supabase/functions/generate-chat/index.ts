@@ -9,6 +9,7 @@
 // ════════════════════════════════════════════════════════════════
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { takeQuota, refundQuota, logAiCost, imagePaceWarning } from "../_shared/quota.ts";
+import { guardVerses, verseStream } from "../_shared/quran.ts";
 import { orFetch, ensureVision, orErrCode } from "../_shared/ai.ts";
 
 const cors = {
@@ -202,6 +203,7 @@ Deno.serve(async (req) => {
       "لا تدّعِ اطلاعاً على أخبار أو أسعار أو أحداث بعد وقت تدريبك، ولا تخترع مصدراً أو رابطاً. إن لم تعرف فقل ذلك بجملة واحدة.",
       "لا تُدرج مراجع ولا روابط ولا قائمة مصادر في ردّك، ولا حتى حين تكون معلومتك من بحث الويب — أعطِ الجواب نفسه فقط. ولا تُذيّل ردّك بأرقام استشهاد. أمّا إن طلب المستخدم صراحةً المصدر أو الرابط أو المرجع، فأعطِه حينها.",
       "أجب بلغة السؤال (العربية الفصحى الميسّرة افتراضاً). اجعل الإجابة بقدر ما يحتاجه السؤال: سطران لسؤالٍ بسيط، وتفصيلٌ منظّم لسؤالٍ يستحقه.",
+      "كل آيةٍ تكتبها ضعها بين ﴿ ﴾ مع اسم السورة ورقم الآية، ولا تضع بينهما غير القرآن. إن لم تكن متأكداً من نصّ آيةٍ فاذكر موضعها دون نصّها. ولا تنسب حديثاً إلى النبي ﷺ إلا إن كنت متأكداً منه ومن مصدره.",
       context ? `معلوماتٌ عن مستخدمك — لا تستعملها إلا إن كان السؤال تعليمياً أو متّصلاً بعمله، ولا تعِدها حرفياً: ${context}` : "",
     ].filter(Boolean).join("\n");
 
@@ -301,6 +303,8 @@ Deno.serve(async (req) => {
         async start(ctrl) {
           const send = (o: unknown) => ctrl.enqueue(enc.encode(JSON.stringify(o) + "\n"));
           let buf = "", full = "", usage: unknown = null;
+          const verses = verseStream();   // الآية تُحبس حتى تكتمل وتُفحص
+          const emit = (t: string) => { if (t) { full += t; send({ d: t }); } };
           try {
             for (;;) {
               const { value, done } = await src.read();
@@ -315,11 +319,12 @@ Deno.serve(async (req) => {
                 try {
                   const j = JSON.parse(data);
                   const d = j?.choices?.[0]?.delta?.content;
-                  if (typeof d === "string" && d) { full += d; send({ d }); }
+                  if (typeof d === "string" && d) emit(verses.push(d));
                   if (j?.usage) usage = j.usage;
                 } catch { /* سطرٌ ناقص */ }
               }
             }
+            emit(verses.end());
             if (!full.trim()) {
               await refundQuota(admin, user.id, user.email || "", "text");
               if (webOn) await refundQuota(admin, user.id, user.email || "", "search");
@@ -331,6 +336,7 @@ Deno.serve(async (req) => {
             }
           } catch (e) {
             console.error("chat stream", String(e));
+            try { emit(verses.end()); } catch { /* أُغلقت القناة */ }
             if (!full.trim()) {
               await refundQuota(admin, user.id, user.email || "", "text");
               send({ error: "provider_error" });
@@ -352,7 +358,7 @@ Deno.serve(async (req) => {
          || (typeof _msg?.content === "string" && /^data:image\//.test(_msg.content) ? _msg.content : "")
          || "")
       : "";
-    const reply = typeof _msg?.content === "string" && !/^data:image\//.test(_msg.content) ? _msg.content : "";
+    const reply = typeof _msg?.content === "string" && !/^data:image\//.test(_msg.content) ? guardVerses(_msg.content, "chat") : "";
 
     // طلبت صورةً (رسماً أو تعديلاً) فلم تأتِ: لا نُسلّمها نصّاً اعتذارياً
     // وقد خُصمت حصّتها — نستردّ ونصرّح بالفشل لتعيد المحاولة.

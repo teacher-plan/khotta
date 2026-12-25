@@ -4,7 +4,7 @@
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
 <title>تحدّي التقدير الذكي</title>
-<link rel="stylesheet" href="_kit.css"/>
+<link rel="stylesheet" href="../activities/_kit.css?v=2"/>
 <style>
 .est{display:grid;gap:10px;width:100%;max-width:900px}
 .est .r{display:grid;grid-template-columns:minmax(120px,200px) 1fr auto;gap:12px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 14px}
@@ -15,10 +15,23 @@
 .steps{display:grid;gap:8px;width:100%;max-width:1000px}
 .steps div{background:#fff;border:1px solid var(--line);border-inline-start:8px solid var(--a);border-radius:10px;padding:10px 14px;font-size:clamp(16px,1.9vw,22px);font-weight:700}
 .scale{font-weight:700;text-align:center}
+/* اللعب داخل المشهد */
+body[data-mode=game] .gtitle span{display:inline-block;background:rgba(14,18,52,.86);color:#fff;border-radius:99px;padding:.22em 1em .1em;text-shadow:none}
+body[data-mode=game] .gtitle:empty,body[data-mode=game] .top .nm{display:none}
+.cap~.gbar{order:10;margin-top:0}.gp{position:relative;z-index:6}
+.rows{display:grid;gap:7px;width:100%}.rows button{display:flex;align-items:center;gap:12px;border:3px solid transparent;border-radius:16px;background:var(--paper);font:700 clamp(17px,1.5vw,22px) var(--f);color:var(--ink);padding:6px 14px;min-height:54px;cursor:pointer}.rows button b{color:var(--tc);flex:1;text-align:start}.rows button i{font:400 clamp(24px,2.2vw,34px)/1 var(--d);min-width:4ch;text-align:center;padding-top:.12em}.rows button.on{border-color:var(--gold);background:#fff}
+.pad{display:grid;grid-template-columns:repeat(6,1fr);gap:7px;width:100%;direction:ltr}.pad .btn{min-height:54px;padding:4px;font:400 26px/1 var(--d)}
+.tower{position:fixed;inset-block:92px 128px;left:clamp(18px,3vw,54px);width:26px;border-radius:99px;background:rgba(14,18,52,.5);z-index:5;direction:ltr}.tower u{position:absolute;inset-inline:4px;bottom:4px;border-radius:99px;background:var(--gold);min-height:18px}.tower span{position:absolute;left:34px;transform:translateY(50%);background:var(--tc);color:#fff;border-radius:99px;padding:5px 15px;font:700 clamp(16px,1.35vw,20px) var(--f);white-space:nowrap;direction:rtl;transition:.3s;border:3px solid transparent}.tower span.hit{border-color:var(--gold);transform:translateY(50%) scale(1.12)}
+.big{font-variant-numeric:tabular-nums}.cnt{position:fixed;inset-inline:0;bottom:128px;text-align:center;z-index:5;pointer-events:none}.cnt b{display:inline-block;background:rgba(14,18,52,.88);color:var(--gold);border-radius:28px;padding:.16em .7em 0;font:400 clamp(44px,6.4vw,104px)/1.2 var(--d);min-width:4.4ch}
+.res{display:grid;gap:7px;width:100%}.res div{display:flex;gap:12px;align-items:center;background:var(--paper);border-radius:16px;padding:7px 15px;font-weight:700;font-size:clamp(17px,1.45vw,21px)}.res div b{flex:1;text-align:start;color:var(--tc)}.res div i{font-style:normal;color:var(--ok);min-width:4.2em;text-align:end}.gp .steps div{font-size:clamp(17px,1.45vw,21px);text-align:start;padding:8px 14px;line-height:1.5}
+.res:has(div:nth-child(4)){grid-template-columns:1fr 1fr}.res:has(div:nth-child(4)) div{gap:7px;padding:5px 10px;font-size:15.5px}.res:has(div:nth-child(4)) i{min-width:0}
+.gp:has(.rows button:nth-child(4)){gap:8px;padding-block:12px}.rows:has(button:nth-child(4)){grid-template-columns:1fr 1fr}.rows:has(button:nth-child(4)) button{padding:4px 11px;font-size:17px;min-height:48px}.rows:has(button:nth-child(4)) i{font-size:23px}
+@media(max-width:900px),(max-aspect-ratio:1/1){.gp:has(.pad){max-height:70vh;padding:10px 12px;gap:7px}.gp:has(.pad) h3{font-size:22px}.gp:has(.pad) p{font-size:15px}.rows{gap:4px}.rows button{min-height:44px;padding:3px 11px;font-size:16px}.rows button i{font-size:22px}.pad{gap:5px}.pad .btn{min-height:44px;font-size:22px}.gtitle{font-size:20px!important;top:60px!important}.gtitle span{border-radius:20px!important}.tower{inset-block:120px 250px;left:12px;width:20px}.tower span{left:26px;font-size:14px;padding:3px 10px}.cnt{bottom:215px}.res div,.gp .steps div{padding:5px 11px;font-size:15.5px}}
 </style>
 </head>
 <body>
-<script src="_kit.js"></script>
+<script src="../activities/look.js?v=2"></script>
+<script src="../activities/_kit.js?v=2"></script>
 <script>
 /* ═══════════════════════════════════════════════════════════════════
    الحلقة الثانية — تحدّي التقدير الذكي (أسئلة فيرمي)
@@ -64,24 +77,78 @@ const QS_A = [
 ];
 function score(g, a) { if (!(g > 0)) return 0; const r = Math.max(g / a, a / g); return r <= 2 ? 3 : r <= 5 ? 2 : r <= 10 ? 1 : 0; }
 const fmt = n => Kit.AR(Math.round(n).toLocaleString('en').replace(/,/g, '٬'));
-const SCENE = `<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-  <rect width="1600" height="900" fill="#EEF0F8"/>
-  <g font-family="Tahoma" font-weight="bold" fill="#6B3FD1" opacity=".1" font-size="120"><text x="80" y="220">≈</text><text x="1380" y="780">×</text><text x="1300" y="220">?</text><text x="120" y="780">÷</text></g>
-</svg>`;
+
+/* ══ اللعب داخل المشهد ══
+   الصف يخمّن بالنظر، ثم يقيس جزءاً بنفسه (قياسان)، ثم يقدّر، ثم تُملأ الكمية أمامه.
+   c: ما نطلبه عند كل قياس (لا نقول العدد، الطلاب يعدّونه). s: خطوات الحل بعد الكشف */
+const SC = [
+  { q: 'كم كرةً في هذا المرطبان؟', unit: 'كرة', c: ['هذه طبقةٌ واحدة. كم كرةً فيها؟', 'كل لونٍ طبقة. كم طبقةً في المرطبان؟'], s: ['الطبقة: ١ + ٦ + ١٢ + ١٨ = ٣٧ كرة.', 'الطبقات ٩، إذن ٣٧ × ٩ = ٣٣٣ كرة.'] },
+  { q: 'كم ورقة A4 تغطّي أرضية الفصل؟', unit: 'ورقة', about: 1, c: ['هذا صفٌّ على طول الفصل. اللون يتغيّر كل ٥ أوراق. كم ورقةً فيه؟', 'وهذا صفٌّ على عرض الفصل. كم ورقةً فيه؟'], s: ['الفصل ٨ أمتار في ٧ أمتار.', 'على الطول نحو ٢٧ ورقة، وعلى العرض نحو ٣٣ ورقة.', '٢٧ × ٣٣ = ٨٩١ ورقة.'] },
+  { q: 'كم مكعّباً طول ضلعه مترٌ يملأ الفصل؟', unit: 'مكعّباً', c: ['كم مكعّباً على الطول؟ وكم على العرض؟', 'وكم مكعّباً على الارتفاع؟'], s: ['طبقة الأرض: ٨ × ٧ = ٥٦ مكعّباً.', '٣ طبقات: ٥٦ × ٣ = ١٦٨ مكعّباً، أي ١٦٨ متراً مكعّباً.'] },
+  { q: 'كم نبضةً ينبض هذا القلب في يومٍ كامل؟', unit: 'نبضة', c: ['عدّوا النبضات في ١٠ ثوانٍ!', 'كل عمودٍ ساعةٌ من اليوم. في الدقيقة كم مرّةً نعدّ ١٠ ثوانٍ؟'], s: ['١٢ نبضة في ١٠ ثوانٍ، أي ١٢ × ٦ = ٧٢ في الدقيقة.', 'في الساعة: ٧٢ × ٦٠ = ٤٣٢٠ نبضة.', 'في اليوم: ٤٣٢٠ × ٢٤ = ١٠٣٬٦٨٠ نبضة.'] },
+  { q: 'كم حبّة أرزٍ في كيسٍ وزنه كيلوغرام؟', unit: 'حبّة', about: 1, c: ['هذه حبّاتٌ مرتّبة على الميزان. كم حبّة؟ وكم تزن؟', 'في الكيس كيلوغرام. كم غراماً يساوي؟'], s: ['١٠٠ حبّة تزن نحو غرامين، ففي الغرام ٥٠ حبّة.', 'الكيلوغرام ١٠٠٠ غرام: ٥٠ × ١٠٠٠ = ٥٠٬٠٠٠ حبّة تقريباً، ويختلف العدد باختلاف نوع الأرز.'] },
+  { q: 'كم كرة قدمٍ تملأ حافلةً بلا مقاعد؟', unit: 'كرة', about: 1, c: ['صفٌّ على طول الحافلة. اللون يتغيّر كل ٥ كرات. كم كرةً فيه؟', 'كم كرةً على العرض؟ وكم على الارتفاع؟'], s: ['طول الحافلة ١٠ أمتار وقطر الكرة ٢٢ سم. نرصّ على الطول ٤٥ كرة، وعلى العرض ١٠، وعلى الارتفاع ٩.', 'طبقة الأرض: ٤٥ × ١٠ = ٤٥٠ كرة.', '٤٥٠ × ٩ = ٤٠٥٠ كرة.'] },
+];
+const G3 = f => K.world(w => f(w.scene.play(), w)), live = v => K.stage.firstElementChild === v;
+const head = (v, t) => { v.querySelector('.gtitle').innerHTML = t ? '<span>' + Kit.esc(t) + '</span>' : ''; };
+const view = t => { const v = K.game(''); head(v, t); return v; };
+const btn = (t, c, f) => { const b = K.el('button', 'btn ' + c, t); b.onclick = () => { K.SFX.tap(); f(b); }; return b; };
+const near = (g, a) => { if (!(g > 0)) return 0; const d = Math.abs(g - a) / a; return d <= .1 ? 3 : d <= .25 ? 2 : g / a <= 2 && a / g <= 2 ? 1 : 0; };
+let list = [], at = 0, first = 0, X;
+function enter(lv) { K.onLost = () => { K.say('نكمل بالورقة والقلم', 'info'); bag = K.Bag(QS); round = 0; play(); }; list = lv === 'a' ? [1, 3, 5, 4] : [0, 2, 1, 3]; at = 0; teams = K.Teams(null, home.n || 3); K.valuesRow(teams, [[1, 'أوضح طريقة تفكير'], [1, 'افتراضٌ ذكي']]); look(); }
+
+/* لوحة أرقام: صفٌّ لكل من يجيب */
+function pad(p, rows, done) {
+  const val = rows.map(() => ''); let on = 0; const R = K.el('div', 'rows'), P = K.el('div', 'pad'), go = btn('تمّ', 'p big', () => done(val.map(Number))); go.disabled = true;
+  const paint = () => { [...R.children].forEach((b, i) => { b.classList.toggle('on', i === on); b.lastChild.textContent = val[i] ? fmt(+val[i]) : '؟'; }); go.disabled = val.some(v => !+v); };
+  rows.forEach((t, i) => { const b = K.el('button', '', `<b>${Kit.esc(t.name)}</b><i></i>`); b.style.setProperty('--tc', t.color); b.onclick = () => { K.SFX.tap(); on = i; paint(); }; R.appendChild(b); });
+  ['1', '2', '3', '4', '5', '000', '6', '7', '8', '9', '0', '⌫'].forEach(k => { const b = K.el('button', 'btn', k === '⌫' ? '⌫' : k === '000' ? 'ألف' : Kit.AR(k)); if (k === '000') b.style.fontSize = '20px'; b.setAttribute('aria-label', k === '⌫' ? 'مسح' : Kit.AR(k)); b.onclick = () => { K.SFX.play('pop', .3); if (k === '⌫') val[on] = val[on].slice(0, -1); else if ((val[on] + k).length <= 9 && (val[on] || +k)) val[on] += k; paint(); }; P.appendChild(b); });
+  p.append(R, P, go); paint();
+}
+function look() { // ١ التخمين بالنظر
+  X = list[at]; const m = SC[X], v = view(m.q); G3((P, w) => { P.show(X); w.adjust({ ox: -.22, py: .24 }); });
+  const p = K.panel(v, `<span class="tag">التحدّي ${Kit.AR(at + 1)} من ${Kit.AR(list.length)}</span><h3>خمّنوا بالنظر فقط</h3><p>أول رقمٍ يتّفق عليه الصف كلّه، بلا حساب.</p>`);
+  pad(p, [{ name: 'تخمين الصف', color: 'var(--a)' }], n => { first = n[0]; clue(0); });
+}
+function clue(i) { // ٢ قياسان ينجزهما الطلاب بأنفسهم
+  const m = SC[X], v = view(m.q), g = K.el('div', 'gbar'); G3((P, w) => { P.clue(X, i); w.adjust({ oy: .14, py: .1 }); });
+  K.cap(v, (i ? 'القياس الثاني: ' : 'القياس الأول: ') + m.c[i]); const next = () => btn(i ? 'إلى التقدير' : 'القياس الثاني', 'p big', () => i ? guess() : clue(1));
+  if (X === 3 && !i) { const b = btn('ابدأ العدّ', 'p big', () => { b.remove(); K.count(() => { K.cap(v, 'عدّوا بصمت…'); G3(P => P.pulse(() => { if (live(v)) K.SFX.play('tock', .7); }, () => { if (!live(v)) return; K.SFX.time(); K.cap(v, 'انتهت الثواني العشر. كم نبضةً عددتم؟'); g.append(btn('نعيد العدّ', '', () => clue(0)), next()); })); }); }); g.append(b); }
+  else g.append(next());
+  v.appendChild(g);
+}
+function guess() { // ٣ تقدير كل فريق
+  const m = SC[X], v = view(m.q); G3((P, w) => { P.show(X); w.adjust({ ox: -.22, py: .24 }); });
+  const p = K.panel(v, '<h3>قدّروا بالحساب</h3><p>احسبوا من القياسين على ورقة، ثم أدخلوا رقماً لكل فريق.</p>'); pad(p, teams.list, n => reveal(n));
+}
+function reveal(n) { // ٤ الكمية تُملأ والعدّاد يصعد متجاوزاً تقدير كل فريق
+  const m = SC[X], v = view(m.q), tw = K.el('div', 'tower', '<u></u>'), ct = K.el('div', 'cnt', '<b>٠</b>'); G3((P, w) => w.adjust({ oy: .14, py: .1 }));
+  let a = 0; G3(P => { a = P.A[X]; }); const top = Math.min(a * 1.6, Math.max(a, ...n) * 1.12), y = x => Math.min(1, x / top) * 100;
+  const tag = teams.list.map((t, i) => { const e = K.el('span', '', Kit.esc(t.name.replace(/^الفريق /, '')) + (n[i] > top ? ' ▲' : '')); e.style.setProperty('--tc', t.color); e.style.bottom = y(n[i]) + '%'; tw.appendChild(e); return e; });
+  const o = n.map((x, i) => [x, i]).sort((p, q) => p[0] - q[0]); o.forEach(([x, i], k) => { if (k && y(x) - y(o[k - 1][0]) < 7) tag[i].style.left = (parseFloat(tag[o[k - 1][1]].style.left) || 34) + (innerWidth > 900 ? 108 : 66) + 'px'; });
+  v.append(tw, ct); const bar = tw.firstChild, num = ct.firstChild;
+  K.count(() => G3(P => P.reveal(X, (e, x) => { if (!live(v)) return; num.textContent = fmt(x); bar.style.height = y(x) + '%'; tag.forEach((g, i) => { if (x >= n[i] && !g.classList.contains('hit')) { g.classList.add('hit'); K.SFX.play('ding', .5); } }); if (e === 'done') { K.SFX.win(); setTimeout(() => { if (live(v)) result(n, a); }, 2200); } })));
+}
+function result(n, a) { // ٥ كيف نصل؟
+  const m = SC[X], pts = n.map(x => near(x, a)), v = view(m.q); G3((P, w) => { P.aside(X); w.adjust({ ox: -.22, py: .24 }); });
+  const p = K.panel(v, `<h3>${m.about ? 'نحو ' : ''}${fmt(a)} ${m.unit}</h3><div class="steps">${m.s.map(x => `<div>${Kit.esc(x)}</div>`).join('')}</div><div class="res">${teams.list.map((t, i) => `<div style="--tc:${t.color}"><b>${Kit.esc(t.name)}</b>${fmt(n[i])}<i>${['لا نقاط', 'نقطة', 'نقطتان', '٣ نقاط'][pts[i]]}</i></div>`).join('')}</div><p>تخمين الصف بالنظر كان <b>${fmt(first)}</b>.</p>`);
+  pts.forEach((x, i) => { teams.list[i].score += x; }); teams.render();
+  p.appendChild(btn(at < list.length - 1 ? 'التحدّي التالي' : 'إلى التأمّل', 'p big', () => { if (++at < list.length) look(); else K.reflect({ value: 'التفكير المنهجي', questions: ['كيف تغيّر تقديركم بعد أن قستم جزءاً واحداً؟', 'لماذا يكون التقدير مفيداً حتى لو لم يكن دقيقاً؟', 'أين تحتاج التقدير في حياتك؟'] }, home); }));
+}
 
 let K, teams, bag, round = 0, cur, timer, ROUNDS = 6;
 K = Kit.build({
-  title: 'تحدّي التقدير الذكي', accent: '#6B3FD1', accent2: '#4A2A96', scene: SCENE,
+  title: 'تحدّي التقدير الذكي', accent: '#6B3FD1', accent2: '#4A2A96', 
   onRestart: () => home(),
   teacher: {
     goal: 'التقدير والحسّ العددي (أسئلة فيرمي): تفكيك سؤالٍ مجهول إلى أجزاءٍ معروفة، وافتراض قيمٍ معقولة، وضربها للوصول إلى جوابٍ قريب — وهي مهارة العلماء والمهندسين اليومية.',
     tools: 'الشاشة، وورقة وقلم لكل فريق. (الآلة الحاسبة اختيارية للصفوف العليا.)',
     groups: 'فرقٌ من ٣–٤ طلاب.',
-    steps: ['نقرأ السؤال. لا أحد يعرف الجواب حفظاً — وهذا هو المقصود!', 'دقيقتان: كل فريقٍ يكتب خطواته وافتراضاته ثم رقماً واحداً.', 'نُدخل تقدير كل فريق.', 'نكشف الجواب وخطوات الوصول إليه.', 'النقاط بالقرب النسبي: ضمن الضعف ٣، ضمن ٥ أضعاف ٢، ضمن ١٠ أضعاف ١.'],
-    time: '١٥–٢٠ دقيقة لستة أسئلة.',
+    steps: ['التخمين: ينظر الصف إلى الكمية ويتّفق على رقمٍ واحد بلا حساب.', 'القياسان: يظهر جزءٌ من الكمية، فيعدّه الطلاب بأنفسهم. الشاشة لا تقول العدد. في تحدّي القلب يعدّون النبضات عشر ثوانٍ.', 'التقدير: يحسب كل فريقٍ على ورقة، ثم ندخل رقمه بلوحة الأرقام. زرّ «ألف» يضيف ثلاثة أصفار.', 'الكشف: تُملأ الكمية أمام الصف ويصعد العدّاد متجاوزاً تقدير كل فريق.', 'نقارن: تخميننا بالنظر، وتقديرنا بعد القياس، والعدد الصحيح.', 'مستوى «ورقة وقلم» أسئلةٌ مكتوبة بلا مشهد، وهو ما يظهر على الأجهزة الضعيفة.'],
+    time: '٢٠–٢٥ دقيقة لأربعة تحدّيات، ويمكن الاكتفاء بواحد أو اثنين.',
     script: 'لن أسألكم عن معلوماتٍ محفوظة… سأسألكم أسئلةً لا يعرف جوابها أحد! لكن العقل الذكي يستطيع الاقتراب منها: فكّكوا السؤال إلى أجزاء تعرفونها.',
     tips: 'اطلبوا من الفريق الفائز أن يشرح افتراضاته — الطريقة أهمّ من الرقم.',
-    points: 'تُحسب آلياً بالقرب النسبي، وتُضاف مباشرةً للوحة الفرق. ونقطة قيمة لأوضح طريقة تفكير.',
+    points: 'تُحسب آلياً: فرقٌ لا يزيد على ١٠٪ بثلاث نقاط، وعلى ٢٥٪ بنقطتين، وضمن الضعف بنقطة. وفي «ورقة وقلم»: ضمن الضعف ٣، و٥ أضعاف ٢، و١٠ أضعاف ١. ونقطة قيمة لأوضح طريقة تفكير.',
     levels: 'للصفوف ٥–٦: نكتب الخطوة الأولى على السبورة كتلميح. للصفوف ٩–١٠: نطلب مدى (أقلّ وأكثر) بدل رقمٍ واحد، ونناقش مصادر الخطأ.',
     close: ['ما الافتراض الذي أثّر في جوابكم أكثر؟', 'لماذا يكون التقدير مفيداً حتى لو لم يكن دقيقاً؟', 'أين تحتاج التقدير في حياتك؟ (الوقت، المال، المسافة…)'],
   },
@@ -90,10 +157,10 @@ let bagQ = QS; bag = K.Bag(QS);
 
 function home() {
   if (timer) timer.pause(); round = 0;
-  K.start({ emblem: '🧮', sub: 'أسئلةٌ لا يعرف جوابها أحد… لكن العقل الذكي يقترب منها بالتفكير. من الأقرب؟',
-    meta: [['الصفوف', '٥ – ١٠'], ['الزمن', '١٥ – ٢٠ دقيقة'], ['المهارة', 'التقدير والحسّ العددي'], ['القيمة', 'التفكير المنهجي']],
-    levels: [['n', 'أساسي', 'خطوة أو خطوتان'], ['a', 'متقدّم', 'علوم ووحدات وخطوات متعدّدة']],
-    teams: [3, [2, 3, 4, 5, 6]], onGo: (n, lv) => { teams = null; home.n = n; bag = K.Bag(lv === 'a' ? QS_A : QS); play(); } });
+  K.start({ emblem: '🧮', sub: K.has3d ? 'خمّنوا بالنظر، ثم قيسوا جزءاً صغيراً، ثم شاهدوا العدّاد يصعد. من الأقرب؟' : 'أسئلةٌ لا يعرف جوابها أحد… لكن العقل الذكي يقترب منها بالتفكير. من الأقرب؟',
+    meta: [['الصفوف', '٥ – ١٠'], ['الزمن', '٢٠ – ٢٥ دقيقة'], ['المهارة', 'التقدير والحسّ العددي'], ['القيمة', 'التفكير المنهجي']],
+    levels: K.has3d ? [['n', 'أساسي', 'مرطبان ومكعّبات وأوراق وقلب'], ['a', 'متقدّم', 'أوراق وقلب وحافلة وأرز'], ['q', 'ورقة وقلم', 'أسئلة مكتوبة بلا مشهد']] : [['n', 'أساسي', 'خطوة أو خطوتان'], ['a', 'متقدّم', 'علوم ووحدات وخطوات متعدّدة']],
+    teams: [3, [2, 3, 4, 5, 6]], onGo: (n, lv) => { teams = null; home.n = n; if (K.has3d && lv !== 'q') return enter(lv); bag = K.Bag(lv === 'q' ? QS.concat(QS_A.slice(0, -2)) : lv === 'a' ? QS_A : QS); play(); } });
 }
 
 function play() {

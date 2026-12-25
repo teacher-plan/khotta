@@ -7,7 +7,8 @@
 // يُخزَّن في library-files/book-extracts/{curriculum.id}.json، فيأخذه كل معلّمٍ بعد الأول
 // جاهزاً بلا تكلفة، وتستعمله دالة exam-khotta نصّاً بدل ٢٠ صورة في كل اختبار.
 // ════════════════════════════════════════════════════════════════
-import { withSubject, subjectRules, isEnglishSubject } from "./subjectProfile.ts";
+import { withSubject, subjectRules, sourceRules, isEnglishSubject } from "./subjectProfile.ts";
+import { guardVerses } from "./quran.ts";
 import { r2PublicUrl } from "./r2.ts";
 import { orFetch, ensureVision } from "./ai.ts";
 import { parseAiJson } from "./aiJson.ts";
@@ -119,7 +120,7 @@ export async function bookExtract(admin: Any, st: Record<string, string>, apiKey
     method: "POST",
     headers: { "Authorization": "Bearer " + apiKey, "Content-Type": "application/json", "HTTP-Referer": "https://khotati.com", "X-Title": "Khotta Lesson Page Extractor" },
     body: JSON.stringify({
-      model, messages: [{ role: "system", content: withSubject(system, meta.subject, "extract") }, { role: "user", content }],
+      model, messages: [{ role: "system", content: withSubject(system, meta.subject, "extract", meta.grade) }, { role: "user", content }],
       temperature: 0.1, max_tokens: 32000, response_format: { type: "json_object" }, reasoning: { effort: "medium" },
     }),
   }, { st, task: "summary" });
@@ -128,6 +129,7 @@ export async function bookExtract(admin: Any, st: Record<string, string>, apiKey
   if (meta.userId) await logAiCost(admin, meta.userId, "book-extract", "text", model, j?.usage);
   const p: Any = parseAiJson(String(j?.choices?.[0]?.message?.content || ""));
   if (!p.ok || !p.value || typeof p.value.summary !== "string" || !p.value.summary.trim()) return null;
+  p.value = guardVerses(p.value, "extract " + cur.id);   // قبل الحفظ: المستخلص مرجع كل ما بعده
   const out = { v: extractVersionFor(meta.subject), lesson: cur.lesson, unit: cur.unit, summary: p.value.summary.trim(), exam: p.value.exam || {}, guide: null as Any, model, at: new Date().toISOString(), pages: images.length, act: actN || 0, guide_pages: gp ? gp.images.length : 0 };
   const g = p.value.guide;
   if (gp && g && typeof g === "object" && Object.keys(g).length) {
@@ -287,7 +289,7 @@ export async function guideContextFor(admin: Any, st: Record<string, string>, ap
             "انقل رموز الأهداف التعليمية حرفياً كما طُبعت (لا تخترع رمزاً). انقل التفاصيل كما وردت: أرقام التمارين، أسماء الأنشطة، الأخطاء الشائعة، المفردات بالعربية والإنجليزية، والأزمنة إن ذُكرت.",
             "الحقل الذي لا يرد في الدليل اتركه فارغاً (\"\" أو []). الأرقام بالعربية-الهندية.",
             `أعد JSON فقط بهذا الشكل: ${shape}`,
-            subjectRules(subject, "extract"),
+            subjectRules(subject, "extract", grade) || sourceRules(subject),
           ].filter(Boolean).join("\n") },
           { role: "user", content: [{ type: "text", text: `صفحات دليل المعلم لدرس: ${lesson}` }, ...images.map((u) => ({ type: "image_url", image_url: { url: u } }))] },
         ],
@@ -298,7 +300,7 @@ export async function guideContextFor(admin: Any, st: Record<string, string>, ap
     const j = await r.json();
     const pp = parseAiJson(j?.choices?.[0]?.message?.content || "");
     if (!pp.ok) return "";
-    const txt = JSON.stringify(pp.value);
+    const txt = JSON.stringify(guardVerses(pp.value, "guide " + cur.id));
     await admin.storage.from("library-files").upload(cacheKey, new Blob([txt], { type: "application/json" }), { upsert: true, contentType: "application/json" });
     return txt;
   } catch (e) {

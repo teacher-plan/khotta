@@ -6,9 +6,10 @@
 // والأسهم والنصوص بدقّة. نموذج الصور يرسم خلفيةً مزخرفة بلا كتابة بالنمط المختار،
 // تُحفظ للوحدة والنمط والمقاس فتُعاد بلا تكلفة. بلا رسوم ← بلا نداء صور إطلاقاً.
 // ════════════════════════════════════════════════════════════════
-import { subjectRules, isEnglishSubject } from "../_shared/subjectProfile.ts";
+import { subjectRules, sourceRules, isEnglishSubject } from "../_shared/subjectProfile.ts";
 import { r2Put, r2Exists, r2PublicUrl } from "../_shared/r2.ts";
 import { refundQuota, logAiCost } from "../_shared/quota.ts";
+import { guardVerses } from "../_shared/quran.ts";
 import { orFetch, orErrCode } from "../_shared/ai.ts";
 import { parseAiJson } from "../_shared/aiJson.ts";
 import { curFor, ensureExtract } from "../_shared/lessonExtract.ts";
@@ -142,7 +143,7 @@ export async function layeredConcept(admin: Any, user: Any, st: Record<string, s
       young ? "الطلاب صغار (الصفوف ١–٤): كلمات قليلة سهلة." : "",
       S(o.extra, 600) ? `توجيهات المعلّم (لها الأولوية ما لم تخالف الشروط): ${S(o.extra, 600)}` : "",
       `أعد JSON فقط بهذا الشكل: ${shapeFor(type, detail)}`,
-      subjectRules(subject, "infographic"),
+      subjectRules(subject, "infographic", grade) || sourceRules(subject),
     ].filter(Boolean).join("\n");
     const model = st.model_mindmap || st.model_summary || "google/gemini-3.5-flash-lite";
     const r = await orFetch("https://openrouter.ai/api/v1/chat/completions", {
@@ -154,7 +155,7 @@ export async function layeredConcept(admin: Any, user: Any, st: Record<string, s
     if (!r.ok) return await refund({ error: "provider_error", detail: String(j?.error?.message || "").slice(0, 200) }, 502);
     await logAiCost(admin, user.id, "generate-infographic", "text", model, j?.usage);
     const p = parseAiJson(String(j?.choices?.[0]?.message?.content || ""));
-    map = p.ok ? clean(type, p.value) : null;
+    map = p.ok ? clean(type, guardVerses(p.value, "infographic")) : null;
     if (!map) return await refund({ error: "bad_output" }, 502);
   }
 

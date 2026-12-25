@@ -10,6 +10,8 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { takeQuota, refundQuota, logAiCost } from "../_shared/quota.ts";
 import { parseAiJson, requireArray } from "../_shared/aiJson.ts";
+import { withSubject } from "../_shared/subjectProfile.ts";
+import { guardItems } from "../_shared/quran.ts";
 import { orFetch, ensureVision, orErrCode } from "../_shared/ai.ts";
 
 const cors = {
@@ -122,7 +124,7 @@ Deno.serve(async (req) => {
       body: JSON.stringify({
         model,
         messages: [
-          { role: "system", content: system },
+          { role: "system", content: withSubject(system, subject, "exam", grade) },
           { role: "user", content },
         ],
         response_format: { type: "json_object" },
@@ -145,8 +147,10 @@ Deno.serve(async (req) => {
     }
     const arr = requireArray(p.value, "questions");
     if (!arr.ok) return refund({ error: "bad_ai_output", detail: arr.reason }, 502);
+    const questions = guardItems(arr.items, "exam-vision");
+    if (!questions.length) return refund({ error: "bad_ai_output", detail: "verses" }, 502);
     await logAiCost(admin, user.id, "generate-exam-vision", "text", model, or?.usage);
-    return json({ questions: arr.items, model, usage: or?.usage || null });
+    return json({ questions, model, usage: or?.usage || null });
   } catch (e) {
     // لا استرداد هنا: قد يقع الخطأ قبل تعريف refund أصلاً (وقبل خصم الحصّة)
     console.error("server_error:", String(e));
