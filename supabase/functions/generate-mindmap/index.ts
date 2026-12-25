@@ -119,7 +119,7 @@ Deno.serve(async (req) => {
     const r = await orFetch("https://openrouter.ai/api/v1/chat/completions", {
       method: "POST",
       headers: { "Authorization": "Bearer " + apiKey, "Content-Type": "application/json", "HTTP-Referer": "https://khotati.com", "X-Title": "Khotta Mind Maps" },
-      body: JSON.stringify({ model, messages: [{ role: "system", content: withSubject(system, subject, "mindmap", grade, cur.lesson) }, { role: "user", content: src }], temperature: 0.3, max_tokens: 4000, response_format: { type: "json_object" } }),
+      body: JSON.stringify({ model, messages: [{ role: "system", content: withSubject(system, subject, "mindmap", grade, cur.lesson, cur.unit) }, { role: "user", content: src }], temperature: 0.3, max_tokens: 4000, response_format: { type: "json_object" } }),
     }, { st, task: "summary" });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) return await refund({ error: "provider_error", detail: String(j?.error?.message || "").slice(0, 200) }, 502);

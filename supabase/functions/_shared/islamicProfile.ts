@@ -4,7 +4,7 @@
 // ما ليس من الدليل معلَّمٌ بـ[منّا] في التعليق، ولا يُضاف للنموذج شيءٌ يناقض الكتاب.
 
 export type Branch = "tajweed" | "tafsir" | "hadith" | "aqeeda" | "fiqh" | "seera" | "values" | "quran" | "recite";
-type Task = "plan" | "game" | "infographic" | "mindmap" | "exam" | "summary" | "chat" | "extract";
+type Task = "plan" | "game" | "infographic" | "mindmap" | "exam" | "summary" | "chat" | "extract" | "sheet";
 
 export const isIslamicSubject = (s: string): boolean => /التربية\s+الإسلامية|التربيه\s+الاسلاميه|التربية\s+الاسلامية/.test(String(s || ""));
 export const inIslamicScope = (subject: string, grade?: string | number): boolean => {
@@ -81,11 +81,14 @@ const GAME = [
 const SUMMARY = ["هذا الملخّص مادةٌ يُبنى عليها التحضير والاختبار: انقل نصّ الآيات والأحاديث ورواتها وتخريجها كما طُبعت، والأحكام والشروط والخطوات بترتيبها، ومعاني المفردات، وأسماء الأنشطة وما تطلبه. ولا تُضف مثالاً ولا فائدة ليست في الصفحات."];
 const MIND = ["المركز اسم الدرس، والفروع بحسب نوعه: في الفقه الحكم والشروط والخطوات، وفي السيرة النشأة والمواقف والدروس، وفي التفسير المفردات والمعنى وما يستفاد، وفي التجويد الحكم والحروف والأمثلة."];
 
-const BY_TASK: Partial<Record<Task, string[]>> = { plan: PLAN, exam: EXAM, game: GAME, summary: SUMMARY, mindmap: MIND };
+const SHEET = ["ملخّص الطالب بحسب الفرع: في التجويد الحكم وحروفه ومثاله من الكتاب؛ وفي الفقه الحكم ودليله والخطوات مرتبة؛ وفي التفسير والحديث المفردات والمعنى وما يستفاد؛ وفي العقيدة المعنى ودليله وأثره؛ وفي السيرة الأحداث مرتبة والدروس. ثم ما ألتزم به. «المثال المحلول» هنا موقف وحكمه أو تطبيق للقاعدة من الكتاب، لا مسألة أعداد."];
+const INFO = ["المحتوى بحسب الفرع: الحكم أو القاعدة أو المعنى، ثم دليله كما في المصدر، ثم الخطوات أو الأقسام أو الأحداث مرتبة، ثم ما يستفاد. لا يُضاف حكم ولا قصة ليست في المصدر."];
+
+const BY_TASK: Partial<Record<Task, string[]>> = { plan: PLAN, exam: EXAM, game: GAME, summary: SUMMARY, sheet: SHEET, mindmap: MIND, infographic: INFO };
 
 export function islamicRules(task: Task, grade?: string | number, lesson?: string): string {
   const own = BY_TASK[task];
-  if (!own) return "";                                  // النقل من الصفحات (extract) والرسوم لا تتغيّر
+  if (!own) return "";                                  // النقل من الصفحات (extract) لا يتغيّر
   if (task === "summary") return ["### ملفّ المادة: التربية الإسلامية", COMMON[0], ...own].join("\n- ");   // نقلٌ من الصفحات: لا عمر ولا طريقة
   const g = parseInt(String(grade ?? "")) || 0, b = branchOf(lesson);
   const list = b ? [b] : (Object.keys(NAME) as Branch[]);

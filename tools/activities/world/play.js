@@ -7,7 +7,13 @@ import { mars } from './play-mars.js';
 import { school } from './play-school.js';
 import { estimate } from './play-estimate.js';
 import { guard } from './play-guard.js';
-const MAKE = { a07: rooms, a09: bridge, b07: mars, a18: school, b09: estimate, b08: guard };
+import { budget } from './play-budget.js';
+import { souq } from './play-souq.js';
+import { debate } from './play-debate.js';
+import { news } from './play-news.js';
+import { inlab } from './play-lab.js';
+import { gym } from './play-gym.js';
+const MAKE = { a07: rooms, a09: bridge, b07: mars, a18: school, b09: estimate, b08: guard, b05: budget, b04: souq, b06: debate, b02: news, b10: inlab, b11: gym };
 export const io = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 
 export function withPlay(key, home) {
