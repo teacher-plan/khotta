@@ -71,6 +71,7 @@ export function mount(host, key) {
     at(x, y, z) { const v = new T.Vector3(x, y, z).project(cam); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H]; },
     shot(sec = 2) { mode = 'shot'; to = VIEW.shot(); cur = { ...to }; k = 1; size(); for (let i = 0; i < sec * 20; i++) { t += .05; kids.forEach(o => o.tick(t, .05)); ticks.forEach(f => f(t, .05)); S.tick?.(t, .05); } t = 0; frame(0); return canvas; },
     destroy() { dead = true; ro.disconnect(); removeEventListener('pointermove', move); R.dispose(); canvas.remove(); } };
+  S.camq = cam.quaternion;
   if (!SHOT) requestAnimationFrame(n => { last = n; loop(n + 20); });
   return api;
 }
