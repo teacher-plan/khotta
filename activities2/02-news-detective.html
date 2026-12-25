@@ -24,11 +24,15 @@
 .verd .btn{min-width:200px;min-height:70px;font-size:clamp(17px,2vw,24px)}
 .v-ok{background:#DDF3E6}.v-bad{background:#FBE3E6}.v-chk{background:#FFF2D6}
 .verd .btn.picked{outline:5px solid var(--gold);outline-offset:3px}
+.gp .post{width:100%;flex:none;background:var(--paper);border-radius:18px;padding:12px 16px;text-align:start;box-shadow:none;border:0;max-width:none}.gp .post .hd{margin-bottom:4px;padding-bottom:4px}.gp .post .body{font-size:clamp(17px,1.5vw,22px);line-height:1.6}.gp .post .media{font-size:16px}.gp .post .av{width:38px;height:38px;font-size:22px}
+@media(max-width:900px){.gp .post{padding:7px 11px}.gp .post .hd .av{display:none}.fg{gap:4px}.fg button{padding:3px 10px!important;font-size:14.5px!important}}
+.fg{display:flex;flex-wrap:wrap;gap:7px;justify-content:center}.fg button{appearance:none;cursor:pointer;border:2px solid var(--line);background:#fff;border-radius:99px;padding:7px 15px;font:700 clamp(15.5px,1.3vw,19px)/1.4 var(--f);color:var(--ink)}.fg button.hit{background:#ffe3e6;border-color:#d62a3f;color:#a3142a}.fg button.no{opacity:.4;text-decoration:line-through}
 </style>
 </head>
 <body>
 <script src="../activities/look.js?v=2"></script>
 <script src="../activities/_kit.js?v=2"></script>
+<script src="../activities/_play.js?v=1"></script>
 <script>
 /* ═══════════════════════════════════════════════════════════════════
    الحلقة الثانية — محقّق الأخبار (الثقافة الإعلامية)
@@ -128,6 +132,46 @@ const POSTS_A = [
 let POOL = POSTS;
 const ROUNDS = 8, SECS = 60;
 
+/* ── اللعب داخل المدينة: المنشور يصل إلى آلة النشر، والفرق تقرّر: ننشر، أم نمزّق، أم نتحقّق. وبيوت المدينة ترى النتيجة ── */
+const VERD = [['ok', 'ننشره', 'خبرٌ موثوق'], ['bad', 'نمزّقه', 'خبرٌ مضلِّل'], ['chk', 'نتحقّق أولاً', 'الدليل لا يكفي']], NAMEV = { ok: 'موثوق', bad: 'مضلِّل', chk: 'يحتاج تحقّقاً' };
+let P, houses = 4;
+function enter() {
+  P = P || Play(K); K.onLost = () => { K.say('نكمل بلا مشهد', 'info'); teams = null; round = Math.max(0, round - 1); play(); };
+  teams = K.Teams(null, home.n || 3); K.valuesRow(teams, [[1, 'اكتشف علامة'], [1, 'أوضح تعليل'], [1, 'سؤالٌ ذكي']]); round = 0; houses = 4;
+  const v = P.view('غرفة أخبار المدينة'); P.w((A, w) => { A.setup(); A.all(1.06); P.mid(w); }); K.SFX.play('flip', .6);
+  K.cap(v, 'أنتم آخر من يرى الخبر قبل أن يصل إلى البيوت. الصادق يضيء بيتاً، والإشاعة تطفئ بيتاً.'); P.bar(v, P.btn('وصل أول منشور', 'p big', arrive));
+}
+const postBox = () => `<div class="post"><div class="hd"><div class="av">${cur.av}</div><div><div class="who">${Kit.esc(cur.who)} ${cur.ver ? '<span class="ver">✔ موثَّق</span>' : ''}</div><div class="when">${Kit.esc(cur.when)}</div></div></div><div class="body">${Kit.esc(cur.body)}</div>${cur.media ? `<div class="media">${Kit.esc(cur.media)}</div>` : ''}</div>`;
+function arrive() {
+  round++; cur = bag.next(); let n = 0; const v = P.view(''); P.w((A, w) => { A.all(1.22); P.side(w); A.post(); }); K.SFX.play('whoosh', .5);
+  const keys = K.shuffle(cur.f.concat(K.shuffle(Object.keys(FLAGS).filter(k => !cur.f.includes(k))).slice(0, 6 - cur.f.length)));
+  const p = K.panel(v, `<span class="tag">المنشور ${Kit.AR(round)} من ${Kit.AR(ROUNDS)}</span>${postBox()}<p>هل فيه علامة تحذير؟ المسوا ما تجدونه، وقد لا تجدون شيئاً.</p>`), fg = K.el('div', 'fg');
+  keys.forEach(k => { const b = K.el('button', '', FLAGS[k]); b.onclick = () => { b.disabled = true; if (cur.f.includes(k)) { b.classList.add('hit'); K.SFX.play('ding', .6); P.w(A => A.lamp(n++)); } else { b.classList.add('no'); K.SFX.play('tock', .5); } }; fg.appendChild(b); });
+  const tr = K.el('div', 'row'); timer = K.ringTimer(tr, SECS, () => P.live(v) && K.say('انتهى وقت التحقيق', 'info')); tr.appendChild(P.btn('إلى القرار', 'p big', () => { timer.pause(); decide(); })); p.append(fg, tr); timer.start();
+}
+function decide() {
+  const v = P.view(''), p = K.panel(v, `<h3>ماذا نفعل بالخبر؟</h3><div class="why"><div>${Kit.esc(cur.who)}: ${Kit.esc(cur.body)}</div></div>`); P.w((A, w) => P.side(w));
+  P.choose(p, VERD.map(x => ({ t: x[1], s: x[2] })), teams, { go: 'شغّلوا الآلة', done: verdict3 });
+}
+function verdict3(ch) {
+  const c = [0, 0, 0]; ch.forEach(j => c[j]++); const m = Math.max(...c), top = c.filter(x => x === m).length > 1 ? 2 : c.indexOf(m), act = VERD[top][0], v = P.view(''); let tr0 = houses;
+  const cap = K.cap(v, top === 2 && c.filter(x => x === m).length > 1 ? 'اختلفت الفرق، والأسلم أن نتحقّق أولاً' : 'قرار الأغلبية: ' + VERD[top][1]), say = s => { if (P.live(v)) { const q = v.querySelector('.cap p,.cap b,.cap span') || v.querySelector('.cap'); q.textContent = s; }; };
+  P.w((A, w) => { P.mid(w); A.run(act, cur.v, e => {
+    if (e === 'out') { K.SFX.play('whoosh', .7); say('الخبر في طريقه إلى البيوت…'); } if (e === 'shred') K.SFX.play('drop', .6); if (e === 'lab') { K.SFX.play('tick', .5); say('المحقّق يبحث عن المصدر…'); }
+    if (e === 'good') { K.SFX.play('chime', .7); say(act === 'ok' ? 'خبرٌ صادق أضاء بيتاً جديداً!' : act === 'bad' ? 'أوقفتم الإشاعة قبل أن تصل!' : cur.v === 'chk' ? 'أحسنتم! لم يكن الدليل كافياً' : 'تحقّقنا، والنتيجة: ' + NAMEV[cur.v]); }
+    if (e === 'bad') { K.SFX.play('groan', .7); say(cur.v === 'bad' ? 'انتشرت الإشاعة وانطفأ بيت!' : 'انتشر قبل أن نتأكّد، فاحتار الناس'); } if (e === 'lost') { K.SFX.play('groan', .6); say(cur.v === 'ok' ? 'مزّقنا خبراً صادقاً، والناس تنتظره!' : 'كان يستحقّ أن نتحقّق منه قبل تمزيقه'); }
+  }, t => { houses = t; if (P.live(v)) explain(ch, t - tr0); }); });
+}
+function explain(ch, d) {
+  const v = P.view(''); ch.forEach((j, i) => VERD[j][0] === cur.v && P.add(teams, i, 2)); const good = teams.list.filter((_, i) => VERD[ch[i]][0] === cur.v); P.w((A, w) => { A.all(1.22); P.side(w); });
+  const p = K.panel(v, `<h3>الحكم: ${NAMEV[cur.v]}</h3><div class="why"><div>${Kit.esc(cur.why)}</div>${cur.f.length ? `<div>علامات التحذير: ${cur.f.map(k => FLAGS[k]).join('، ')}</div>` : ''}<div>${good.length ? 'نقطتان: ' + good.map(P.nm).join('، ') : 'لم يُصب أحدٌ هذه المرّة، والتالي أسهل بعد أن عرفتم العلامات'}</div></div>`);
+  p.appendChild(P.btn(round < ROUNDS ? 'المنشور التالي' : 'كيف صارت مدينتنا؟', 'p big', () => round < ROUNDS ? arrive() : town()));
+}
+function town() {
+  const v = P.view('مدينتنا الآن'); K.SFX.win(); P.w((A, w) => { A.party(); P.mid(w); }); K.cap(v, houses >= 7 ? 'أضأتم ' + P.cnt(houses, 'بيتاً واحداً', 'بيتين', 'بيوت') + ' من ٨. مدينةٌ لا تخدعها الإشاعات!' : houses >= 4 ? P.cnt(houses, 'بيتٌ واحد', 'بيتان', 'بيوت') + ' مضيئة من ٨. السؤال قبل النشر يضيء البقية' : 'الإشاعات أطفأت بيوتاً كثيرة. ما الذي كان سينقذها؟');
+  P.bar(v, P.btn('إلى التأمّل', 'p big', () => P.reflect('التثبّت قبل النشر', ['ما الأسئلة الثلاثة التي تسألها قبل أن تنشر أي خبر؟', 'لماذا ينشر بعض الناس أخباراً كاذبة أو مضلِّلة؟', 'ماذا تفعل إن أرسل لك صديقٌ خبراً مشكوكاً فيه؟'], home)));
+}
+
 let K, teams, bag, round = 0, cur, timer, sel = new Set(), locked = false;
 K = Kit.build({
   title: 'محقّق الأخبار', accent: '#1F5FD1', accent2: '#133E8C', 
@@ -136,11 +180,11 @@ K = Kit.build({
     goal: 'الثقافة الإعلامية والتفكير النقدي: يتعلّم الطالب أن يسأل قبل أن يصدّق أو ينشر — من المصدر؟ متى؟ ما الدليل؟ هل يريد صاحبه شيئاً منّي؟',
     tools: 'الشاشة فقط.',
     groups: 'فرقٌ من ٣–٤ طلاب.',
-    steps: ['نعرض المنشور ونقرؤه بصوتٍ عالٍ.', 'دقيقة للفرق: ما علامات التحذير فيه؟ نضغط العلامات التي يذكرها الطلاب.', 'نصوّت على الحكم: موثوق، مضلِّل، أم يحتاج تحقّقاً.', 'نكشف التحليل: العلامات الخضراء وجدناها، والصفراء فاتتنا.', 'نمنح النقاط ونكمل.'],
+    steps: ['يصل المنشور إلى الآلة ونقرؤه بصوتٍ عالٍ.', 'نلمس علامات التحذير التي يذكرها الطلاب، فيضيء مصباحٌ لكل علامةٍ صحيحة.', 'يختار كل فريقٍ قراره: ننشره، أم نمزّقه، أم نتحقّق أولاً.', 'تنفّذ الآلة قرار الأغلبية، فيضيء بيتٌ في المدينة أو ينطفئ. وعند التعادل نتحقّق.', 'نقرأ التحليل، ثم نكمل حتى ثمانية منشورات.'],
     time: '١٥–٢٠ دقيقة لثمانية منشورات.',
     script: 'أنتم اليوم محقّقون في غرفة أخبار. كل يومٍ تصلكم رسائل ومنشورات… بعضها صادق، وبعضها مصنوعٌ ليخدعكم. مهمّتكم: اكتشاف علامات التحذير قبل الحكم.',
     tips: 'أهمّ درس: «يحتاج تحقّقاً» ليس تهرّباً — هو الموقف الذكي حين لا يكفي الدليل. ونبّهوا إلى أن التوثيق الأزرق لا يعني صحّة الكلام.',
-    points: 'نقطة لكل علامة تحذير صحيحة يذكرها فريق، ونقطتان للحكم الصحيح مع تعليل.',
+    points: 'تُحسب آلياً: نقطتان لكل فريقٍ أصاب الحكم. وتضيف أنت: اكتشف علامة، وأوضح تعليل، وسؤالٌ ذكي.',
     levels: 'للصفوف ٥–٦: نذكر العلامات بصوتٍ عالٍ قبل الضغط. للصفوف ٩–١٠: اطلبوا من كل فريقٍ صياغة منشورٍ مضلِّل ثم يكشفه فريقٌ آخر.',
     close: ['ما الأسئلة الثلاثة التي تسألها قبل أن تنشر أي خبر؟', 'لماذا ينشر بعض الناس أخباراً كاذبة؟', 'ماذا تفعل إن أرسل لك صديقٌ خبراً مشكوكاً فيه؟'],
   },
@@ -149,10 +193,10 @@ bag = K.Bag(POOL);
 
 function home() {
   round = 0; if (timer) timer.pause();
-  K.start({ emblem: '🕵️', sub: 'منشوراتٌ تصلكم كل يوم… أيّها صادق؟ وأيّها مصنوعٌ ليخدعكم؟ ابحثوا عن علامات التحذير أولاً.',
+  K.start({ emblem: '🕵️', sub: K.has3d ? 'منشورٌ يصل إلى آلة النشر، ومدينةٌ تنتظر. الخبر الصادق يضيء بيوتها، والإشاعة تطفئها. فماذا تقرّرون؟' : 'منشوراتٌ تصلكم كل يوم… أيّها صادق؟ وأيّها مصنوعٌ ليخدعكم؟ ابحثوا عن علامات التحذير أولاً.',
     meta: [['الصفوف', '٥ – ١٠'], ['الزمن', '١٥ – ٢٠ دقيقة'], ['المهارة', 'الثقافة الإعلامية'], ['القيمة', 'التثبّت قبل النشر']],
     levels: [['n', 'أساسي', 'الإشاعات والاحتيال'], ['a', 'متقدّم', 'إحصاءات ورسوم وسببيّة']],
-    teams: [3, [2, 3, 4, 5]], onGo: (n, lv) => { teams = null; home.n = n; POOL = lv === 'a' ? POSTS_A : POSTS; bag = K.Bag(POOL); play(); } });
+    teams: [3, [2, 3, 4, 5]], onGo: (n, lv) => { teams = null; home.n = n; POOL = lv === 'a' ? POSTS_A : POSTS; bag = K.Bag(POOL); K.has3d ? enter() : play(); } });
 }
 
 function play() {

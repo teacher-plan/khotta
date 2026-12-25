@@ -27,6 +27,7 @@
 <body>
 <script src="../activities/look.js?v=2"></script>
 <script src="../activities/_kit.js?v=2"></script>
+<script src="../activities/_play.js?v=1"></script>
 <script>
 /* ═══════════════════════════════════════════════════════════════════
    الحلقة الثانية — سوق المشاريع الناشئة (ريادة الأعمال)
@@ -55,6 +56,48 @@ const CANVAS = [['المشكلة', 'من يعاني منها؟ ومتى؟'], ['�
   ['العميل', 'من سيستخدمه؟ ومن سيدفع؟'], ['القيمة', 'لماذا يختاركم بدل غيركم؟'], ['التكلفة والدخل', 'ماذا تحتاجون؟ ومن أين يأتي المال؟']];
 const PITCH = 60, DESIGN = 480, BUDGET = 1000;
 
+/* ── اللعب داخل السوق: كشكٌ لكل فريق يُبنى مع خانات النموذج، ثم منصّة العرض، ثم عملات المستثمرين ── */
+const KINDS = [['app', 'تطبيق أو موقع', 'شاشةٌ تحلّ المشكلة'], ['tool', 'جهاز أو منتج', 'شيءٌ نصنعه بأيدينا'], ['help', 'خدمة ومتطوّعون', 'أشخاصٌ يساعدون'], ['voice', 'حملة توعية', 'فكرةٌ ننشرها']], CASH = 500;
+let P, kinds = [];
+function enter() {
+  P = P || Play(K); K.onLost = () => { K.say('نكمل بلا مشهد', 'info'); teams = null; deal(); };
+  teams = K.Teams(null, home.n || 4); K.valuesRow(teams, [[2, 'أفضل عرض'], [2, 'أذكى استخدامٍ للمورد'], [2, 'أكثر نفعاً للمجتمع']]); const pb = K.shuffle(PROBLEMS), rs = K.shuffle(RESOURCES); dealt = teams.list.map((_, i) => ({ p: pb[i], r: rs[i % rs.length] }));
+  P.w((A, w) => { A.setup(teams.list.length); A.all(1.24); P.side(w); }); K.SFX.play('flip', .6);
+  const v = P.view(''), p = K.panel(v, `<h3>مشكلة كل فريق ومورده</h3><div class="why">${dealt.map((d, i) => `<div>${P.nm(teams.list[i])}: ${Kit.esc(d.p)}. <small>المورد: ${Kit.esc(d.r)}</small></div>`).join('')}</div>`);
+  p.appendChild(P.btn('نؤسّس الشركات', 'p big', () => plan(0)));
+}
+let clockT = null;
+function plan(k) {
+  const v = P.view(''), [a, q] = CANVAS[k]; if (!k) clockT = DESIGN; P.w((A, w) => { A.all(1.24); P.side(w); });
+  const p = K.panel(v, `<span class="tag">الخانة ${Kit.AR(k + 1)} من ${Kit.AR(CANVAS.length)}</span><h3>${a}</h3><p class="big-q">${q}</p><p>تكتب الفرق على ورقتها، وحين تنتهي نضيف قطعةً إلى الأكشاك.</p>`);
+  const tr = K.el('div', 'row'); p.appendChild(tr); timer = K.ringTimer(tr, 80, () => P.live(v) && K.say('انتهى وقت هذه الخانة', 'info')); timer.start(); tr.append(P.btn('زد ٣٠ ثانية', 'sm', () => timer.add(30)));
+  p.appendChild(P.btn('ركّبوا القطعة', 'p big', () => { timer.pause(); const s = P.view(''); P.w((A, w) => { A.all(1.05); P.mid(w); A.part(k); }); K.SFX.play('clank', .6); K.cap(s, ['قام الكشك!', 'ارتفعت الجدران بالحلّ', 'المظلّة بألوانكم', 'اللافتة جاهزة للعملاء', 'الأنوار تجذب الناس', 'منصّة المنتج جاهزة'][k]); P.later(s, 1900, () => k < CANVAS.length - 1 ? plan(k + 1) : kind()); }));
+}
+function kind() {
+  const v = P.view(''); P.w((A, w) => { A.all(1.24); P.side(w); }); const p = K.panel(v, '<h3>ماذا تبيع شركتكم؟</h3><p>يلمس كل فريقٍ دائرته بجانب ما يشبه حلّه.</p>');
+  P.choose(p, KINDS.map(k => ({ t: k[1], s: k[2] })), teams, { go: 'افتتحوا السوق', on: (i, j) => P.w(A => A.item(i, KINDS[j][0])), done: c => { kinds = c; cur = 0; show(); } });
+}
+function show() {
+  const T = teams.list[cur], d = dealt[cur], v = P.view('العرض: ' + T.name); let ready = false; P.w((A, w) => { P.mid(w); A.pitch(cur, () => { ready = true; }); }); K.SFX.play('whoosh', .5);
+  const c = P.clock(v, PITCH, () => { K.say('انتهت الدقيقة! تصفيقٌ حارّ', 'info'); K.SFX.play('cheer', .6); P.w(A => A.talk(cur, false)); }); K.cap(v, d.p); const next = cur < teams.list.length - 1;
+  const go = P.btn('ابدأ الدقيقة', 'p big', () => { c.reset(PITCH); c.start(); go.remove(); P.w(A => A.talk(cur, true)); });
+  P.bar(v, go, P.btn(next ? 'العرض التالي' : 'جولة الاستثمار', 'big', () => { c.pause(); if (next) { cur++; show(); } else { P.w(A => A.home()); inv = teams.list.map(() => 0); money(0); } }));
+}
+function money(a) {
+  const T = teams.list[a], v = P.view(''), mine = teams.list.map(() => 0); let left = CASH; P.w((A, w) => { A.all(1.24); P.side(w); });
+  const p = K.panel(v, `<h3>المستثمر الآن: ${P.nm(T)}</h3><p>معكم <b class="lf"></b> عملة. ضعوها فيمن أقنعكم، لا في مشروعكم.</p>`), box = K.el('div', 'pk'), go = P.btn(a < teams.list.length - 1 ? 'المستثمر التالي' : 'من جذب المستثمرين؟', 'p big', () => a < teams.list.length - 1 ? money(a + 1) : crown());
+  const paint = () => { p.querySelector('.lf').textContent = Kit.AR(left); box.querySelectorAll('[data-i]').forEach(o => { const i = +o.dataset.i; o.querySelector('i').textContent = Kit.AR(inv[i]); o.querySelector('.pl').disabled = left < 100; o.querySelector('.mn').disabled = !mine[i]; }); go.disabled = left > 0; };
+  teams.list.forEach((t, i) => { if (i === a) return; const o = K.el('div', 'o', `<span><b style="color:${t.color}">${Kit.esc(t.name)}</b><small>${KINDS[kinds[i] || 0][1]} · لديه <i style="font-style:normal"></i></small></span>`); o.dataset.i = i;
+    const m = P.btn('استردّ', 'sm mn', () => { mine[i] -= 100; inv[i] -= 100; left += 100; P.w(A => A.back(i, inv[i])); paint(); }), q = P.btn('أضف ١٠٠', 'sm p pl', () => { mine[i] += 100; inv[i] += 100; left -= 100; K.SFX.play('ding', .4); P.w(A => A.invest(a, i, inv[i])); paint(); }); o.append(m, q); box.appendChild(o); });
+  p.append(box, go); paint();
+}
+function crown() {
+  const ord = teams.list.map((T, i) => ({ T, i, v: inv[i] })).sort((x, y) => y.v - x.v), best = ord[0].v, pt = o => o.v === best ? 3 : o.v === (ord.find(q => q.v < best) || {}).v ? 2 : 1, v = P.view('انطلقت شركة ' + ord[0].T.name + '!'); K.SFX.play('countdown', .5);
+  P.w((A, w) => { P.mid(w); A.launch(ord[0].i, () => { if (!P.live(v)) return; ord.forEach(o => P.add(teams, o.i, pt(o))); const s = P.view(''); K.SFX.win(); P.w((A2, w2) => { A2.all(1.24); P.side(w2); });
+    const p = K.panel(s, `<h3>حصيلة الاستثمار</h3><div class="why">${ord.map(o => `<div>${P.nm(o.T)}: ${Kit.AR(o.v)} عملة. ${P.pts(pt(o))}</div>`).join('')}</div><p>كافئوا الآن أفضل عرض وأذكى استخدامٍ للمورد من زرّ «كافئ قيمة».</p>`);
+    p.appendChild(P.btn('إلى التأمّل', 'p big', () => P.reflect('المبادرة وخدمة المجتمع', ['ما الذي جعل مشروعاً ما مقنعاً أكثر من غيره؟', 'كيف غيّر المورد المحدود أفكاركم؟', 'ما المشكلة في مجتمعك التي تتمنّى أن تبني لها مشروعاً حقيقياً؟'], home))); }); });
+}
+
 let K, teams, dealt = [], inv = [], cur = 0, timer;
 K = Kit.build({
   title: 'سوق المشاريع الناشئة', accent: '#6B3FD1', accent2: '#4A2A96', 
@@ -63,11 +106,11 @@ K = Kit.build({
     goal: 'ريادة الأعمال والتفكير الإبداعي: تحويل مشكلةٍ حقيقية إلى فكرة مشروع، وفهم العميل والقيمة والتكلفة، ومهارة العرض المقنع في دقيقة، وتقييم أفكار الآخرين بعدل.',
     tools: 'الشاشة، وورقة كبيرة لكل فريق (لرسم لوحة النموذج).',
     groups: 'من ٣ إلى ٦ فرق، في كل فريقٍ ٣–٥ طلاب: قائد، ومصمّم، ومحاسب، ومتحدّث.',
-    steps: ['نوزّع على كل فريقٍ مشكلةً ومورداً بالقرعة.', 'ثماني دقائق لتصميم المشروع على لوحة النموذج (الخانات الست).', 'كل فريقٍ يعرض مشروعه في ٦٠ ثانية.', 'جولة الاستثمار: كل فريقٍ يملك ١٠٠٠ عملة يوزّعها على مشاريع الفرق الأخرى فقط.', 'نعلن المشروع الأكثر استثماراً، ونناقش: لماذا أقنعنا؟'],
+    steps: ['نوزّع على كل فريقٍ مشكلةً ومورداً.', 'ستّ خانات، لكلٍّ ٨٠ ثانية: يكتب الفريق على ورقته، ثم نركّب قطعةً في الأكشاك.', 'يختار كل فريقٍ نوع حلّه فيظهر في كشكه.', 'يصعد كل فريقٍ منصّة العرض ٦٠ ثانية.', 'الاستثمار: لكل فريقٍ ٥٠٠ عملة يضعها في مشاريع غيره، وتطير العملات إلى الأكشاك.', 'تنطلق الشركة الأكثر إقناعاً بصاروخها، ثم نناقش السبب.'],
     time: '٢٥–٣٥ دقيقة.',
     script: 'اليوم كل فريقٍ شركةٌ ناشئة! ستحصلون على مشكلةٍ حقيقية ومورداً محدوداً، وعليكم ابتكار مشروعٍ يحلّها. وفي النهاية… المستثمرون هم أنتم!',
     tips: 'راقبوا الوقت بصرامة؛ الضغط جزءٌ من التجربة. وذكّروا: الاستثمار في مشروع فريقك ممنوع.',
-    points: 'الاستثمار نفسه هو النتيجة. ويمكن منح نقاط قيم: أفضل عرض، وأذكى استخدامٍ للمورد، وأكثر فكرةٍ نفعاً للمجتمع.',
+    points: 'تُحسب آلياً: ٣ نقاط لأعلى استثمار، ونقطتان لمن يليه، ونقطة للبقية. وتضيف أنت نقاط القيم: أفضل عرض، وأذكى استخدامٍ للمورد، وأكثر نفعاً للمجتمع.',
     levels: 'للصفوف ٥–٦: نملأ ثلاث خانات فقط (المشكلة، الحلّ، العميل). للصفوف ٩–١٠: نضيف سؤال «ما المخاطر؟ وكيف تقيسون النجاح؟».',
     close: ['ما الذي جعل مشروعاً ما مقنعاً أكثر من غيره؟', 'كيف غيّر المورد المحدود أفكاركم؟', 'ما المشكلة في مجتمعك التي تتمنّى أن تبني لها مشروعاً حقيقياً؟'],
   },
@@ -75,9 +118,9 @@ K = Kit.build({
 
 function home() {
   if (timer) timer.pause();
-  K.start({ emblem: '🚀', sub: 'مشكلةٌ حقيقية، ومورد محدود، وثماني دقائق لتأسيس شركتكم… ثم يقرّر المستثمرون!',
+  K.start({ emblem: '🚀', sub: K.has3d ? 'مشكلةٌ حقيقية، وكشكٌ يكبر مع كل فكرة، ثم منصّة العرض. فمن يقنع المستثمرين؟' : 'مشكلةٌ حقيقية، ومورد محدود، وثماني دقائق لتأسيس شركتكم… ثم يقرّر المستثمرون!',
     meta: [['الصفوف', '٦ – ١٠'], ['الزمن', '٢٥ – ٣٥ دقيقة'], ['المهارة', 'ريادة الأعمال'], ['القيمة', 'المبادرة وخدمة المجتمع']],
-    teams: [4, [3, 4, 5, 6]], onGo: n => { teams = null; home.n = n; deal(); } });
+    teams: [4, [3, 4, 5, 6]], onGo: n => { teams = null; home.n = n; K.has3d ? enter() : deal(); } });
 }
 
 function deal() {

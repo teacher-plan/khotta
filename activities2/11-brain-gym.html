@@ -15,11 +15,13 @@
 .mx div.q{background:linear-gradient(135deg,#FFE7A3,var(--gold))}
 .opts .btn{font-size:clamp(19px,2.4vw,30px)}
 .streak{font-weight:700;color:var(--warn)}
+.gp .mx{grid-template-columns:repeat(3,54px);gap:5px;margin:0}.gp .mx div{font-size:27px;border-radius:11px}.gp .qbig{font-size:clamp(24px,2.5vw,38px);margin:0;letter-spacing:.02em}.gp .qt{font-size:clamp(18px,1.6vw,24px);font-weight:700;line-height:1.55}
 </style>
 </head>
 <body>
 <script src="../activities/look.js?v=2"></script>
 <script src="../activities/_kit.js?v=2"></script>
+<script src="../activities/_play.js?v=1"></script>
 <script>
 /* ═══════════════════════════════════════════════════════════════════
    الحلقة الثانية — صالة العقل
@@ -64,6 +66,34 @@ const SETS = {
 };
 const SECS = { n: 45, a: 60, x: 90 };
 
+/* ── اللعب داخل الصالة: رافع أثقالٍ لكل فريق. الإجابة الصحيحة ترفع الحديد وتزيده وزناً، والمتسرّعة تُسقطه ── */
+let P, right = [];
+function enter() {
+  P = P || Play(K); K.onLost = () => { K.say('نكمل بلا مشهد', 'info'); teams = null; round = Math.max(0, round - 1); play(); };
+  teams = K.Teams(null, home.n || 3); K.valuesRow(teams, [[1, 'أوضح شرح'], [1, 'لم يقع في الفخّ']]); round = 0; right = teams.list.map(() => 0);
+  const v = P.view('صالة العقل'); P.w((A, w) => { A.setup(teams.list.length); A.all(1.06); P.mid(w); }); K.SFX.play('clank', .6);
+  K.cap(v, 'الحديد هنا لا يُرفع بالعضلات بل بالتفكير. كل إجابةٍ صحيحة ترفعه وتزيد وزنه!'); P.bar(v, P.btn('التمرين الأول', 'p big', drill));
+}
+function drill() {
+  round++; cur = bag.next(); const v = P.view(''); P.w((A, w) => { A.rest(); A.all(1.24); P.side(w); });
+  const p = K.panel(v, `<span class="tag">${Kit.esc(cur.t)} · ${Kit.AR(round)} من ${Kit.AR(ROUNDS)}</span><div class="qt">${Kit.esc(cur.q)}</div>${cur.big ? `<div class="qbig">${Kit.esc(cur.big)}</div>` : ''}${cur.mx ? MX(cur.mx) : ''}`);
+  const c = P.clock(v, SECS[lvl], () => K.say('انتهى الوقت، المسوا إجاباتكم', 'info')); P.choose(p, cur.o.map(t => ({ t })), teams, { go: 'ارفعوا الحديد', done: ch => { c.pause(); heave(ch); } }); c.start();
+}
+function heave(ch) {
+  const ok = ch.map(j => j === cur.a), v = P.view(''); K.cap(v, 'من يرفعه؟'); K.SFX.play('countdown', .4);
+  P.w((A, w) => { A.all(1.06); P.mid(w); A.lift(ok, k => { if (P.live(v)) K.SFX.play(k ? 'cheer' : 'clank', k ? .5 : .8); }, () => { if (!P.live(v)) return; ok.forEach((k, i) => { if (k) { right[i]++; P.add(teams, i, 2); } }); result(ok); }); });
+}
+function result(ok) {
+  const v = P.view(''), g = teams.list.filter((_, i) => ok[i]); P.w((A, w) => { A.all(1.24); P.side(w); });
+  const p = K.panel(v, `<h3>الإجابة: ${Kit.esc(cur.o[cur.a])}</h3><div class="why"><div>${Kit.esc(cur.why)}</div><div>${g.length ? 'رفعوا الحديد: ' + g.map(P.nm).join('، ') + '. نقطتان' : 'خدع السؤال الجميع! من يشرح أين الفخّ؟'}</div></div>`);
+  p.appendChild(P.btn(round < ROUNDS ? 'التمرين التالي' : 'منصّة الأبطال', 'p big', () => round < ROUNDS ? drill() : champs()));
+}
+function champs() {
+  const m = Math.max(...right), win = right.map((r, i) => r === m && m > 0 ? i : -1).filter(i => i >= 0), v = P.view('أقوى العقول'); K.SFX.win(); P.w((A, w) => { A.all(1.06); P.mid(w); A.party(win); });
+  K.cap(v, win.length ? (win.length === 1 ? teams.list[win[0]].name + ' رفع ' : win.length + 0 > 2 ? 'تعادلٌ قويّ! كلٌّ منهم رفع ' : 'تعادلٌ قويّ! كلٌّ منهما رفع ') + P.cnt(m, 'وزناً واحداً', 'وزنين', 'أوزان') + ' من ' + Kit.AR(ROUNDS) : 'كانت أسئلةً ثقيلة، والتمرين يقوّي!');
+  P.bar(v, P.btn('إلى التأمّل', 'p big', () => P.reflect('التأنّي والدقّة', ['أيّ سؤالٍ خدعكم؟ ولماذا خدعكم؟', 'ما الاستراتيجية التي ساعدتكم أكثر: الرسم، أم التجريب، أم العكس؟', 'متى نحتاج في الحياة أن «نفكّر مرّتين» قبل أن نجيب؟'], home)));
+}
+
 let K, teams, bag, lvl = 'n', round = 0, cur, timer, locked, ROUNDS = 8, streak = 0;
 K = Kit.build({
   title: 'صالة العقل', accent: '#DB2777', accent2: '#9D174D', 
@@ -71,12 +101,12 @@ K = Kit.build({
   teacher: {
     goal: 'تنشيط التفكير المنطقي والاستدلالي: اكتشاف الأنماط، والقياس التمثيلي، والاستنتاج الصحيح، ومقاومة «الإجابة السريعة الخاطئة»، والتفكير الجانبي.',
     tools: 'الشاشة، وورقة وقلم لكل فريق.',
-    groups: 'فرقٌ من ٣–٤ طلاب. كل فريقٍ يكتب إجابته على ورقة ويرفعها عند انتهاء الوقت.',
-    steps: ['نختار المستوى المناسب للصف.', 'نقرأ السؤال ونشغّل المؤقّت. لا إجابة بصوتٍ عالٍ.', 'عند انتهاء الوقت: كل الفرق ترفع أوراقها معاً.', 'نضغط الإجابة التي اختارتها أغلب الفرق، ثم نكشف الشرح.', 'نسأل فريقاً أجاب صحيحاً: كيف فكّرتم؟ ونمنح النقاط.'],
+    groups: 'فرقٌ من ٣–٤ طلاب، ولكل فريقٍ دائرةٌ بلونه على الشاشة.',
+    steps: ['نختار المستوى المناسب للصف.', 'نقرأ السؤال، ويتشاور كل فريقٍ بصوتٍ منخفض ويكتب على ورقته.', 'يلمس كل فريقٍ دائرته بجانب إجابته، ثم «ارفعوا الحديد».', 'من أصاب رفع الحديد وزاد وزنه، ومن أخطأ اهتزّ وسقط.', 'نقرأ الشرح ونسأل فريقاً أصاب: كيف فكّرتم؟'],
     time: '١٥–٢٥ دقيقة لثمانية أسئلة.',
     script: 'مرحباً بكم في صالة العقل! كما نمرّن عضلاتنا في الصالة الرياضية، سنمرّن عقولنا اليوم. انتبهوا: بعض الأسئلة فيها فخّ لمن يتسرّع… فكّروا مرّتين!',
     tips: 'في أسئلة «فخّ التسرّع» اسألوا أولاً: من أجاب في أول ٥ ثوانٍ؟ ثم اكشفوا — التعلّم الحقيقي في لحظة «آه! فهمتُ الآن».',
-    points: 'نقطتان لكل فريقٍ أجاب صحيحاً، ونقطة إضافية لأوضح شرحٍ لطريقة التفكير.',
+    points: 'تُحسب آلياً: نقطتان لكل إجابةٍ صحيحة. وتضيف أنت نقطةً لأوضح شرح، ونقطةً لمن لم يقع في الفخّ.',
     levels: 'متوسّط للصفوف ٥–٧، ومتقدّم ٧–٩، وخبير ٩–١٠ والمتفوّقين. يمكن مزج المستويات: ابدؤوا متوسّطاً ثم ارفعوا.',
     close: ['أيّ سؤالٍ خدعكم؟ ولماذا خدعكم؟', 'ما الاستراتيجية التي ساعدتكم أكثر: الرسم، أم التجريب، أم العكس؟', 'متى نحتاج في الحياة أن «نفكّر مرّتين» قبل أن نجيب؟'],
   },
@@ -84,10 +114,10 @@ K = Kit.build({
 
 function home() {
   if (timer) timer.pause(); round = 0; streak = 0;
-  K.start({ emblem: '🧠', sub: 'متتاليات، ومصفوفات، واستنتاجات، وأسئلةٌ فيها فخّ لمن يتسرّع. درّبوا عقولكم كما تدرّبون عضلاتكم.',
+  K.start({ emblem: '🧠', sub: K.has3d ? 'حديدٌ لا يرفعه إلا التفكير! أسئلةٌ فيها فخّ لمن يتسرّع، وكل إجابةٍ صحيحة تزيد وزنكم.' : 'متتاليات، ومصفوفات، واستنتاجات، وأسئلةٌ فيها فخّ لمن يتسرّع. درّبوا عقولكم كما تدرّبون عضلاتكم.',
     meta: [['الصفوف', '٥ – ١٠'], ['الزمن', '١٥ – ٢٥ دقيقة'], ['المهارة', 'التفكير المنطقي'], ['القيمة', 'التأنّي والدقّة']],
     levels: [['n', 'متوسّط', 'الصفوف ٥ – ٧'], ['a', 'متقدّم', 'الصفوف ٧ – ٩'], ['x', 'خبير', 'للمتفوّقين']],
-    teams: [3, [2, 3, 4, 5, 6]], onGo: (n, lv) => { teams = null; home.n = n; lvl = lv; bag = K.Bag(SETS[lv]); play(); } });
+    teams: [3, [2, 3, 4, 5, 6]], onGo: (n, lv) => { teams = null; home.n = n; lvl = lv; bag = K.Bag(SETS[lv]); K.has3d ? enter() : play(); } });
 }
 
 function play() {
