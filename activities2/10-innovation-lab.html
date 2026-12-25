@@ -15,11 +15,15 @@
 .prompts div{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;font-size:clamp(17px,2vw,23px);font-weight:700;box-shadow:0 3px 0 rgba(14,27,46,.12)}
 .challenge{font-size:clamp(22px,3vw,38px);font-weight:700;text-align:center;background:#FFF7E6;border:3px solid #C7811C;border-radius:18px;padding:16px 22px;max-width:1050px}
 .twist{font-size:clamp(18px,2.2vw,26px);font-weight:700;text-align:center;background:#F4EEFF;border:2px dashed var(--a);border-radius:14px;padding:12px 18px;animation:pop .4s both}
+.gp .prompts{display:grid;gap:6px;width:100%}.gp .prompts div{background:var(--paper);border-radius:13px;padding:8px 13px;font-size:clamp(16.5px,1.4vw,20px);font-weight:600;text-align:start;line-height:1.55;border:0;box-shadow:none}
+.cn{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;width:100%}.cn button{appearance:none;cursor:pointer;border:0;background:var(--tc);color:#fff;border-radius:14px;padding:8px 14px;font:700 clamp(16px,1.3vw,19px)/1.3 var(--f);min-width:92px}.cn button.on{box-shadow:0 0 0 4px var(--gold)}.cn b{display:block;font-size:1.35em}
+.tw{background:var(--gold);color:#3a2200;border-radius:14px;padding:7px 15px;font-weight:700;font-size:clamp(16.5px,1.4vw,20px)}
 </style>
 </head>
 <body>
 <script src="../activities/look.js?v=2"></script>
 <script src="../activities/_kit.js?v=2"></script>
+<script src="../activities/_play.js?v=1"></script>
 <script>
 /* ═══════════════════════════════════════════════════════════════════
    الحلقة الثانية — مختبر الابتكار (التفكير التصميمي)
@@ -50,6 +54,43 @@ const STAGES = [
   { e: '🧪', n: 'نختبر', secs: 240, p: ['اعرضوا النموذج على فريقٍ آخر في دقيقة.', 'اسألوهم: ما الذي أعجبكم؟ ما الذي نحسّنه؟', 'اكتبوا تحسيناً واحداً ستفعلونه.'] },
 ];
 
+/* ── اللعب داخل المختبر: آلة الابتكار تكتمل بقطعةٍ مع كل مرحلة، وعلى طاولة كل فريقٍ مصابيح أفكاره ثم نموذجه ── */
+const FAST = [0, 2, 3], KINDS = [['draw', 'رسمة على ورقة'], ['paper', 'مجسّم من الورق'], ['model', 'نموذج من موادّ'], ['act', 'مشهد تمثيلي']], PRIZE = [['الأكثر إبداعاً', 0], ['الأكثر فائدة', 1], ['أفضل نموذج', 2]];
+const PART = ['بدأ قلب الآلة ينبض: فهمنا الإنسان', 'صار للآلة هدف', 'أضاء مصباح الأفكار!', 'دارت التروس: صار للفكرة شكل', 'اكتمل المختبر: جرّبنا وحسّنّا'];
+let P, path = [], pi = 0, ideas = [];
+function enter(lv) {
+  P = P || Play(K); K.onLost = () => { K.say('نكمل بلا مشهد', 'info'); teams = null; st = path[pi] || 0; ch ? stage() : pickCh(); };
+  teams = K.Teams(null, home.n || 4); K.valuesRow(teams, [[1, 'تعاطفٌ عميق'], [1, 'فكرةٌ جريئة'], [1, 'تعاونٌ منظّم'], [1, 'استفاد من الملاحظات']]); path = lv === 's' ? FAST : [0, 1, 2, 3, 4]; pi = 0; twist = ''; ideas = teams.list.map(() => 0);
+  P.w(A => A.setup(teams.list.length)); quest();
+}
+function quest() { ch = bag.next(); const v = P.view('تحدّي التصميم'); P.w((A, w) => { A.all(1.06); P.mid(w); }); K.SFX.play('reveal', .5); K.cap(v, ch); P.bar(v, P.btn('تحدٍّ آخر', '', quest), P.btn('شغّلوا المختبر', 'p big', step3)); }
+function step3() {
+  st = path[pi]; const G = STAGES[st], v = P.view(''); P.w((A, w) => { A.all(1.24); P.side(w); });
+  const p = K.panel(v, `<span class="tag">المرحلة ${Kit.AR(pi + 1)} من ${Kit.AR(path.length)}</span><h3>${G.n}</h3><p>${Kit.esc(ch)}</p>${twist && st !== 2 ? `<div class="tw">${Kit.esc(twist)}</div>` : ''}<div class="prompts">${G.p.map(x => `<div>${Kit.esc(x)}</div>`).join('')}</div>`);
+  if (st === 2) {
+    const b = P.btn('اسحبوا بطاقة القيد', '', () => { twist = tbag.next(); K.SFX.play('flip', .7); P.w(A => A.card()); b.replaceWith(K.el('div', 'tw', Kit.esc(twist))); }); p.appendChild(b);
+    p.appendChild(K.el('p', '', 'المس اسم الفريق مع كل فكرةٍ يكتبها، فيضيء مصباحٌ فوق طاولته. ٥ أفكارٍ فأكثر بنقطة.')); const c = K.el('div', 'cn'); teams.list.forEach((T, i) => { const q = K.el('button', '', `${Kit.esc(T.name.replace('الفريق ', ''))}<b>${Kit.AR(ideas[i])}</b>`); q.style.setProperty('--tc', T.color); q.onclick = () => { ideas[i]++; q.querySelector('b').textContent = Kit.AR(ideas[i]); K.SFX.play('pop', .5); P.w(A => A.idea(i, ideas[i])); }; c.appendChild(q); }); p.appendChild(c);
+  }
+  const better = new Set(); if (st === 4) { p.appendChild(K.el('p', '', 'المس اسم الفريق حين ينفّذ تحسيناً على نموذجه، وله نقطة.')); const c = K.el('div', 'cn'); teams.list.forEach((T, i) => { const q = K.el('button', '', Kit.esc(T.name)); q.style.setProperty('--tc', T.color); q.onclick = () => { if (better.has(i)) return; better.add(i); q.classList.add('on'); K.SFX.play('clank', .6); P.add(teams, i, 1); P.w(A => A.better(i)); }; c.appendChild(q); }); p.appendChild(c); }
+  const tr = K.el('div', 'row'); timer = K.ringTimer(tr, G.secs, () => P.live(v) && K.say(`انتهت مرحلة «${G.n}»`, 'info')); const pz = P.btn('إيقاف', 'sm', () => { timer.running ? timer.pause() : timer.start(); pz.textContent = timer.running ? 'إيقاف' : 'متابعة'; });
+  tr.append(pz, P.btn('زد دقيقة', 'sm', () => timer.add(60)), P.btn('أنهينا', 'p big', () => { timer.pause(); if (st === 2) { P.w(A => A.uncard()); ideas.forEach((n, i) => n >= 5 && P.add(teams, i, 1)); } done3(); })); p.appendChild(tr); timer.start();
+}
+function done3() {
+  const k = st, v = P.view(''); P.w((A, w) => { P.mid(w); A.part(k); }); K.SFX.play(k === 3 ? 'clank' : 'chime', .7); K.cap(v, PART[k]);
+  P.later(v, 2600, () => { if (k === 3) return kind(); next3(); });
+}
+const next3 = () => { if (pi < path.length - 1) { pi++; step3(); } else show(0); };
+function kind() { const v = P.view(''); P.w((A, w) => { A.all(1.24); P.side(w); }); const p = K.panel(v, '<h3>كيف صنعتم نموذجكم؟</h3><p>يلمس كل فريقٍ دائرته، فيظهر نموذجه على طاولته.</p>'); P.choose(p, KINDS.map(x => ({ t: x[1] })), teams, { go: 'متابعة', on: (i, j) => P.w(A => A.proto(i, KINDS[j][0])), done: next3 }); }
+function show(i) {
+  const T = teams.list[i], last = i === teams.list.length - 1, v = P.view('المعرض: ' + T.name); P.w((A, w) => { A.all(1.06); P.mid(w); }); const c = P.clock(v, 60, () => { K.say('انتهت الدقيقة! تصفيقٌ حارّ', 'info'); K.SFX.play('cheer', .6); }); K.cap(v, 'ما المشكلة؟ وما فكرتكم؟ وماذا حسّنتم بعد الاختبار؟');
+  const go = P.btn('ابدأ الدقيقة', 'p big', () => { c.reset(60); c.start(); go.remove(); }); P.bar(v, go, P.btn(last ? 'توزيع الجوائز' : 'الفريق التالي', 'big', () => { c.pause(); last ? prize(0) : show(i + 1); }));
+}
+function prize(k) {
+  if (k >= PRIZE.length) { const v = P.view(''); K.SFX.win(); P.w((A, w) => { A.party(); A.all(1.24); P.side(w); }); const o = teams.list.slice().sort((a, b) => b.score - a.score), p = K.panel(v, `<h3>مختبرٌ من المبتكرين</h3><div class="why">${o.map(T => `<div>${P.nm(T)}: ${P.pts(T.score)}</div>`).join('')}</div>`); p.appendChild(P.btn('إلى التأمّل', 'p big', () => P.reflect('التعاطف والإبداع', ['لماذا بدأنا بالإنسان لا بالحلّ؟', 'كيف غيّرت «بطاقة القيد» أفكاركم؟', 'ما الذي تعلّمتموه من الاختبار ولم تتوقّعوه؟'], home))); return; }
+  const v = P.view(''); P.w((A, w) => { A.all(1.24); P.side(w); }); let w0 = -1; const p = K.panel(v, `<span class="tag">الجائزة ${Kit.AR(k + 1)} من ${Kit.AR(PRIZE.length)}</span><h3>${PRIZE[k][0]}</h3><p>يصوّت الصف برفع الأيدي لفريقٍ غير فريقه، ثم المس الفائز. الجائزة ٣ نقاط.</p>`), c = K.el('div', 'cn'), nx = P.btn(k < 2 ? 'الجائزة التالية' : 'النتيجة', 'p big', () => { P.add(teams, w0, 3); prize(k + 1); }); nx.disabled = true;
+  teams.list.forEach((T, i) => { const q = K.el('button', '', Kit.esc(T.name)); q.style.setProperty('--tc', T.color); q.onclick = () => { w0 = i; nx.disabled = false; [...c.children].forEach((x, j) => x.classList.toggle('on', j === i)); K.SFX.play('ding', .6); P.w(A => A.cup(i, k)); }; c.appendChild(q); }); p.append(c, nx);
+}
+
 let K, teams, st = 0, ch = '', twist = '', timer, bag, tbag;
 K = Kit.build({
   title: 'مختبر الابتكار', accent: '#6B3FD1', accent2: '#4A2A96', 
@@ -58,11 +99,11 @@ K = Kit.build({
     goal: 'التفكير التصميمي وحلّ المشكلات الإبداعي: فهم المستخدم قبل الحلّ، وتحديد المشكلة بدقّة، وتوليد أفكارٍ كثيرة، وصنع نموذجٍ سريع واختباره وتحسينه — دورة الابتكار التي تستعملها الشركات والمهندسون.',
     tools: 'الشاشة، وأوراق وأقلام ملوّنة ومقصّ وشريط لاصق (وأيّ موادّ بسيطة متاحة).',
     groups: 'فرقٌ من ٣–٥ طلاب، بأدوار: قائد الوقت، والكاتب، والمصمّم، والمتحدّث.',
-    steps: ['نختار التحدّي (نفسه لكل الفرق أو مختلفاً لكل فريق).', 'نمرّ بالمراحل الخمس بالترتيب، ولكلٍّ مؤقّتها وأسئلتها.', 'في مرحلة الأفكار: نسحب «بطاقة قيد» تغيّر قواعد اللعبة.', 'جولة المعرض: كل فريقٍ يعرض نموذجه في دقيقة.', 'نصوّت على جوائز: الأكثر إبداعاً، والأكثر فائدة، وأفضل نموذج.'],
+    steps: ['نختار التحدّي، ثم نمرّ بالمراحل، ولكلٍّ أسئلتها ووقتها.', 'مع نهاية كل مرحلة تُضاف قطعةٌ إلى آلة الابتكار.', 'مرحلة الأفكار: نسحب بطاقة القيد، ونلمس اسم الفريق مع كل فكرة فيضيء مصباحٌ فوق طاولته.', 'يظهر نموذج كل فريقٍ على طاولته، ثم يعرضه في دقيقة.', 'نصوّت على ثلاث جوائز، فتنزل الكؤوس على الطاولات.'],
     time: '٣٠–٤٠ دقيقة (يمكن تقسيمه على حصتين).',
     script: 'اليوم أنتم فريق مصمّمين في شركة ابتكار! لن نبدأ بالحلّ… بل بالإنسان: من يعاني؟ وماذا يحتاج فعلاً؟',
     tips: 'في مرحلة الأفكار: امنعوا النقد تماماً. وفي مرحلة النموذج: ذكّروا أن «البسيط السريع» أفضل من «الجميل المتأخر».',
-    points: 'نقاط القيم خلال المراحل، ثم تصويت المعرض: كل طالبٍ يمنح نقطتين لفريقين غير فريقه.',
+    points: 'تُحسب آلياً: نقطة لمن بلغ ٥ أفكار، ونقطة لمن نفّذ تحسيناً، و٣ نقاط لكل جائزة. وتضيف أنت نقاط القيم.',
     levels: 'للصفوف ٥–٦: نختصر إلى ثلاث مراحل (نتعاطف، أفكار، نموذج). للصفوف ٩–١٠: نطلب مقابلة مستخدمٍ حقيقي خارج الفريق في مرحلة التعاطف.',
     close: ['لماذا بدأنا بالإنسان لا بالحلّ؟', 'كيف غيّرت «بطاقة القيد» أفكاركم؟', 'ما الذي تعلّمتموه من الاختبار ولم تتوقّعوه؟'],
   },
@@ -71,9 +112,9 @@ bag = K.Bag(CHALLENGES); tbag = K.Bag(TWISTS);
 
 function home() {
   if (timer) timer.pause(); st = 0; twist = '';
-  K.start({ emblem: '🧠', sub: 'خمس مراحل يستعملها المبتكرون حول العالم: نتعاطف، نحدّد، نولّد الأفكار، نصنع نموذجاً، ونختبر.',
+  K.start({ emblem: '🧠', sub: K.has3d ? 'آلةٌ عملاقة لا تعمل إلا بأفكاركم. افهموا الإنسان، وأضيئوا مصابيح الأفكار، واصنعوا نموذجكم، ثم اعرضوه!' : 'خمس مراحل يستعملها المبتكرون حول العالم: نتعاطف، نحدّد، نولّد الأفكار، نصنع نموذجاً، ونختبر.',
     meta: [['الصفوف', '٥ – ١٠'], ['الزمن', '٣٠ – ٤٠ دقيقة'], ['المهارة', 'التفكير التصميمي'], ['القيمة', 'التعاطف والإبداع']],
-    teams: [4, [2, 3, 4, 5, 6]], onGo: n => { teams = null; home.n = n; pickCh(); } });
+    levels: K.has3d ? [['f', 'كاملة', '٥ مراحل'], ['s', 'مختصرة', '٣ مراحل للصفوف الأصغر']] : null, teams: [4, [2, 3, 4, 5, 6]], onGo: (n, lv) => { teams = null; home.n = n; K.has3d ? enter(lv) : pickCh(); } });
 }
 
 function pickCh() {
