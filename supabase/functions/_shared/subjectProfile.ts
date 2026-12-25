@@ -3,6 +3,8 @@
 // واللعبة والإنفوجرافيك للإنجليزية يخرج بالعربية. هنا تعليماتٌ إنجليزية تُضاف في آخر النظام
 // وتتقدّم صراحةً على قواعد اللغة والأرقام السابقة.
 
+import { inIslamicScope, islamicRules } from "./islamicProfile.ts";
+
 export function isEnglishSubject(subject: string): boolean {
   return /إنجليزي|انجليزي|الإنكليزي|english/i.test(String(subject || ""));
 }
@@ -120,6 +122,15 @@ export function subjectRules(subject: string, task: ContentTask, grade?: string 
 }
 
 // يُلحق تعليمات المادة في آخر تعليمات النظام (فتتقدّم على ما قبلها)
-export function withSubject(system: string, subject: string, task: ContentTask, grade?: string | number): string {
-  return `${system}\n\n${subjectRules(subject, task, grade) || sourceRules(subject)}`;
+export function withSubject(system: string, subject: string, task: ContentTask, grade?: string | number, lesson?: string): string {
+  const own = inIslamicScope(subject, grade) ? islamicRules(task, grade, lesson) : "";
+  return `${system}\n\n${subjectRules(subject, task, grade) || [own, sourceRules(subject)].filter(Boolean).join("\n\n")}`;
 }
+
+// اسم المنهج في تعليمات النظام: الرياضيات والعلوم وحدها على سلسلة كامبردج، وما عداها منهجٌ عُماني (كانت العبارة لكل المواد)
+export const curriculumName = (subject: string): string =>
+  /رياضيات|^\s*(ال)?علوم\s*$|فيزياء|كيمياء|أحياء|احياء/.test(String(subject || "")) ? "منهج كامبردج" : "المنهج العُماني المعتمد";
+
+// نسخ الدرس (اختبار/ألعاب/تحضير) تأخذ ملفّ المادة إن كان لها ملفّ، وإلا بقيت على مهمة النقل كما كانت
+export const versionTask = (kind: string, subject: string, grade?: string | number): ContentTask =>
+  inIslamicScope(subject, grade) ? (({ exam: "exam", games: "game", prep: "plan" } as Record<string, ContentTask>)[kind] || "extract") : "extract";

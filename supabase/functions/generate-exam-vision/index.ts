@@ -124,7 +124,7 @@ Deno.serve(async (req) => {
       body: JSON.stringify({
         model,
         messages: [
-          { role: "system", content: withSubject(system, subject, "exam", grade) },
+          { role: "system", content: withSubject(system, subject, "exam", grade, lessonNames.length === 1 ? lessonNames[0] : "") },
           { role: "user", content },
         ],
         response_format: { type: "json_object" },

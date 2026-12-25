@@ -8,7 +8,7 @@
 // النشر: تلقائي عبر GitHub Actions
 // الأسرار: OPENROUTER_API_KEY
 // ════════════════════════════════════════════════════════════════
-import { withSubject } from "../_shared/subjectProfile.ts";
+import { withSubject, curriculumName } from "../_shared/subjectProfile.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { takeQuota, refundQuota, logAiCost } from "../_shared/quota.ts";
 import { guardVerses } from "../_shared/quran.ts";
@@ -93,7 +93,7 @@ Deno.serve(async (req) => {
 
     const hasAct = images.some((u: string) => /-ab\/p\d+\.jpg/.test(String(u)));
     const system = [
-      "أنت مساعد بحث تربوي دقيق. أمامك صفحات درس واحد من كتاب طالب معتمد في سلطنة عُمان (منهج كامبردج).",
+      `أنت مساعد بحث تربوي دقيق. أمامك صفحات درس واحد من كتاب طالب معتمد في سلطنة عُمان (${curriculumName(subject)}).`,
       "اقرأ الصفحات بدقّة تامة واستخرج ملخصاً نصياً كثيفاً بمحتواها الفعلي حصراً — لا تُضف أي معلومة من عندك ولا من معرفة عامة.",
       "اكتب: المفاهيم الأساسية بالترتيب، الأمثلة والأرقام والقواعد كما وردت حرفياً، الأنشطة أو التمارين الموجودة في الصفحات، وأي مصطلحات أو تعريفات نصّت عليها الصفحات.",
       "الملخص نصّ متصل بالعربية الفصحى بلا عناوين JSON — فقرات قصيرة مباشرة، بلا حشو ولا تعليق، ~250-450 كلمة.",
@@ -117,7 +117,7 @@ Deno.serve(async (req) => {
       body: JSON.stringify({
         model,
         messages: [
-          { role: "system", content: withSubject(system, subject, "summary", grade) },
+          { role: "system", content: withSubject(system, subject, "summary", grade, lesson) },
           { role: "user", content: userContent },
         ],
         temperature: 0.2,
