@@ -22,7 +22,8 @@ LN.rating=()=>post('rpc/landing_rating').then(r=>r.ok?r.json():null).catch(()=>n
 LN.visits=()=>post('rpc/landing_visits').then(r=>r.ok?r.json():null).catch(()=>null);
 // آراء المعلّمين المنشورة من لوحة الإدارة («الترويج»)
 // الشبكة الضعيفة: يُعاد طلب الآراء مرتين قبل أن يُستغنى عن القسم
-LN.voices=(t=2)=>fetch(U+'/rest/v1/testimonials?select=teacher_name,quote&is_published=eq.true&order=sort_order,created_at.desc',{headers:{apikey:K,Authorization:'Bearer '+K}}).then(r=>{if(!r.ok)throw 0;return r.json();}).catch(()=>t?new Promise(r=>setTimeout(r,2500)).then(()=>LN.voices(t-1)):[]);
+const FIRST=8; // الرأي الذي يبدأ به العرض (اختيار الأستاذ عيسى ٢٥ ديسمبر)
+LN.voices=(t=2)=>fetch(U+'/rest/v1/testimonials?select=id,teacher_name,quote&is_published=eq.true&order=sort_order,created_at.desc',{headers:{apikey:K,Authorization:'Bearer '+K}}).then(r=>{if(!r.ok)throw 0;return r.json();}).then(v=>v.sort((a,b)=>(b.id===FIRST)-(a.id===FIRST))).catch(()=>t?new Promise(r=>setTimeout(r,2500)).then(()=>LN.voices(t-1)):[]);
 const page=document.documentElement.dataset.page;
 if(!/\/preview(-\w+)?\//.test(location.pathname)&&/khotati\.com$/.test(location.hostname))post('page_views',{page,ref},{Prefer:'return=minimal'}).catch(()=>{});
 post('rpc/sub_offer').then(r=>r.ok?r.json():null).then(o=>{if(!o||!o.full_price)return;
