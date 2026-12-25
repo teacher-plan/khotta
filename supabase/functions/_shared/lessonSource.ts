@@ -225,7 +225,7 @@ export async function deriveVersion(admin: Any, st: Record<string, string>, apiK
   const r = await chat(admin, st, apiKey, meta.userId, "lesson-" + kind, {
     model, temperature: kind === "exam" ? 0.4 : 0.3, max_tokens: kind === "exam" ? 20000 : 10000, response_format: { type: "json_object" },
     reasoning: { effort: kind === "exam" ? "medium" : "low" },
-    messages: [{ role: "system", content: withSubject(system, meta.subject, versionTask(kind, meta.subject, meta.grade), meta.grade, cur.lesson) }, { role: "user", content: ctx }],
+    messages: [{ role: "system", content: withSubject(system, meta.subject, versionTask(kind, meta.subject, meta.grade), meta.grade, cur.lesson, cur.unit) }, { role: "user", content: ctx }],
   }, "summary");
   if (!r.ok || !r.value || typeof r.value !== "object") { console.error("lesson_" + kind, r.err); return null; }
   // الأسئلة والألعاب أولاً (يُحذف ما حُرّفت فيه آية)، ثم بقية النصوص
