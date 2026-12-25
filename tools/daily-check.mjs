@@ -27,7 +27,7 @@ async function pages() {
 const auth = { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' };
 async function logs() {
   // نعدّ كل النداءات مع أخطائها: صفر نداءات يعني أن القراءة نفسها معطّلة، لا أن الدوال سليمة
-  const sql = `select log_attributes['request.pathname'] as path, countIf(toInt32OrZero(log_attributes['response.status_code']) >= 500) as n, countIf(toInt32OrZero(log_attributes['response.status_code']) > 0) as total from logs where source_name = 'function_edge_logs' group by path order by n desc limit 200`;
+  const sql = `select log_attributes['request.pathname'] as path, countIf(toInt32OrZero(log_attributes['response.status_code']) >= 500) as n, countIf(toInt32OrZero(log_attributes['response.status_code']) > 0) as total from logs where source = 'function_edge_logs' group by path order by n desc limit 200`;
   const end = new Date(), start = new Date(end - 24 * 3600e3 + 60e3);
   const r = await fetch(`${API}/analytics/endpoints/logs?` + new URLSearchParams({ sql, iso_timestamp_start: start.toISOString(), iso_timestamp_end: end.toISOString() }), { headers: auth });
   const j = await r.json().catch(() => ({}));
@@ -50,7 +50,7 @@ async function db() {
   if (!d) { problems.push(`لم أستطع قراءة حالة قاعدة البيانات (${r.status})`); if (j && j.message) console.log(String(j.message).slice(0, 200)); return; }
   console.log('القاعدة:', JSON.stringify(d));
   for (const f of d.failed_jobs) problems.push(`المهمة المجدولة ${f.job} فشلت ${f.n} مرة في آخر ٢٤ ساعة`);
-  if (d.health_age_h === null || d.health_age_h > 3) problems.push(`الفحص الساعيّ متوقّف منذ ${d.health_age_h ?? '؟'} ساعة`);
+  if (d.health_age_h === null || d.health_age_h > 3) problems.push(`فحص الصحة المستمرّ متوقّف منذ ${d.health_age_h ?? '؟'} ساعة`);
 }
 async function notify(text) {
   const keys = await (await fetch(`${API}/api-keys?reveal=true`, { headers: auth })).json();
