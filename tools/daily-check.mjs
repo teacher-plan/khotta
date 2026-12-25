@@ -50,7 +50,7 @@ async function db() {
   if (!d) { problems.push(`لم أستطع قراءة حالة قاعدة البيانات (${r.status})`); if (j && j.message) console.log(String(j.message).slice(0, 200)); return; }
   console.log('القاعدة:', JSON.stringify(d));
   for (const f of d.failed_jobs) problems.push(`المهمة المجدولة ${f.job} فشلت ${f.n} مرة في آخر ٢٤ ساعة`);
-  if (d.health_age_h === null || d.health_age_h > 3) problems.push(`الفحص الساعيّ متوقّف منذ ${d.health_age_h ?? '؟'} ساعة`);
+  if (d.health_age_h === null || d.health_age_h > 3) problems.push(`فحص الصحة المستمرّ متوقّف منذ ${d.health_age_h ?? '؟'} ساعة`);
 }
 async function notify(text) {
   const keys = await (await fetch(`${API}/api-keys?reveal=true`, { headers: auth })).json();
