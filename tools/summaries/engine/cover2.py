@@ -10,6 +10,8 @@ DECO=open(DP).read() if os.path.exists(DP) else '''<div class="f" style="left:40
 <div class="f" style="right:300px;top:690px;font-size:14pt">NaCl</div>
 <svg class="f" style="left:400px;top:70px" width="70" viewBox="0 0 100 100"><polygon points="50,8 88,30 88,72 50,94 12,72 12,30" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="5"/><circle cx="50" cy="51" r="20" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="4"/></svg>
 <svg class="f" style="right:240px;top:560px" width="90" viewBox="0 0 120 120"><g fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="4"><ellipse cx="60" cy="60" rx="50" ry="18"/><ellipse cx="60" cy="60" rx="50" ry="18" transform="rotate(60 60 60)"/><ellipse cx="60" cy="60" rx="50" ry="18" transform="rotate(-60 60 60)"/></g><circle cx="60" cy="60" r="9" fill="#f2a73b"/></svg>'''
+BP=os.path.join(W,'cover_band.png')
+BAND=('<img class="band" src="data:image/png;base64,'+base64.b64encode(open(BP,'rb').read()).decode()+'">') if os.path.exists(BP) else ''
 IMGT=('<img class="t" src="data:image/png;base64,'+T+'">') if T else ''
 HEXPAT="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='56' height='97' viewBox='0 0 56 97'><path d='M28 0l28 16v32L28 64 0 48V16zM28 64v33' fill='none' stroke='%23ffffff' stroke-opacity='.06' stroke-width='1.5'/></svg>"
 COVER=f'''<div class="cov3">
@@ -19,6 +21,7 @@ COVER=f'''<div class="cov3">
 .cov3 .glow{{position:absolute;left:-60px;top:320px;width:520px;height:520px;border-radius:50%;background:radial-gradient(circle,rgba(242,167,59,.55) 0%,rgba(242,167,59,.12) 45%,transparent 70%)}}
 .cov3 .arc{{position:absolute;left:10px;top:350px;width:440px;height:440px;border-radius:50%;border:2px solid rgba(255,255,255,.18)}}
 .cov3 .arc2{{position:absolute;left:55px;top:395px;width:350px;height:350px;border-radius:50%;border:10px solid rgba(13,143,128,.55)}}
+.cov3 img.band{{position:absolute;left:0;bottom:0;width:100%}}
 .cov3 img.t{{position:absolute;left:-30px;top:340px;width:417px;opacity:.38;filter:grayscale(.35)}}
 .cov3 .top{{position:absolute;top:26px;right:30px;left:30px;display:flex;justify-content:space-between;align-items:center;z-index:2}}
 .cov3 .top span{{border:1.5px solid rgba(255,255,255,.35);border-radius:30px;padding:3px 16px;font-size:9.5pt;letter-spacing:.3px;background:rgba(255,255,255,.06)}}
@@ -41,6 +44,7 @@ COVER=f'''<div class="cov3">
 .cov3 .badge em{{font-style:normal;display:block;font-family:Cairo;font-size:24pt;font-weight:900;line-height:1}}
 </style>
 <div class="glow"></div><div class="arc"></div><div class="arc2"></div>
+{BAND}
 {DECO}
 {IMGT}
 <div class="top"><span>{C['subject']} · {C['grade']}</span><span>{C['semester']}</span></div>
