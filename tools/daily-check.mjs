@@ -26,13 +26,16 @@ async function pages() {
 }
 const auth = { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' };
 async function logs() {
-  const sql = `select req.pathname as path, res.status_code as code, count(*) as n from function_edge_logs cross join unnest(metadata) as m cross join unnest(m.request) as req cross join unnest(m.response) as res where res.status_code >= 500 group by path, code order by n desc limit 40`;
+  // نعدّ كل النداءات مع أخطائها: صفر نداءات يعني أن القراءة نفسها معطّلة، لا أن الدوال سليمة
+  const sql = `select log_attributes['request.pathname'] as path, countIf(toInt32OrZero(log_attributes['response.status_code']) >= 500) as n, countIf(toInt32OrZero(log_attributes['response.status_code']) > 0) as total from logs where source_name = 'function_edge_logs' group by path order by n desc limit 200`;
   const end = new Date(), start = new Date(end - 24 * 3600e3 + 60e3);
-  const r = await fetch(`${API}/analytics/endpoints/logs.all?` + new URLSearchParams({ sql, iso_timestamp_start: start.toISOString(), iso_timestamp_end: end.toISOString() }), { headers: auth });
+  const r = await fetch(`${API}/analytics/endpoints/logs?` + new URLSearchParams({ sql, iso_timestamp_start: start.toISOString(), iso_timestamp_end: end.toISOString() }), { headers: auth });
   const j = await r.json().catch(() => ({}));
   if (!r.ok || !Array.isArray(j.result)) { problems.push(`لم أستطع قراءة سجلّ الدوال (${r.status}${j.error ? ' ' + String(j.error.message || j.error).slice(0, 160) : ''})`); return; }
-  const by = {};
-  for (const x of j.result) { const f = String(x.path).split('/').pop(); by[f] = (by[f] || 0) + Number(x.n); }
+  const by = {}; let total = 0;
+  for (const x of j.result) { total += Number(x.total); if (+x.n) { const f = String(x.path).split('/').pop(); by[f] = (by[f] || 0) + Number(x.n); } }
+  console.log(`نداءات الدوال في ٢٤ ساعة: ${total}`);
+  if (!total) { problems.push('سجلّ الدوال فارغ في آخر ٢٤ ساعة: إمّا أن القراءة معطّلة أو أن الدوال لا تُستدعى'); return; }
   console.log('أخطاء الخادم في الدوال خلال ٢٤ ساعة:', JSON.stringify(by));
   for (const [f, n] of Object.entries(by)) (n >= 3 ? problems : notes).push(`الدالة ${f}: ${n} خطأ في آخر ٢٤ ساعة`);
 }
