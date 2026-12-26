@@ -67,20 +67,20 @@ function tabs(on){
 let ask=null;const appCbs=[];
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;appCbs.forEach(f=>f());});
 addEventListener('appinstalled',()=>{ask=null;set('talib_app','done');appCbs.forEach(f=>f());});
-const h1=document.head;for(const [r,h] of [['manifest','manifest.json'],['apple-touch-icon','app/apple-180.png'],['icon','app/icon-192.png']])if(!h1.querySelector(`link[rel="${r}"]`)){const l=document.createElement('link');l.rel=r;l.href=BASE+h;h1.appendChild(l);}
-if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))addEventListener('load',()=>navigator.serviceWorker.register(BASE+'sw.js',{scope:BASE}).catch(()=>{}));
+const h1=document.head;for(const [r,h] of [['manifest','manifest.json?v=1'],['apple-touch-icon','app/apple-180.png?v=1'],['icon','app/icon-192.png?v=1']])if(!h1.querySelector(`link[rel="${r}"]`)){const l=document.createElement('link');l.rel=r;l.href=BASE+h;h1.appendChild(l);}
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))addEventListener('load',()=>navigator.serviceWorker.register(BASE+'sw.js?v=1',{scope:BASE}).catch(()=>{}));
 const UA=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(UA)||(/Macintosh/.test(UA)&&navigator.maxTouchPoints>1);
 const isApp=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 async function install(){
   if(ask){const a=ask;ask=null;a.prompt();const r=await a.userChoice.catch(()=>({}));if(r.outcome==='accepted')set('talib_app','done');appCbs.forEach(f=>f());return;}
   const st=ios?[['share','اضغط زر المشاركة','في شريط متصفّح سفاري'],['plus','اختر «إضافة إلى الشاشة الرئيسية»','مرّر القائمة إلى أسفل إن لم تظهر'],['check','اضغط «إضافة»','ثم افتح الأيقونة واختر صفّك']]
     :[['dots','افتح قائمة المتصفّح','النقاط الثلاث في أعلى الشاشة'],['plus','اختر «تثبيت التطبيق»','أو «إضافة إلى الشاشة الرئيسية»'],['check','أكّد التثبيت','وتظهر الأيقونة بين تطبيقاتك']];
-  const d=layer(`<div class="ktop"><img class="kapi" src="${BASE}app/icon-192.png" alt=""><h1>ثبّت خُطّة الطالب</h1><p>ثلاث خطوات فقط.</p></div><ol class="kst">${st.map(([i,a,b],n)=>`<li>${ic(i)}<span><b>${a}</b><small>${b}</small></span></li>`).join('')}</ol><p class="kno">فتحت الرابط من واتساب ولم تجد الخيار؟ افتحه في ${ios?'سفاري':'كروم'} أولاً.</p><div class="kact"><button type="button" class="kb1">فهمت</button></div>`,'خطوات التثبيت');
+  const d=layer(`<div class="ktop"><img class="kapi" src="${BASE}app/icon-192.png?v=1" alt=""><h1>ثبّت خُطّة الطالب</h1><p>ثلاث خطوات فقط.</p></div><ol class="kst">${st.map(([i,a,b],n)=>`<li>${ic(i)}<span><b>${a}</b><small>${b}</small></span></li>`).join('')}</ol><p class="kno">فتحت الرابط من واتساب ولم تجد الخيار؟ افتحه في ${ios?'سفاري':'كروم'} أولاً.</p><div class="kact"><button type="button" class="kb1">فهمت</button></div>`,'خطوات التثبيت');
   d.querySelector('button').onclick=()=>d.done();
 }
 // الحفظ يمرّ على sw.js: كل طلبٍ ناجح يُحفظ هناك، فالنجاح هنا يعني أنه محفوظ
 const jget=async u=>{const r=await fetch(BASE+u);if(!r.ok)throw 0;return r.json();};
-async function need(g){const [o,l]=await Promise.all([jget('offline.json'),jget('learn/index.json')]),e=o[g]||{b:0,f:[]},m=l.filter(x=>x.g===+g);
+async function need(g){const [o,l]=await Promise.all([jget('offline.json?v=1'),jget('learn/index.json')]),e=o[g]||{b:0,f:[]},m=l.filter(x=>x.g===+g);
   return {f:[...e.f,...m.map(x=>'learn/'+x.id+'.json')],b:e.b+m.length*6000,x:e.f.filter(x=>/\.html$/.test(x)).length,l:m.length};}
 async function saveGrade(g,tick){
   if(!('serviceWorker' in navigator))throw 0;

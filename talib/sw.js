@@ -1,7 +1,7 @@
 // خُطّة الطالب بلا إنترنت (٢٦ ديسمبر). القاعدة: الشبكة أولاً دائماً، والمحفوظ عند انقطاعها أو بطئها،
 // فلا يرى الطالب نسخةً قديمة ما دام متصلاً. الصوت والصور والخطوط: المحفوظ أولاً توفيراً للبيانات.
 const C='talib-1',ROOT=new URL('./',self.location).href;
-const SHELL=['./','play/','plan/','sums/','exams/','kh.js','learn/app.js','learn/learn.css','learn/index.json','lessons/index.json','exams/exam.js','exams/exam.css','exams/figs.js','exams/pv.js','offline.json','manifest.json','app/icon-192.png',
+const SHELL=['./','play/','plan/','sums/','exams/','kh.js?v=4','learn/app.js','learn/learn.css','learn/index.json','lessons/index.json','exams/exam.js','exams/exam.css','exams/figs.js','exams/pv.js','offline.json?v=1','manifest.json?v=1','app/icon-192.png?v=1',
   ...['salem','maryam','hamad','noura'].flatMap(b=>['calm','wave','cheer','think','oops','show'].map(p=>`chars/${b}-${p}.svg`))];
 const FONTS=['https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@400;500;600;700;800&family=Harmattan:wght@400;500;600;700&display=swap','https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@500;600;700;800&family=Harmattan:wght@500;600;700&display=swap','https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@500;600;700;800&display=swap'];
 // مفتاح واحد للصفحة كيفما طُلبت: x.html وx وx?v=3، والمجلد وindex.html
