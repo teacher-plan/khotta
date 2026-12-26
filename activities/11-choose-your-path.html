@@ -33,6 +33,7 @@
 <body>
 <script src="look.js?v=2"></script>
 <script src="_kit.js?v=2"></script>
+<script src="_play.js?v=1"></script>
 <script>
 /* ═══════════════════════════════════════════════════════════════════
    النشاط ١١ — اختر طريقك
@@ -110,6 +111,25 @@ const STORIES = [
 ];
 
 
+/* ── اللعب داخل كتابٍ مجسّم: يقرّر الصف، فيمشي البطل إلى اللافتة وتنقلب الصفحة. فوانيس الحافة تعدّ طول الطريق ── */
+let P, found = {}, last0 = 0; const ENDS = ['end_best', 'end_learn', 'end_hard'], ENDN = ['أقصر طريق', 'طريق التصحيح', 'الطريق الأطول'], DARK = ['🌲', '😰', '😔', '👀', '🍬', '😞', '🎒'], AB = ['أ', 'ب', 'ج'];
+const CP = g => [...g].map(c => c.codePointAt(0)).filter(c => c !== 0xfe0f).map(c => c.toString(16)).join('-');
+function enter(st) {
+  P = P || Play(K); K.onLost = () => { K.say('نكمل بلا مشهد', 'info'); goNode(story.start); }; story = st; found = {}; const v = P.view(st.title); K.SFX.play('reveal', .5); P.w((A, w) => { A.setup(); A.ends([]); A.all(1.08); P.mid(w); });
+  K.cap(v, st.d + ' أنتم من يقرّر!'); P.bar(v, P.btn('قصّةٌ أخرى', '', home), P.btn('افتحوا الكتاب', 'p big', () => { depth = 0; page(st.start); }));
+}
+function page(id) {
+  node = story.nodes[id]; depth++; const n = node, v = P.view(''), dark = DARK.includes(n.f); K.SFX.play('flip', .6);
+  P.w((A, w) => { P.side(w); A.ends(ENDS.map(e => found[e])); A.all(P.wide * .92); A.page(story.id, CP(n.f), n.end ? 0 : n.c.length, depth, dark, () => { if (!P.live(v)) return; if (n.end) return ending(v, id); K.SFX.play(dark ? 'hoot' : 'chime', .35); const p = K.panel(v, `<span class="tag">الخطوة ${Kit.AR(depth)}</span><div class="why"><div style="font-size:1.08em">${Kit.esc(n.t)}</div></div>`);
+    let used = false; const go = i => { if (used || !P.live(v)) return; used = true; K.SFX.play('pop', .6); p.style.visibility = 'hidden'; A.go(i, () => P.live(v) && page(n.c[i].go)); }; const box = K.el('div', 'pk'); if (n.c.length > 1) p.append(K.el('p', '', 'صوّتوا أولاً، ثم المسوا اللافتة'));
+    n.c.forEach((c, i) => box.appendChild(P.btn((n.c.length > 1 ? AB[i] + '. ' : '') + c.t, 'big', () => go(i)))); p.append(box); w.onPick = q => { if (q[0] === 'c' && +q[1] < n.c.length) go(+q[1]); }; }); });
+}
+function ending(v, id) {
+  const i = ENDS.indexOf(id), n = story.nodes[id], first = !found[id]; found[id] = true; const k = Object.keys(found).length; i === 2 ? K.SFX.play('chime', .7) : K.SFX.win(); P.w(A => A.finish(i));
+  const p = K.panel(v, `<h3>${ENDN[i]}</h3><div class="why"><div>${Kit.esc(n.t)}</div><div>القيمة: <b>${Kit.esc(story.value)}</b>. وصلنا في ${P.cnt(depth, 'خطوةٍ واحدة', 'خطوتين', 'خطوات')}${last0 && last0 !== depth ? '، وفي المرّة السابقة ' + P.cnt(last0, 'خطوة', 'خطوتان', 'خطوات') : ''}.</div></div><p>${k < 3 ? 'اكتشفنا ' + P.cnt(k, 'نهايةً واحدة', 'نهايتين', 'نهايات') + ' من ٣. أيّ قرارٍ نغيّر لنجد غيرها؟' : 'اكتشفتم النهايات الثلاث كلّها!'}</p>`), r = K.el('div', 'row'); last0 = depth; void first;
+  r.append(P.btn('قصّةٌ أخرى', 'sm', () => { last0 = 0; home(); }), P.btn('إلى التأمّل', k < 3 ? 'sm' : 'p', () => { last0 = 0; P.reflect(story.value, ['أيّ قرارٍ في القصة غيّر كلّ ما بعده؟', 'هل كانت هناك نهايةٌ سيّئة، أم طرقٌ أطول للوصول؟', 'ما موقفٌ حقيقيّ يشبه مفترقات هذه القصة؟'], home); }), P.btn('نعيدها بقرارٍ آخر', k < 3 ? 'p' : 'sm', () => { depth = 0; page(story.start); })); p.append(r);
+}
+
 let K, story = null, node = null, depth = 0;
 
 K = Kit.build({
@@ -121,14 +141,7 @@ K = Kit.build({
     goal: 'تعليم نتائج القرارات: قصصٌ تتفرّع بقرارات الصف، وكل نهايةٍ تختلف في «ثمن الوصول» — القرار الخاطئ يطيل الطريق ولا يقفله، والقرار الجيّد يُصلح ما قبله.',
     tools: 'الشاشة فقط.',
     groups: 'الصف كلّه: تصويتٌ برفع الأيدي عند كل مفترق. أو فرقٌ تتناوب على القرارات.',
-    steps: [
-      'اختاروا قصّةً من الثلاث.',
-      'اقرئي المشهد بصوتٍ معبّر — أنتِ راوية القصة.',
-      'عند كل مفترق: صوّتوا قبل الضغط، واسألي فريقين مختلفين عن سبب اختيارهما.',
-      'اضغطي خيار الأغلبية وتابعوا.',
-      'في النهاية: قارنوا — «لو عدنا للمفترق الأول، ماذا نغيّر؟»',
-      'أعيدوا القصة نفسها بمسارٍ مختلف إن سمح الوقت — المقارنة أقوى درس.',
-    ],
+    steps: ['اختاروا قصّةً من الثلاث، فيُفتح كتابها المجسّم.', 'اقرئي الصفحة بصوتٍ معبّر، فأنتِ راوية القصة.', 'عند كل مفترق: صوّتوا برفع الأيدي، واسألي فريقين مختلفين عن السبب.', 'المسوا اللافتة التي اختارتها الأغلبية، فيمشي إليها البطل وتنقلب الصفحة.', 'في النهاية: قارنوا طول الطريق، ثم «نعيدها بقرارٍ آخر».', 'لكل قصّةٍ ثلاث نهايات، ولكلٍّ نجمةٌ فوق الكتاب.'],
     time: '١٠ إلى ١٥ دقيقة للقصة الواحدة بمسارٍ واحد.',
     script: 'هذه قصّتكم أنتم — أنا أرويها وأنتم تقرّرون! عند كل مفترقٍ سنصوّت، وكل قرارٍ يأخذنا لطريقٍ مختلف. ولا تخافوا من القرار الخاطئ… ففي القصص — كما في الحياة — يمكن للقرار الجيّد أن يُصلح ما قبله.',
     tips: 'أعظم لحظات النشاط إعادةُ القصة بمسارٍ آخر: يرى الصف بعينه كيف غيّر قرارٌ واحدٌ كلّ شيء. خصّصي وقتاً لذلك ولو لقصةٍ واحدة.',
@@ -162,7 +175,7 @@ function home() {
     const d = K.el('div', 'spick',
       `<span class="f">${st.f}</span><b>${Kit.esc(st.title)}</b><p>${Kit.esc(st.d)}</p>
        <p style="font-weight:800;color:var(--a2)">القيمة: ${Kit.esc(st.value)}</p>`);
-    d.onclick = () => { K.SFX.ok(); story = st; depth = 0; goNode(st.start); };
+    d.onclick = () => { K.SFX.ok(); story = st; depth = 0; K.has3d ? enter(st) : goNode(st.start); };
     grid.appendChild(d);
   });
   s.appendChild(grid);

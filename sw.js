@@ -1,7 +1,7 @@
 // ══ Service Worker - خطتي الفصلية ══
 const CACHE_NAME = 'khotta-83e5e38'; // يُرقَّى تلقائياً عبر GitHub Actions عند كل نشر
 
-const ACTS_V = 'khotta-acts-6'; // ملفات الأنشطة الثقيلة
+const ACTS_V = 'khotta-acts-7'; // ملفات الأنشطة الثقيلة
 
 // نسخة الخادم لا نسخة المتصفّح (max-age=600): وإلا حُفظت للعمل بلا إنترنت صفحةٌ أقدم من النشر
 const NET = u => new Request(u, { cache: 'no-cache' });

@@ -29,6 +29,7 @@
 <body>
 <script src="look.js?v=2"></script>
 <script src="_kit.js?v=2"></script>
+<script src="_play.js?v=1"></script>
 <script>
 /* ═══════════════════════════════════════════════════════════════════
    النشاط ١٢ — من سيربح نجمة المعرفة؟
@@ -75,6 +76,35 @@ const ROUNDS_DEF = [
 ];
 
 
+/* ── اللعب داخل الاستوديو: كل الفرق تجيب معاً، وعمود كل فريقٍ يرتفع مع نقاطه. وفي جولة المفاجأة ينزل كل فريقٍ إلى الدائرة ── */
+let P, solo = 0; const RN = ['جولة المعرفة', 'جولة التفكير', 'جولة القيم', 'جولة المفاجأة'], RS = ['أسئلةٌ سريعة، والكل يجيب معاً', 'ألغازٌ لا تُحلّ من أول نظرة', 'مواقف يظهر فيها البطل الحقيقي', 'تحدّياتٌ حركية: لكل فريقٍ تحدٍّ أمام الجمهور'], pts12 = () => teams.list.map(t => t.score);
+function enter() {
+  P = P || Play(K); K.onLost = () => { K.say('نكمل بلا مشهد', 'info'); teams = null; qInRound = Math.max(0, qInRound - 1); nextQ(); };
+  teams = K.Teams(null, home.teamCount()); K.valuesRow(teams, [[1, 'تشاورٌ هادئ'], [1, 'جمهورٌ مشجّع'], [1, 'روحٌ رياضية']]); roundIdx = 0; P.w(A => A.setup(teams.list.length)); intro();
+}
+function intro() {
+  qInRound = 0; solo = 0; const v = P.view(RN[roundIdx]); K.SFX.play('reveal', .6); P.w((A, w) => { A.score(pts12()); A.round(roundIdx); A.think(); A.all(1.1); P.mid(w); }); K.cap(v, RS[roundIdx]); P.bar(v, P.btn('هيّا!', 'p big', () => roundIdx < 3 ? ask() : stunt()));
+}
+function ask() {
+  const rd = ROUNDS_DEF[roundIdx], q = bags[rd.id].next(), v = P.view(''); qInRound++; P.w((A, w) => { A.score(pts12()); A.think(); A.all(P.wide * .92); P.side(w); });
+  const p = K.panel(v, `<span class="tag">${RN[roundIdx]}، السؤال ${Kit.AR(qInRound)} من ${Kit.AR(Q_PER_ROUND)}</span><h3 style="line-height:1.55">${Kit.esc(q.t)}</h3>`), c = P.clock(v, 20, () => K.say('انتهى وقت التشاور، اختاروا!', 'info')); c.start();
+  P.choose(p, q.o.map(o => ({ t: o })), teams, { go: 'نكشف الإجابة', done: ch => { c.pause(); show(q, ch.map(x => x === q.a)); } });
+}
+function show(q, ok) {
+  const v = P.view(''); K.cap(v, 'والإجابة هي…'); K.SFX.play('countdown', .5); P.w((A, w) => { A.all(1.1); P.mid(w); A.answer(ok, () => { if (!P.live(v)) return; ok.some(x => x) ? K.SFX.win() : K.SFX.play('groan', .5); ok.forEach((x, i) => x && P.add(teams, i, 1)); A.score(pts12());
+    v.querySelector('.cap span').textContent = q.o[q.a] + (ok.every(x => x) ? '. أجاب الجميع!' : ok.some(x => x) ? '. أحسنتم يا من عرفها' : '. لم يعرفها أحد، والآن نعرفها جميعاً'); P.bar(v, next12()); }); });
+}
+const next12 = () => { const end = roundIdx < 3 ? qInRound >= Q_PER_ROUND : solo >= teams.list.length; return P.btn(!end ? 'التالي' : roundIdx < 3 ? RN[roundIdx + 1] : 'لحظة النجمة!', 'p big', () => { if (!end) return roundIdx < 3 ? ask() : stunt(); if (roundIdx < 3) { roundIdx++; intro(); } else star12(); }); };
+function stunt() {
+  const i = solo++, T = teams.list[i], it = bags.surprise.next(), k = it.t.indexOf('!'), v = P.view(T.name); P.w((A, w) => { A.all(1.1); P.mid(w); A.solo(i, () => { if (!P.live(v)) return; K.SFX.play('drop', .6); const s = P.view(''); P.w((A2, w2) => { A2.all(P.wide * .92); P.side(w2); });
+    const p = K.panel(s, `<h3>${Kit.esc(it.t.slice(0, k + 1))}</h3><p>${P.nm(T)} أمام الجمهور</p><div class="why"><div>${Kit.esc(it.t.slice(k + 1).trim())}</div></div>`), r = K.el('div', 'row'), c = P.clock(s, 30, () => K.SFX.play('timeup', .5)), fin = ok => { c.pause(); const z = P.view(''); if (ok) { K.SFX.win(); P.add(teams, i, 1); } P.w((A3, w3) => { A3.all(1.1); P.mid(w3); A3.score(pts12()); A3.back(i, ok, () => P.live(z) && P.bar(z, next12())); }); K.cap(z, ok ? 'تحدٍّ منجز! نقطةٌ لفريقٍ جريء' : 'محاولةٌ شجاعة تستحق التصفيق'); };
+    const b = P.btn('ابدأ ٣٠ ثانية', 'sm', () => { c.start(); b.remove(); }); r.append(b, P.btn('حاولوا بشجاعة', 'sm', () => fin(false)), P.btn('أنجزوه!', 'p big', () => fin(true))); p.append(r); }); }); K.SFX.play('whoosh', .5);
+}
+function star12() {
+  const m = Math.max(...pts12()), W = teams.list.map((t, i) => t.score === m ? i : -1).filter(i => i >= 0), v = P.view('نجمة المعرفة'); K.SFX.win(); P.w((A, w) => { A.score(pts12()); A.round(4); A.all(1.18); P.mid(w); A.win(W); }); K.cap(v, (W.length === teams.list.length ? 'النجمة لكم جميعاً!' : 'النجمة من نصيب ' + W.map(i => teams.list[i].name).join(' و') + '!') + ' ما أقوى جولةٍ عند كل فريق؟');
+  P.bar(v, P.btn('إلى التأمّل', 'p big', () => P.reflect('المنافسة الشريفة', ['أيّ الجولات كانت الأقرب لقلبكم؟', 'كيف عاملنا الفريق الذي لم يفز؟', 'ما «نوع النجومية» الذي اكتشفتَه في نفسك اليوم؟'], home)));
+}
+
 let K, teams, bags = {}, roundIdx = 0, qInRound = 0, answered = false;
 const Q_PER_ROUND = 3;
 
@@ -87,17 +117,11 @@ K = Kit.build({
     goal: 'مراجعةٌ عامّة بأربع جولاتٍ مختلفة الطبيعة: معرفة سريعة، ألغاز تفكير، مواقف قيم، وتحدّيات مفاجأة حركية — فلا يتفوّق نمطُ ذكاءٍ واحد.',
     tools: 'الشاشة. جولة المفاجأة تحتاج مساحةً للوقوف.',
     groups: 'فريقان إلى أربعة. تُوجَّه الأسئلة للفرق بالتناوب، والفرق الأخرى تصمت — السرقة ممنوعة، فالهدف أن يفكّر كل فريقٍ بأمان.',
-    steps: [
-      'كل جولةٍ ثلاثة أسئلة أو تحدّيات تتوزّع على الفرق بالتناوب.',
-      'في أسئلة الاختيار: الفريق يتشاور ١٥ ثانية ثم يُجيب المتحدّث باسمه.',
-      'في جولة المفاجأة: التحدّي حركيٌّ يُنفَّذ أمام الصف — والفرق الأخرى جمهورٌ مشجّع.',
-      'انتقلي بين الجولات بزر «الجولة التالية».',
-      'في الختام تُمنح نجمة المعرفة — وتُذكر قوّة كل فريق.',
-    ],
+    steps: ['ثلاث جولاتٍ للأسئلة، في كلٍّ ثلاثة أسئلة يجيب عنها الجميع معاً.', 'يتشاور الفريق ٢٠ ثانية، ثم يلمس دائرته بجانب الإجابة.', 'اضغطي «نكشف الإجابة»: يرتفع عمود كل فريقٍ أصاب.', 'في جولة المفاجأة ينزل كل فريقٍ إلى الدائرة الذهبية لتحدٍّ حركيّ، والبقية جمهورٌ مشجّع.', 'في الختام تنزل النجمة العملاقة، وتُذكر قوّة كل فريق.'],
     time: '٢٠ إلى ٢٥ دقيقة للجولات الأربع.',
     script: 'مرحباً بكم في استوديو نجمة المعرفة! أربع جولاتٍ مختلفة: معرفةٌ سريعة، وألغازٌ محيّرة، ومواقف قيم، ومفاجآتٌ حركية. كلُّ فريقٍ سيجد جولته المفضّلة — فالنجوم أنواع!',
     tips: 'بدّلي المتحدّث باسم الفريق في كل جولة كي لا يحتكر طالبٌ الإجابات. وفي الختام سمّي قوّة كلّ فريق: «أسرع فريقٍ في المعرفة»، «أذكى حلٍّ للّغز» — النجمة تتّسع للجميع.',
-    points: 'نقطة لكل إجابةٍ صحيحة أو تحدٍّ مُنجز. ونقاط القيم بالأزرار: للتشاور الهادئ وللجمهور المشجّع.',
+    points: 'تُحسب آلياً: نقطةٌ لكل إجابةٍ صحيحة أو تحدٍّ منجز. ونقاط القيم بالزرّ: للتشاور الهادئ وللجمهور المشجّع.',
     levels: 'الأصغر: احذفي جولة التفكير أو اقرئي ألغازها مرّتين. الأكبر: زيدي أسئلة كل جولةٍ من الزر «سؤالٌ إضافي».',
     close: [
       'أيّ الجولات الأربع أحببتم أكثر؟ لماذا؟',
@@ -129,7 +153,7 @@ function home() {
   s.appendChild(opts);
   const go = K.el('div', 'go');
   const b1 = K.el('button', 'btn p big', 'إلى الاستوديو!');
-  b1.onclick = () => { K.SFX.ok(); nextQ(); };
+  b1.onclick = () => { K.SFX.ok(); K.has3d ? enter() : nextQ(); };
   const b2 = K.el('button', 'btn big', 'تعليمات المعلّمة');
   b2.onclick = () => K.teacher.open();
   go.append(b1, b2); s.appendChild(go);
