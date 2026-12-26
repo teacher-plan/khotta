@@ -25,6 +25,7 @@
 <body>
 <script src="look.js?v=2"></script>
 <script src="_kit.js?v=2"></script>
+<script src="_play.js?v=2"></script>
 <script>
 /* ═══════════════════════════════════════════════════════════════════
    النشاط ٢ — صح أم يحتاج إلى تفكير؟
@@ -79,6 +80,28 @@ const CLAIMS = [
 const ROUNDS = 8, THINK_SECS = 20;
 
 
+/* ── اللعب داخل المشهد: ثلاث منصّاتٍ فوق مسبح كرات. يقفز كل فريقٍ إلى رأيه، والمنصّة الخطأ تنفتح تحت من عليها ── */
+let P; const GATE = [['صحيحة'], ['غير صحيحة'], ['تحتاج إلى تفكير', 'العبارة ناقصة، نسأل أولاً']], GV = { t: 0, f: 1, think: 2 };
+function enter() {
+  P = P || Play(K); K.onLost = () => { K.say('نكمل بلا مشهد', 'info'); teams = null; round = Math.max(0, round - 1); play(); };
+  teams = K.Teams(null, home.teamCount()); K.valuesRow(teams, [[1, 'تعليلٌ جميل'], [1, 'انتبه لكلمة خادعة'], [1, 'غيّر رأيه بدليل']]); round = 0; P.w(A => A.setup(teams.list.length)); claim();
+}
+function claim() {
+  round++; cur = bag.next(); const v = P.view(''); P.w((A, w) => { A.back(); A.all(P.wide); P.side(w); }); K.SFX.play('whoosh', .4);
+  const p = K.panel(v, `<span class="tag">العبارة ${Kit.AR(round)} من ${Kit.AR(ROUNDS)}</span><h3 style="line-height:1.6">«${Kit.esc(cur.t)}»</h3><p>تشاوروا، ثم المسوا دائرتكم ليقفز لاعبكم.</p>`);
+  const c = P.clock(v, THINK_SECS, () => K.say('انتهى وقت التشاور، اقفزوا!', 'info')); c.start();
+  P.choose(p, GATE.map(x => ({ t: x[0], s: x[1] })), teams, { go: 'افتحوا المنصّات', on: (i, j) => { K.SFX.play('boing', .5); P.w(A => A.go(i, j)); }, done: ch => { c.pause(); fall(ch); } });
+}
+function fall(ch) {
+  const g = GV[cur.v], v = P.view(''); K.cap(v, 'أيّ منصّةٍ ستصمد؟'); K.SFX.play('countdown', .5);
+  P.w((A, w) => { P.mid(w); A.reveal(g, (e, some) => { if (!P.live(v)) return; if (e === 'open') K.SFX.play('creak', .6); if (e === 'splash') K.SFX.play('splash', .7); if (e === 'right') { K.SFX.play('chime', .8); v.querySelector('.cap span').textContent = 'صمدت منصّة: ' + GATE[g][0]; } }, () => { if (P.live(v)) why(ch, g); }); });
+}
+function why(ch, g) {
+  const n = g === 2 ? 2 : 1, ok = teams.list.filter((_, i) => ch[i] === g), v = P.view(''); ch.forEach((j, i) => j === g && P.add(teams, i, n)); P.w((A, w) => { A.all(P.wide); P.side(w); });
+  const p = K.panel(v, `<h3>${GATE[g][0]}</h3><div class="why"><div>«${Kit.esc(cur.t)}»</div><div>${Kit.esc(cur.why)}</div><div>${ok.length ? P.pts(n) + ': ' + ok.map(P.nm).join('، ') : 'سقط الجميع هذه المرّة! أيّ كلمةٍ خدعتنا؟'}</div></div>`);
+  p.appendChild(P.btn(round < ROUNDS ? 'العبارة التالية' : 'إلى التأمّل', 'p big', () => round < ROUNDS ? claim() : P.reflect('التفكير قبل الحكم', ['ما الكلمات التي كانت تخدعنا في العبارات؟', 'متى تكون الإجابة الصحيحة «أحتاج أن أفكّر أكثر»؟', 'ما عبارةٌ سمعناها خارج المدرسة وتحتاج تفكيراً؟'], home)));
+}
+
 let K, teams, bag, round = 0, cur = null, locked = false, timer = null;
 
 K = Kit.build({
@@ -90,17 +113,11 @@ K = Kit.build({
     goal: 'التفكير النقدي: يتعلّم الطالب أن بعض العبارات لا تُحكم بصح أو خطأ قبل سؤال «متى؟ لماذا؟ لمن؟» — وأن «لا أعرف بعد» موقفٌ محترم.',
     tools: 'الشاشة فقط.',
     groups: 'فريقان إلى أربعة، أو الصف كلّه برفع الأيدي: يدٌ للـ«صحيح»، يدان للـ«غير صحيح»، ذراعان متقاطعتان للـ«يحتاج تفكيراً».',
-    steps: [
-      'اقرئي العبارة بصوتٍ واضح ودعي العدّ التنازلي يعمل.',
-      'قبل انتهاء الوقت: كل فريقٍ يتشاور ويرفع إشارته.',
-      'اضغطي الإجابة التي اختارها أغلب الصف.',
-      'اقرئي الشرح واسألي: «من كان له سببٌ مختلف؟»',
-      'امنحي النقاط بالأزرار، ثم «العبارة التالية».',
-    ],
+    steps: ['اقرئي العبارة بصوتٍ واضح ودعي العدّ التنازلي يعمل.', 'يتشاور كل فريقٍ ويلمس دائرته، فيقفز لاعبه إلى المنصّة التي اختارها.', 'اضغطي «افتحوا المنصّات»: المنصّة الصحيحة تصمد، والبقية تنفتح فوق مسبح الكرات.', 'اقرئي الشرح واسألي: «من كان له سببٌ مختلف؟»', 'امنحي نقاط القيم، ثم «العبارة التالية».'],
     time: '١٠ إلى ١٥ دقيقة لثماني عبارات.',
     script: 'سأقرأ عبارة… ولكم ثلاثة مواقف: صحيحة، غير صحيحة، أو — وهذا الأهم — «تحتاج إلى تفكير» لأنها ناقصة. انتبهوا: بعض العبارات تخدعكم بكلمة «كل» أو «دائماً»!',
     tips: 'احتفلي بمن يختار «يحتاج إلى تفكير» في موضعها الصحيح أكثر من غيرها — هذا هو الهدف الحقيقي للنشاط. ونبّهي لكلمات التعميم: كل، دائماً، أبداً.',
-    points: 'نقطةٌ للإجابة الصحيحة، ونقطةٌ لكل تعليلٍ جيّد حتى مع إجابةٍ خاطئة. أزرار القيم أسفل اللوحة.',
+    points: 'تُحسب آلياً: نقطةٌ للإجابة الصحيحة، ونقطتان لمن عرف العبارة التي «تحتاج إلى تفكير». وتضيفين نقطةً لكل تعليلٍ جيّد ولو سقط صاحبه.',
     levels: 'للأصغر: أوقفي المؤقّت واقرئي العبارة مرّتين. للأكبر: اطلبي منهم تأليف عبارةٍ «تحتاج تفكيراً» بأنفسهم في الختام.',
     close: [
       'ما الكلمات التي تجعل العبارة «تحتاج تفكيراً»؟',
@@ -133,7 +150,7 @@ function home() {
   s.appendChild(opts);
   const go = K.el('div', 'go');
   const b1 = K.el('button', 'btn p big', 'ابدأ النشاط');
-  b1.onclick = () => { K.SFX.ok(); play(); };
+  b1.onclick = () => { K.SFX.ok(); K.has3d ? enter() : play(); };
   const b2 = K.el('button', 'btn big', 'تعليمات المعلّمة');
   b2.onclick = () => K.teacher.open();
   go.append(b1, b2); s.appendChild(go);

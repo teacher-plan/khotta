@@ -13,7 +13,13 @@ import { debate } from './play-debate.js';
 import { news } from './play-news.js';
 import { inlab } from './play-lab.js';
 import { gym } from './play-gym.js';
-const MAKE = { a07: rooms, a09: bridge, b07: mars, a18: school, b09: estimate, b08: guard, b05: budget, b04: souq, b06: debate, b02: news, b10: inlab, b11: gym };
+import { chest } from './play-chest.js';
+import { gates } from './play-gates.js';
+import { rocket } from './play-rocket.js';
+import { circle } from './play-circle.js';
+import { paths } from './play-paths.js';
+import { fair } from './play-fair.js';
+const MAKE = { a07: rooms, a09: bridge, b07: mars, a18: school, b09: estimate, b08: guard, b05: budget, b04: souq, b06: debate, b02: news, b10: inlab, b11: gym, a01: chest, a02: gates, a03: rocket, a04: circle, a05: paths, a10: fair };
 export const io = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 
 export function withPlay(key, home) {

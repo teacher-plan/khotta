@@ -21,6 +21,7 @@ body[data-mode=game] .gtitle:empty,body[data-mode=game] .top .nm{display:none}
       w: f => K.world(w => f(w.scene.play(), w)),
       view(t) { const v = K.game(''); v.querySelector('.gtitle').innerHTML = t ? '<span>' + esc(t) + '</span>' : ''; return v; },
       btn(t, c, f) { const b = el('button', 'btn ' + (c || ''), t); b.onclick = () => { K.SFX.tap(); f(b); }; return b; },
+      get wide() { return innerWidth > innerHeight ? 1.5 : 1.08; },
       side: w => w.adjust({ ox: -.22, py: .26 }), mid: w => w.adjust({ oy: .15, py: .1 }),
       cnt: (n, a, b, c, d) => n === 1 ? a : n === 2 ? b : AR(n) + ' ' + (n < 11 ? c : d || c),
       bar(v, ...b) { const g = el('div', 'gbar'); g.append(...b); v.appendChild(g); return g; },
