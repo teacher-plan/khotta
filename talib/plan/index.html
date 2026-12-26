@@ -27,7 +27,10 @@
 .done{background:#CFF3DE;color:#12315C;border-radius:26px;padding:16px 18px;display:flex;align-items:center;gap:12px;font-size:17px;line-height:1.6}.done b{display:block;font-size:20px}.done .kbud{height:112px;flex:none}
 .sj{border:2px solid var(--kln);border-radius:22px;margin-bottom:10px;padding:10px 12px}.sj.on{border-color:var(--c)}
 .sj .r{display:flex;align-items:center;gap:12px}.sj .n{flex:none;width:44px;height:44px;border-radius:14px;background:var(--c);display:grid;place-items:center}.sj .n .kart{width:38px;height:38px}
-.sj .t{flex:1;min-width:0;font-weight:800;font-size:17px;line-height:1.35}.sj input[type=date]{width:148px;min-height:48px;border:2px solid var(--kln);border-radius:14px;background:var(--kbg);padding:0 8px;font-weight:700;font-size:15px;color-scheme:light}[data-theme=dark] .sj input[type=date]{color-scheme:dark}
+.sj .t{flex:1;min-width:0;font-weight:800;font-size:17px;line-height:1.35}.dt{flex:none;position:relative;display:flex;align-items:center;justify-content:center;gap:8px;width:148px;min-height:48px;border:2px solid var(--kln);border-radius:14px;background:var(--kbg);padding:2px 8px;box-sizing:border-box;font-weight:700;font-size:15px;line-height:1.3;text-align:center}
+/* نص الخانة نكتبه نحن: متصفح Chrome بالعربية يعكس حروف «يوم/شهر/سنة» داخل حقل التاريخ ولا يسمح بتغيير ذلك */
+.dt svg{flex:none;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}.dt input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;opacity:0;cursor:pointer;color-scheme:light}[data-theme=dark] .dt input{color-scheme:dark}
+.sj.on .dt{border-color:var(--c)}.dt:focus-within{outline:3px solid var(--kink);outline-offset:2px}
 .sj details{margin-top:8px}.sj summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700;color:var(--kmu);font-size:15.5px}
 .ck{display:flex;align-items:center;gap:10px;min-height:46px;font-size:16px;line-height:1.45;cursor:pointer}.ck input{width:24px;height:24px;accent-color:#14804F;flex:none}
 .wd{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.wd button{min-height:50px;border:0;border-radius:15px;background:var(--kso);font-weight:700;font-size:14px;cursor:pointer;padding:0}.wd [aria-pressed=true]{background:#12315C;color:#fff}[data-theme=dark] .wd [aria-pressed=true]{background:#FFC53D;color:#12315C}
@@ -95,6 +98,7 @@ function view(){
   $('app').querySelectorAll('[data-id]').forEach(c=>c.onchange=()=>{const id=c.dataset.id;if(c.checked)P.done[id]=t;else delete P.done[id];save();const y=scrollY;view();scrollTo(0,y);const n=[...document.querySelectorAll('[data-id]')].find(e=>e.dataset.id===id);if(n)n.focus({preventScroll:true});});
   dock(`<button class="btn g" id="ed" style="flex:1">عدّل خطّتي</button>`);$('ed').onclick=setup;
 }
+const CAL='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 2.8v4M16 2.8v4"/></svg>';
 const dock=h=>{$('dock').hidden=!h;$('dk').innerHTML=h||'';};
 function setup(){
   scrollTo(0,0);const m=new Date().getMonth()+1,sems=[...new Set(Object.values(TREE).flatMap(x=>Object.keys(x)))].sort();
@@ -106,12 +110,14 @@ function setup(){
     e.className='est'+(mx>8?' hv':'');e.textContent=mx>8?`بعض الأيام فيها ${tcnt(mx)}. ألغِ الوحدات التي أتقنتها ليخفّ الحمل.`:`نحو ${tcnt(av)} في اليوم.`;};
   const draw=()=>{
     $('app').innerHTML=`${sems.length>1?`<div class="seg" role="group" aria-label="الفصل الدراسي">${sems.map(f=>`<button type="button" data-f="${esc(f)}" aria-pressed="${f===F.f}">${esc(f)}</button>`).join('')}</div><br>`:''}
-      ${names().map(s=>{const k=KH.key(s),v=F.s[s]||{};return `<div class="sj${v.d?' on':''}" style="--c:${KH.color(k)}" data-s="${esc(s)}"><div class="r"><span class="n">${KH.art(k)}</span><span class="t">${esc(s)}</span><input type="date" min="${add(t,1)}" max="${add(t,200)}" value="${v.d||''}" aria-label="موعد امتحان ${esc(s)}"></div>
+      ${names().map(s=>{const k=KH.key(s),v=F.s[s]||{};return `<div class="sj${v.d?' on':''}" style="--c:${KH.color(k)}" data-s="${esc(s)}"><div class="r"><span class="n">${KH.art(k)}</span><span class="t">${esc(s)}</span><span class="dt"><span>${v.d?dname(v.d):'اختر التاريخ'}</span>${v.d?'':CAL}<input type="date" min="${add(t,1)}" max="${add(t,200)}" value="${v.d||''}" aria-label="موعد امتحان ${esc(s)}"></span></div>
         ${v.d?`<details${v.o?' open':''}><summary>الوحدات الداخلة في الامتحان: ${ar((TREE[s][F.f]||[]).length-(v.off||[]).length)} من ${ar(TREE[s][F.f].length)}</summary>${TREE[s][F.f].map((u,i)=>`<label class="ck"><input type="checkbox" data-u="${i}"${(v.off||[]).includes(u.unit)?'':' checked'}><span>${title(u.unit)} (${lcnt(u.lessons.length)})</span></label>`).join('')}</details>`:''}</div>`;}).join('')}
       <h2>أيام راحتي</h2><div class="wd" role="group" aria-label="أيام الراحة">${WD.map((w,i)=>`<button type="button" data-w="${i}" aria-pressed="${F.rest.includes(i)}">${w.replace('ال','')}</button>`).join('')}</div><p class="est" id="est" role="status"></p>`;
     $('app').querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{if(F.f!==b.dataset.f){F.f=b.dataset.f;Object.values(F.s).forEach(v=>v.off=[]);draw();}});
     $('app').querySelectorAll('.sj').forEach(c=>{const s=c.dataset.s;
-      c.querySelector('[type=date]').onchange=e=>{const v=e.target.value;if(v>t)F.s[s]={off:[],...F.s[s],d:v};else delete F.s[s];draw();};
+      const di=c.querySelector('[type=date]'),pick=()=>{try{di.showPicker();}catch(_){}};di.onclick=pick;
+      if(di.showPicker)di.onkeydown=e=>{if(e.key==='Tab'||e.key==='Escape'||e.ctrlKey||e.metaKey||e.altKey)return;e.preventDefault();if(e.key==='Delete'||e.key==='Backspace'){if(di.value){di.value='';di.onchange({target:di});}}else if(e.key==='Enter'||e.key===' '||e.key==='ArrowDown')pick();};
+      di.onchange=e=>{const v=e.target.value;if(v>t)F.s[s]={off:[],...F.s[s],d:v};else delete F.s[s];draw();};
       const de=c.querySelector('details');if(de)de.ontoggle=()=>{F.s[s].o=de.open;};
       c.querySelectorAll('[data-u]').forEach(b=>b.onchange=()=>{const u=TREE[s][F.f][+b.dataset.u].unit,o=F.s[s].off=F.s[s].off||[],i=o.indexOf(u);b.checked?i>=0&&o.splice(i,1):i<0&&o.push(u);c.querySelector('summary').textContent=`الوحدات الداخلة في الامتحان: ${ar(TREE[s][F.f].length-o.length)} من ${ar(TREE[s][F.f].length)}`;est();});});
     $('app').querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{const w=+b.dataset.w,i=F.rest.indexOf(w);i<0?F.rest.length<6&&F.rest.push(w):F.rest.splice(i,1);b.setAttribute('aria-pressed',F.rest.includes(w));est();});
