@@ -34,6 +34,7 @@
 <body>
 <script src="look.js?v=2"></script>
 <script src="_kit.js?v=2"></script>
+<script src="_play.js?v=1"></script>
 <script>
 /* ═══════════════════════════════════════════════════════════════════
    النشاط ١٦ — أكاديمية الأبطال
@@ -79,6 +80,34 @@ const TITLES = {
 const Q_PER_STAGE = 2;
 
 
+/* ── اللعب داخل الأكاديمية: كل بطولةٍ تعطي جواهر بلونها، وتمتلئ كأس كل فريق. واللقب في التخرّج من أكثر الألوان في كأسه ── */
+let P, seen16 = []; const COL = ['زرقاء', 'خضراء', 'ذهبية', 'وردية'], sc = () => teams.list.map(t => t.score);
+/* أي نقطةٍ تُمنح أثناء البطولة، حتى نقطة القيمة، تصير جوهرةً بلونها */
+function collect() { const now = sc(); P.w(A => now.forEach((v, i) => { const d = v - (seen16[i] || 0); if (d > 0) { stageScores[stageIdx][i] += d; A.gem(i, stageIdx, d); } })); seen16 = now; }
+function enter() {
+  P = P || Play(K); K.onLost = () => { K.say('نكمل بلا مشهد', 'info'); teams = null; startStages(); }; teams = K.Teams(null, home.teamCount()); K.valuesRow(teams, [[1, 'تعاونٌ جميل'], [1, 'موقفٌ أخلاقي'], [1, 'فكرةٌ مبدعة']]);
+  stageScores = STAGES.map(() => teams.list.map(() => 0)); seen16 = sc(); stageIdx = 0; P.w(A => A.setup(teams.list.length)); intro();
+}
+function intro() {
+  qInStage = 0; const s = STAGES[stageIdx], v = P.view('بطولة ' + s.n.replace('بطل ', '')); K.SFX.play('reveal', .6); P.w((A, w) => { A.stage(stageIdx); A.all(1.1); P.mid(w); }); K.cap(v, 'الجواهر هنا ' + COL[stageIdx] + '. ' + (s.kind === 'mc' ? 'الكل يجيب معاً' : 'الكل ينفّذ التحدّي معاً')); P.bar(v, P.btn('هيّا!', 'p big', trial));
+}
+function trial() {
+  collect(); const s = STAGES[stageIdx], it = bags[s.id].next(), v = P.view(''); qInStage++; P.w((A, w) => { A.stage(stageIdx); A.all(P.wide * .92); P.side(w); }); const tag = `<span class="tag">${s.n}، ${Kit.AR(qInStage)} من ${Kit.AR(Q_PER_STAGE)}</span>`;
+  if (s.kind === 'mc') { const p = K.panel(v, tag + `<h3 style="line-height:1.55">${Kit.esc(it.t)}</h3>`); P.choose(p, it.o.map(o => ({ t: o })), teams, { go: 'نكشف الإجابة', done: ch => result(ch.map(x => x === it.a), it.o[it.a]) }); return; }
+  const k = it.indexOf(':'), p = K.panel(v, tag + `<h3>${Kit.esc(it.slice(0, k))}</h3><div class="why"><div>${Kit.esc(it.slice(k + 1).trim())}</div></div><p>نفّذوا التحدّي أولاً، ثم المسوا دائرتكم</p>`); P.choose(p, [{ t: 'أنجزناه!' }, { t: 'كدنا ننجح' }], teams, { go: 'نعم، هذه نتيجتنا', done: ch => result(ch.map(x => x === 0), null) });
+}
+function result(ok, ans) {
+  const v = P.view(''); ok.forEach((x, i) => x && P.add(teams, i, 1)); ok.some(x => x) ? K.SFX.win() : K.SFX.play('chime', .5); P.w((A, w) => { A.all(1.1); P.mid(w); A.cheer(ok); }); collect(); K.cap(v, ans ? 'الإجابة: ' + ans : ok.every(x => x) ? 'أنجزتموه جميعاً!' : 'تصفيقٌ لكل من حاول');
+  const end = qInStage >= Q_PER_STAGE, last = stageIdx >= STAGES.length - 1; P.bar(v, P.btn(!end ? 'التالي' : last ? 'حفل التخرّج!' : STAGES[stageIdx + 1].n, 'p big', () => { collect(); if (!end) trial(); else if (last) ceremony(); else { stageIdx++; intro(); } }));
+}
+/* لكل فريقٍ لقبٌ مختلف: نأخذ أعلى رصيدٍ متبقٍّ في كل مرّة */
+function titles16() { const n = teams.list.length, out = Array(n).fill(-1), used = {}; for (let r = 0; r < n; r++) { let b = null; for (let i = 0; i < n; i++) if (out[i] < 0) for (let s = 0; s < 4; s++) if (!used[s]) { const v = stageScores[s][i]; if (!b || v > b[0]) b = [v, i, s]; } out[b[1]] = b[2]; used[b[2]] = 1; } return out; }
+function ceremony() {
+  const ti = titles16(), v = P.view('حفل التخرّج'); K.SFX.win(); P.w((A, w) => { A.all(1.08); P.mid(w); A.grad(ti); }); K.cap(v, 'انظروا إلى كؤوسكم: أيّ لونٍ غلب فيها؟'); P.bar(v, P.btn('أعلنوا الألقاب', 'p big', () => {
+    const s = P.view(''); P.w((A, w) => { A.all(P.wide * .92); P.side(w); }); const p = K.panel(s, `<h3>لا يتخرّج منّا فائزٌ واحد</h3><div class="why">${teams.list.map((T, i) => { const t = TITLES[STAGES[ti[i]].id], g = stageScores[ti[i]][i]; return `<div>${P.nm(T)}: <b>${t.t}</b><br>${t.d}${g ? '. الجواهر ال' + COL[ti[i]] + ' في كأسه: ' + Kit.AR(g) : ''}</div>`; }).join('')}</div>`);
+    p.appendChild(P.btn('إلى التأمّل', 'p big', () => P.reflect('لكلٍّ تميّزه', ['أيّ بطولةٍ فاجأتكم ببراعتكم فيها؟', 'لماذا يحتاج الصف أبطالَ الأنواع الأربعة كلّها؟', 'ما البطولة التي ستتدرّبون عليها هذا الأسبوع؟'], home))); }));
+}
+
 let K, teams, bags = {}, stageIdx = 0, qInStage = 0, answered = false;
 /* نقاط كل فريقٍ في كل مرحلة — منها تُشتقّ الألقاب في الختام */
 let stageScores = [];
@@ -92,13 +121,7 @@ K = Kit.build({
     goal: 'أربع بطولات: المعرفة، التعاون، الأخلاق، الإبداع — وفي التخرّج ينال كل فريقٍ لقباً مشتقاً من أدائه الفعلي. لا فريق واحد يفوز: لكلٍّ بطولته الصادقة.',
     tools: 'الشاشة. تحدّيات التعاون تحتاج مساحةً آمنة.',
     groups: 'فريقان إلى أربعة يخوضون المراحل الأربع كلّها بالتناوب على الأسئلة والتحدّيات.',
-    steps: [
-      'كل مرحلةٍ سؤالان أو تحدّيان يتناوب عليهما الفرق.',
-      'أسئلة الاختيار: تشاورٌ ثم إجابة المتحدّث.',
-      'تحدّيات التعاون والإبداع تُنفَّذ بالأجساد فعلياً ثم «أنجزوه».',
-      'النقاط تُحسب لكل مرحلةٍ على حدة — منها تُشتقّ الألقاب.',
-      'في التخرّج: يُعلن لقب كل فريقٍ بحفاوةٍ متساوية.',
-    ],
+    steps: ['أربع بطولات، في كلٍّ سؤالان أو تحدّيان يشارك فيهما الجميع معاً.', 'الأسئلة: يتشاور الفريق ثم يلمس دائرته بجانب الإجابة.', 'التحدّيات: نفّذوها بأجسادكم أولاً، ثم «أنجزناه!» أو «كدنا ننجح» بصدق.', 'كل نقطةٍ جوهرةٌ بلون البطولة تطير إلى كأس الفريق، ومعها نقاط القيم.', 'في التخرّج ينال كل فريقٍ لقباً مختلفاً من أكثر الألوان في كأسه، ويُعلن بحفاوةٍ متساوية.'],
     time: '٢٠ إلى ٢٥ دقيقة للمراحل الأربع.',
     script: 'أهلاً بكم في أكاديمية الأبطال! هنا لا يتخرّج فريقٌ واحدٌ فائزاً — بل يتخرّج الجميع أبطالاً، كلٌّ بلقبه: فمنكم بطل المعرفة، ومنكم بطل التعاون، ومنكم بطل الأخلاق أو الإبداع. أروني بطولاتكم!',
     tips: 'أعلني الألقاب في الختام بحفاوةٍ متساوية تماماً — نبرة صوتك مع اللقب الأخير يجب أن تساوي الأول. واشرحي سرّ كل لقب: «نلتم هذا لأنكم جمعتم أعلى نقاطكم في مرحلة كذا».',
@@ -134,7 +157,7 @@ function home() {
   s.appendChild(opts);
   const go = K.el('div', 'go');
   const b1 = K.el('button', 'btn p big', 'ادخلوا الأكاديمية');
-  b1.onclick = () => { K.SFX.ok(); startStages(); };
+  b1.onclick = () => { K.SFX.ok(); K.has3d ? enter() : startStages(); };
   const b2 = K.el('button', 'btn big', 'تعليمات المعلّمة');
   b2.onclick = () => K.teacher.open();
   go.append(b1, b2); s.appendChild(go);
