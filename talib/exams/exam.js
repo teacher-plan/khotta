@@ -127,7 +127,7 @@ function startTimer(){if(!st.t0){st.t0=Date.now();save();}if(!TI)TI=setInterval(
   h.append(t,document.querySelector('.bar'));h.insertAdjacentHTML('beforeend',KH.art(k,'hart'));document.body.prepend(h);})();
 
 // RV: أرقام الأسئلة التي نقصت درجتها، حين يضغط الطالب «راجع أخطاءك»
-let RV=null;
+let RV=null,ckT=0;
 const FLAG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4h11l-2.5 4L17 12H6"/></svg>';
 function render(){
   const app=$('#app'),dock=$('#dock');tick();
@@ -139,7 +139,7 @@ function render(){
     app.innerHTML=`<section class="sheet intro"><span class="pill">وزارة التربية والتعليم · سلطنة عُمان</span>
       <h1>${EX.h1}</h1><p>${EX.sub}</p>
       <div class="facts"><div><b>${ar(Q.length)}</b><span>مفردة</span></div><div><b>${ar(TOTAL)}</b><span>درجة</span></div><div><b>${ar(EX.mins||90)}</b><span>دقيقة</span></div></div>
-      ${any?`<p>نمط الحل: <b>${M?'امتحان تجريبي':'تدريب'}</b></p>`:`<div class="modes" role="radiogroup" aria-label="نمط الحل">${[['','تدريب','تعرف درجتك وخطوات الحل بعد كل سؤال.'],['sim','امتحان تجريبي','كقاعة الامتحان: تحلّ بالوقت، ثم تسلّم فتظهر درجتك.']].map(([k,t,d])=>`<button type="button" role="radio" data-md="${k}" aria-checked="${k===M}"><b>${t}</b><span>${d}</span></button>`).join('')}</div>`}${st.last?`<p>نتيجتك السابقة: <b>${fmt(st.last)} من ${ar(TOTAL)}</b></p>`:''}
+      ${any?`<p>نمط الحل: <b>${M?'امتحان تجريبي':'تدريب'}</b></p>`:`<div class="modes" role="radiogroup" aria-label="نمط الحل">${[['','تدريب','يظهر لك الصح والخطأ مع الحل بعد كل سؤال.'],['sim','امتحان تجريبي','كقاعة الامتحان: لا يظهر الصح والخطأ إلا بعد أن تسلّم إجاباتك.']].map(([k,t,d])=>`<button type="button" role="radio" data-md="${k}" aria-checked="${k===M}"><b>${t}</b><span>${d}</span></button>`).join('')}</div>`}${st.last?`<p>نتيجتك السابقة: <b>${fmt(st.last)} من ${ar(TOTAL)}</b></p>`:''}
       <p>إن لم تستطع حلّ سؤالٍ (مثل أسئلة الرسم) فانتقل إلى الذي يليه.${EX.calc?' يُسمح باستخدام الآلة الحاسبة.':''}</p>${EX.note?`<p class="xnote">${EX.note}</p>`:''}</section>`;
     dock.innerHTML=`<button class="btn" id="go0">${any?'متابعة الاختبار':'ابدأ الاختبار'}</button>${any?'<button class="btn sec" id="rst">من جديد</button>':''}`;
     document.querySelectorAll('[data-md]').forEach(b=>b.onclick=()=>{st.mode=b.dataset.md;save();document.querySelectorAll('[data-md]').forEach(x=>x.setAttribute('aria-checked',x===b));});
@@ -159,10 +159,12 @@ function render(){
   const last=st.i===Q.length-1;
   dock.innerHTML=`<button class="btn sec" id="prev">السابق</button>`+(sim()?`<button class="btn" id="nx">${last?'راجع وسلّم':'التالي'}</button>`:st.checked[st.i]?`<button class="btn" id="next">${RV?(RV.some(x=>x>st.i)?'الخطأ التالي':'النتيجة'):st.i==Q.length-1?'النتيجة':'التالي'}</button>`:`<button class="btn sec" id="skip">${st.i==Q.length-1?'النتيجة':'تخطَّ'}</button><button class="btn" id="chk">تحقّق</button>`);
   $('#prev').onclick=()=>go(st.i-1);
-  if($('#next'))$('#next').onclick=()=>go(RV?RV.find(x=>x>st.i)??Q.length:st.i+1);
-  if($('#skip'))$('#skip').onclick=()=>go(st.i+1);
+  if($('#next'))$('#next').onclick=()=>Date.now()-ckT<900||go(RV?RV.find(x=>x>st.i)??Q.length:st.i+1);
+  // من أجاب ثم ضغط «تخطَّ» يرى التصحيح أولاً (٢٦ ديسمبر)
+  if($('#skip'))$('#skip').onclick=()=>q.k!=='order'&&answered(q,st.ans[st.i]||{})?check():go(st.i+1);
   if($('#chk'))$('#chk').onclick=check;
   if($('#nx'))$('#nx').onclick=()=>last?openMap():go(st.i+1);
+  if(st.checked[st.i])verdict(q);
 }
 function inp(id,neg,val){return `${neg?`<button class="neg" type="button" data-neg="${id}" aria-pressed="${String(val||'').startsWith('-')}" aria-label="سالب">−</button>`:''}<input class="in" id="${id}" inputmode="decimal" autocomplete="off" value="${esc(ar(String(val||'').replace(/^-/,'')))}">`}
 const chipsRow=(key,vals,sel,lab)=>`<div class="chips">${vals.map(v=>`<button class="chip" data-c="${key}" data-v="${v}" aria-pressed="${(sel||[]).includes(v)}">${lab?lab[v]:ar(v)}</button>`).join('')}</div>`;
@@ -260,7 +262,22 @@ function fit(){
 function check(){
   const q=Q[st.i],a=st.ans[st.i]||{};
   if(!answered(q,a)){const b=$('#chk');b.textContent='أجب أولاً';setTimeout(()=>{if($('#chk'))$('#chk').textContent='تحقّق'},1300);return;}
-  st.checked[st.i]=1;st.score[st.i]=grade(q,a)[0];save();render();
+  st.checked[st.i]=1;st.score[st.i]=grade(q,a)[0];ckT=Date.now();save();render();showRes();
+}
+// نتيجة السؤال (٢٦ ديسمبر): شريطٌ ثابت فوق الأزرار يقول صحّ أم خطأ وما الصحيح، فلا يفوت الطالبَ تصحيحُه
+const res=q=>{const a=st.ans[st.i]||{},[sc,d]=grade(q,a),pend=(q.k==='txt'&&d.tx.includes(null))||(q.k==='wr'&&!d.wr);return pend?'w':sc>=q.m?'good':sc>0?'part':'no';};
+const optTx=h=>/<(img|svg|table|div|br|p)\b/.test(h)||plain(h).length>60?'':h;
+function verdict(q){
+  const c=res(q),tx=q.k==='mc'?optTx(String(q.o[q.a])):'',v=document.createElement('div');v.className='vd '+c;v.setAttribute('role','status');
+  const more=c==='good'?'':c==='w'?'قارن إجابتك بالإجابة النموذجية أعلاه':tx?`الإجابة الصحيحة: <bdi>${tx}</bdi>`:q.k==='mc'||q.k==='sels'||q.k==='yn'?'الإجابة الصحيحة بالأخضر':'اقرأ الإجابة الصحيحة في الحل أعلاه';
+  v.innerHTML=`<i aria-hidden="true">${c==='good'?'✓':c==='no'?'✗':c==='w'?'؟':'½'}</i><span><b>${{good:'إجابة صحيحة',no:'إجابة خاطئة',part:'صحيحة جزئياً',w:'قيّم إجابتك'}[c]}</b>${more?`<small>${more}</small>`:''}</span>`;
+  mathify(v);$('#dock').prepend(v);
+}
+// بعد «تحقّق» تتحرّك الصفحة حتى يظهر الحل، وتبقى الخيارات الملوّنة ظاهرة ما أمكن
+function showRes(){
+  const f=$('#fb').getBoundingClientRect(),a=$('#ans').getBoundingClientRect(),top=(($('header')||{}).offsetHeight||90)+10,bot=$('#dock').getBoundingClientRect().top;
+  let y=Math.min(f.bottom-bot+10,a.top-top);if(f.top-y>bot-130)y=Math.min(f.top-top,f.top-bot+Math.min(f.height,260));
+  if(y>0)window.scrollBy({top:y,behavior:'smooth'});
 }
 function showFb(q){
   const a=st.ans[st.i]||{},[sc,d]=grade(q,a),fb=$('#fb');
@@ -268,11 +285,11 @@ function showFb(q){
   document.querySelectorAll('#ans input').forEach(i=>i.classList.add((d.ok||[]).includes(i.id)?'ok':'bad'));
   if(q.k==='frac')document.querySelectorAll('#ans input').forEach(i=>{i.classList.remove('ok','bad');i.classList.add(d.simple?'ok':'bad')});
   if(d.sel)q.p.forEach((p,j)=>document.querySelectorAll(`[data-sel="${j}"]`).forEach(b=>{const o=q.opts[+b.dataset.k];if(o===p.a)b.classList.add('ok');else if(o===a['s'+j])b.classList.add('bad');}));
-  if(d.yn)q.p.forEach((p,j)=>document.querySelectorAll(`[data-y="${j}"]`).forEach(b=>{if(+b.dataset.v===p.a)b.style.borderColor='var(--ok)';}));
+  if(d.yn)q.p.forEach((p,j)=>document.querySelectorAll(`[data-y="${j}"]`).forEach(b=>{if(+b.dataset.v===p.a)b.classList.add('ok');else if(+b.dataset.v===a['y'+j])b.classList.add('bad');}));
   if(d.cells)document.querySelectorAll('.cells [data-sh]').forEach(b=>{const v=+b.dataset.sh;if(q.ok.includes(v)&&!(a.sh||[]).includes(v))b.classList.add('can');else if((a.sh||[]).includes(v))b.classList.add(q.ok.includes(v)?'ok':'bad');});
   if(d.ord)document.querySelectorAll('.order li').forEach((li,i)=>li.classList.add(d.ord[i]?'ok':'bad'));
   const pend=(q.k==='txt'&&d.tx.includes(null))||(q.k==='wr'&&!d.wr);
-  const cls=pend?'part':sc>=q.m?'good':sc>0?'part':'no',title=pend?(q.k==='wr'?'قيّم كتابتك بسلّم التصحيح أدناه':'قارن إجابتك بالإجابة النموذجية وقيّمها'):sc>=q.m?'إجابة صحيحة':sc>0?'إجابة صحيحة جزئياً':'راجع الحل';
+  const cls=pend?'part':sc>=q.m?'good':sc>0?'part':'no',title=pend?(q.k==='wr'?'قيّم كتابتك بسلّم التصحيح أدناه':'قارن إجابتك بالإجابة النموذجية وقيّمها'):sc>=q.m?'إجابة صحيحة':sc>0?'إجابة صحيحة جزئياً':'إجابة خاطئة';
   let extra='';
   if(q.k==='sets')extra=`<p style="margin:0 0 4px">${q.p.map((p,j)=>`${p.l}: ${d.sets[j]?'✓':'✗'}`).join(' · ')}</p>`;
   if(q.k==='order')extra=`<p style="margin:0 0 4px">الترتيب الصحيح:</p><ol>${q.items.map(t=>`<li>${t}</li>`).join('')}</ol>`;
@@ -327,7 +344,7 @@ function zoom(f){
 }
 function firstOpen(){if(sim()){const k=Q.findIndex((q,i)=>!has(i));return k<0?Q.length-1:k;}for(let i=0;i<Q.length;i++)if(!st.checked[i])return i;return Q.length}
 function go(i){st.i=Math.max(-1,Math.min(Q.length,i));save();render();window.scrollTo({top:0,behavior:'smooth'});}
-function resetAll(){const d=Object.keys(st.checked).length,last=d?Q.reduce((s,q,i)=>s+(st.score[i]||0),0):st.last;st={i:-1,ans:{},score:{},checked:{},mode:st.mode||''};if(last)st.last=last;save();render();}
+function resetAll(){const d=Object.keys(st.checked).length,last=d?Q.reduce((s,q,i)=>s+(st.score[i]||0),0):st.last;st={i:-1,ans:{},score:{},checked:{},mode:''};if(last)st.last=last;save();render();}
 if(st.t0&&!st.end)startTimer();
 function renderEnd(){
   if(st.t0&&!st.end){st.end=Math.min(Date.now(),st.t0+LIM);save();}tick();
