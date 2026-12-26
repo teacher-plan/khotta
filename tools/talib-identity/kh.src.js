@@ -13,7 +13,7 @@ const get=k=>{try{return localStorage.getItem(k);}catch(_){return null;}},set=(k
 const key=n=>{const m=RX.find(r=>r[0].test(n||''));return m?m[1]:'love';};
 const art=(k,c)=>`<svg class="${c||'kart'}" viewBox="0 0 100 100" aria-hidden="true">${(ART[k]||ART.love)[1]}</svg>`;
 const color=k=>(ART[k]||ART.love)[0];
-const I={home:'M4 11l8-7 8 7v9H4z',exam:'M6 3h9l4 4v14H6zM9 12l2 2 4-4M9 18h6',ask:'M4 5h16v11h-8l-4 4v-4H4zM8 10.5h8',go:'M15 6l-6 6 6 6',back:'M9 6l6 6-6 6',moon:'M20 14A8 8 0 1 1 10 4a7 7 0 0 0 10 10z',sun:'M12 8a4 4 0 1 1 0 8a4 4 0 1 1 0-8M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5',play:'M16 5L5 12l11 7z',cam:'M4 8h3l2-3h6l2 3h3v11H4zM12 10a3.5 3.5 0 1 1 0 7a3.5 3.5 0 1 1 0-7'};
+const I={home:'M4 11l8-7 8 7v9H4z',exam:'M6 3h9l4 4v14H6zM9 12l2 2 4-4M9 18h6',ask:'M4 5h16v11h-8l-4 4v-4H4zM8 10.5h8',go:'M15 6l-6 6 6 6',back:'M9 6l6 6-6 6',moon:'M20 14A8 8 0 1 1 10 4a7 7 0 0 0 10 10z',sun:'M12 8a4 4 0 1 1 0 8a4 4 0 1 1 0-8M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5',play:'M16 5L5 12l11 7z',plan:'M4 6h16v14H4zM4 10.5h16M8.5 3.5v4M15.5 3.5v4M8.5 15l2.3 2.2 4.7-4.4',game:'M7.5 8h9a5 5 0 0 1 4.8 6.4l-.6 2a2.2 2.2 0 0 1-3.7.9L15 15.5H9l-2 1.8a2.2 2.2 0 0 1-3.7-.9l-.6-2A5 5 0 0 1 7.5 8zM8 10.5v3M6.5 12h3M16 11.9v.2',sum:'M6 3h12v18H6zM9 8h6M9 12h6M9 16h3.5',print:'M7 9V4h10v5M7 17H4V9h16v8h-3M7 14h10v6H7z',snd:'M4 10v4h4l5 4V6L8 10zM16.5 9.5a4 4 0 0 1 0 5',mute:'M4 10v4h4l5 4V6L8 10zM17 10l4 4M21 10l-4 4',cam:'M4 8h3l2-3h6l2 3h3v11H4zM12 10a3.5 3.5 0 1 1 0 7a3.5 3.5 0 1 1 0-7'};
 const ic=k=>`<svg class="ki" viewBox="0 0 24 24" aria-hidden="true"><path d="${I[k]}"/></svg>`;
 const LOGO='<svg class="klg" viewBox="0 0 64 64" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="18" fill="#12315C"/><path d="M12 48c8-4 13 4 21 0s11 1 19-3" stroke="#FFC53D" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M41 11l11 10-18 20-13 4 3-14z" fill="#fff"/><path d="M41 11l11 10-6 6.5-11-10z" fill="#FF7A2F"/></svg>';
 
@@ -58,7 +58,8 @@ const ar=s=>String(s).replace(/\d/g,x=>'٠١٢٣٤٥٦٧٨٩'[x]);
 /* ── شريط التنقّل ── */
 function tabs(on){
   const n=document.createElement('nav');n.className='ktab';n.setAttribute('aria-label','التنقّل');const g=get('talib_grade');
-  n.innerHTML=[['home','الرئيسية',BASE],['exam','الاختبارات',BASE+'exams/'+(+g>=5?'#'+g:'')],['ask','اسأل',BASE+'#/new']].map(([k,t,h],i)=>`<a href="${h}"${i===on?' aria-current="page"':''}>${ic(k)}<span>${t}</span></a>`).join('');
+  // on: 0 الرئيسية، 1 الاختبارات، 2 خطّتي، 3 ألعابي. الصفوف ١–٤ بلا اختبارات فتأخذ الألعاب مكانها
+  n.innerHTML=[['home','الرئيسية',BASE],...(g&&+g<5?[['game','ألعابي',BASE+'play/',3]]:[['exam','الاختبارات',BASE+'exams/'+(g?'#'+g:''),1],['plan','خطّتي',BASE+'plan/',2]]),['ask','اسأل',BASE+'#/new',9]].map(([k,t,h,i=0])=>`<a href="${h}"${i===on?' aria-current="page"':''}>${ic(k)}<span>${t}</span></a>`).join('');
   document.body.appendChild(n);return n;
 }
 
