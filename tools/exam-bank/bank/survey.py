@@ -6,7 +6,6 @@ def get(u):
         except Exception as e: err=e; time.sleep(2*(i+1))
     return ""
 def links(s):
-    s=re.sub(r"<script.*?</script>|<style.*?</style>","",s,flags=re.S)
     return [(h.replace(B,"").lstrip("/"),re.sub(r"<[^>]+>|\s+"," ",html.unescape(x)).strip()) for h,x in re.findall(r'<a\s[^>]*?href="([^"]*)"[^>]*>(.*?)</a>',s,flags=re.S)]
 def cat(c):
     L=links(get(f"ar/zawity/{c}")); crumbs=[];on=False;subs={};items={}
