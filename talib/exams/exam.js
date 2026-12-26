@@ -78,6 +78,18 @@ if(EX.tts&&SS){const w=document.createElement('div');w.className='aud';w.hidden=
 function audFor(q){if(TT){const on=!!(q&&q.say);TT.hidden=!on;if(!on)SS.cancel();}
   if(!AU)return;const w=AU.parentNode,on=!!(q&&q.au);w.hidden=!on;if(!on&&!AU.paused)AU.pause();}
 const Q=EX.Q,TOTAL=Q.reduce((s,q)=>s+q.m,0),KEY='khx-'+EX.id;
+// ═════ صورة السؤال مع كل أجزائه (٢٦ ديسمبر): الجزء (ب، ج…) الذي لا صورة فيه تُعرض فوقه صورة الجزء السابق من السؤال نفسه ═════
+// q.up يغلب التعرّف الآلي: رقم المفردة التي تُؤخذ صورتها (من ١)، أو [أرقام]، أو 0 لإلغائها.
+const plain=h=>String(h||'').replace(/<(svg|style|table)[\s\S]*?<\/\1>/g,' ').replace(/<[^>]+>/g,' ').replace(/&nbsp;/g,' ').replace(/[٠-٩]/g,d=>AR.indexOf(d)).replace(/\s+/g,' ').trim();
+const PIC=/<img(?![^>]*class="ay")[^>]*>|<svg[\s\S]*?<\/svg>/g,TAB=/<table[\s\S]*?<\/table>/g;
+const own=(q,r)=>((q.t||'')+(q.f||'')).match(r)||[];
+const UP=(()=>{let num;const last={};return Q.map((q,i)=>{
+  const t=plain(q.t),m=/^[^0-9]{0,60}?(\d{1,2})\s*(?:[).\-–]|$)/.exec(t);if(m)num=m[1];else if(!/^\(?\s*[أ-ي]\s*[).]/.test(t))num='?'+i;
+  const out=[];[PIC,TAB].forEach((r,k)=>{const o=own(q,r);if(o.length)last[k]={n:num,f:o};else if(last[k]&&last[k].n===num)out.push(...last[k].f);});
+  if(q.up!=null)return q.up?[].concat(q.up).flatMap(x=>[...own(Q[x-1],PIC),...own(Q[x-1],TAB)]):[];
+  return out;});})();
+const upFig=i=>{const f=[...new Set(UP[i])];if(!f.length)return '';
+  return `<div class="upf"><p>${EN?'From the previous part':'من السؤال نفسه'}</p>${f.map(x=>x.replace(/ loading="lazy"/,'')).join('')}</div>`;};
 const fmt=x=>ar(Math.round(x*10)/10);
 let st={i:-1,ans:{},score:{},checked:{}};
 try{const sv=JSON.parse(localStorage.getItem(KEY)||'null');if(sv&&sv.ans)st=sv;}catch(_){}
@@ -138,7 +150,7 @@ function render(){
   const q=Q[st.i],n=st.i+1;
   $('#meta').textContent=`السؤال ${ar(n)} من ${ar(Q.length)}`;
   app.innerHTML=`<section class="sheet" aria-live="polite"><div class="qno"><span>${q.m==1?'درجة واحدة':q.m==2?'درجتان':ar(q.m)+(q.m>2?' درجات':' درجة')}</span>${st.sub||st.end?'':`<button type="button" class="flg" id="flg" aria-pressed="${!!(st.fl||{})[st.i]}">${FLAG}<span>أرجع إليه</span></button>`}</div>
-    <div class="stem"${EN?' dir="ltr" lang="en"':''}>${q.t}</div>${q.f||''}<div id="ans"${EN?' dir="ltr" lang="en"':''}>${body(q)}</div><div class="fb" id="fb"></div></section>`;
+    ${upFig(st.i)}<div class="stem"${EN?' dir="ltr" lang="en"':''}>${q.t}</div>${q.f||''}<div id="ans"${EN?' dir="ltr" lang="en"':''}>${body(q)}</div><div class="fb" id="fb"></div></section>`;
   bind(q);
   if(st.checked[st.i])showFb(q);
   mathify($('#app'));fit();zoomable();
@@ -301,7 +313,7 @@ function submit(){
 }
 // تكبير صور السؤال ورسومه بالضغط عليها
 function zoomable(){
-  document.querySelectorAll('#app .stem~.fig,#app .stem .fig,#app .stem img:not(.ay),#app .sheet>img').forEach(f=>{if(f.closest('button,a')||f.querySelector('button,input'))return;
+  document.querySelectorAll('#app .upf img,#app .upf>svg,#app .stem~.fig,#app .stem .fig,#app .stem img:not(.ay),#app .sheet>img').forEach(f=>{if(f.closest('button,a')||f.querySelector('button,input'))return;
     f.classList.add('zm');f.tabIndex=0;f.setAttribute('role','button');if(!f.getAttribute('aria-label'))f.setAttribute('aria-label',(f.alt?f.alt+'، ':'')+'اضغط للتكبير');
     f.onclick=()=>zoom(f);f.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();zoom(f);}};});
 }
