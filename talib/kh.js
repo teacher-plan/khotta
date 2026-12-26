@@ -68,6 +68,22 @@ let ask=null;const appCbs=[];
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;appCbs.forEach(f=>f());});
 addEventListener('appinstalled',()=>{ask=null;set('talib_app','done');appCbs.forEach(f=>f());});
 const h1=document.head;for(const [r,h] of [['manifest','manifest.json?v=1'],['apple-touch-icon','app/apple-180.png?v=1'],['icon','app/icon-192.png?v=1']])if(!h1.querySelector(`link[rel="${r}"]`)){const l=document.createElement('link');l.rel=r;l.href=BASE+h;h1.appendChild(l);}
+/* ── عدّاد الدخول (٢٦ ديسمبر): صفٌّ في page_views لكل دخولٍ إلى الموقع من أي صفحة، بلا اسم ولا بيانات شخصية.
+   الدخول الجديد = أول فتح، أو عودةٌ بعد ٣٠ دقيقة من آخر استعمال. kh_vid رمز الجهاز العشوائي نفسه في pv.js ── */
+function visit(){
+  if(location.hostname!=='talib.khotati.com'||document.visibilityState==='hidden')return;   // نسخ التجربة والمعاينة لا تُعدّ
+  const now=Date.now(),last=+get('talib_seen')||0;
+  if(now-last<18e5&&now>=last){set('talib_seen',now);return;}
+  if(navigator.onLine===false)return;
+  set('talib_seen',now);
+  let v=get('kh_vid');if(!v){v=Math.random().toString(36).slice(2,10)+now.toString(36).slice(-4);set('kh_vid',v);}
+  const K='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1rZHNubmZra2R3ZGt5d253bmpoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzkwMDk0MDgsImV4cCI6MjA5NDU4NTQwOH0.girscgcDBxUi2O1kWjD5Q_Uc-6bJZEtuAa_tpZlazQo';
+  try{fetch('https://mkdsnnfkkdwdkywnwnjh.supabase.co/rest/v1/page_views',{method:'POST',keepalive:true,
+    headers:{'Content-Type':'application/json',apikey:K,Authorization:'Bearer '+K,Prefer:'return=minimal'},
+    body:JSON.stringify({page:'talib-visit',ref:'v:'+v})}).catch(()=>{});}catch(_){}
+}
+visit();document.addEventListener('visibilitychange',visit);addEventListener('pointerdown',visit,{passive:true});
+
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))addEventListener('load',()=>navigator.serviceWorker.register(BASE+'sw.js?v=1',{scope:BASE}).catch(()=>{}));
 const UA=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(UA)||(/Macintosh/.test(UA)&&navigator.maxTouchPoints>1);
 const isApp=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
