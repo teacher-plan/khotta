@@ -1,7 +1,7 @@
 // ══ Service Worker - خطتي الفصلية ══
 const CACHE_NAME = 'khotta-83e5e38'; // يُرقَّى تلقائياً عبر GitHub Actions عند كل نشر
 
-const ACTS_V = 'khotta-acts-5'; // ملفات الأنشطة الثقيلة
+const ACTS_V = 'khotta-acts-6'; // ملفات الأنشطة الثقيلة
 
 // نسخة الخادم لا نسخة المتصفّح (max-age=600): وإلا حُفظت للعمل بلا إنترنت صفحةٌ أقدم من النشر
 const NET = u => new Request(u, { cache: 'no-cache' });
@@ -22,7 +22,7 @@ self.addEventListener('install', e => {
       // مسبقاً. الصفحات مع كل نشر، والثقيل منها (المشاهد والصور والرموز والخطوط) في مخزنٍ
       // يبقى عبر التحديثات، يُجلب الناقص منه وحده. ACTS_V يُرفع عند تغيير تلك الملفات.
       // ‏?v= للعُدّة: يُرفع هنا وفي الصفحات معاً عند تغييرها، وإلا قرأت صفحةٌ جديدة عُدّةً قديمة من الجهاز.
-      const _a1 = ['index.html', '_kit.css?v=2', '_kit.js?v=2', '_play.js?v=1', 'look.js?v=2', '01-secret-box.html', '02-true-or-think.html', '03-one-minute-challenge.html', '04-silent-leader.html', '05-what-would-you-do.html', '06-heroes-journey.html', '07-classroom-detectives.html', '08-city-of-values.html', '09-build-the-bridge.html', '10-skills-market.html', '11-choose-your-path.html', '12-knowledge-star.html', '13-the-picture-speaks.html', '14-mystery-sound.html', '15-surprise-wheel.html', '16-heroes-academy.html', '17-mini-career-day.html', '18-save-the-school.html', '19-five-word-story.html', '20-draw-what-you-hear.html', '21-appreciation-message.html'];
+      const _a1 = ['index.html', '_kit.css?v=2', '_kit.js?v=2', '_play.js?v=2', 'look.js?v=2', '01-secret-box.html', '02-true-or-think.html', '03-one-minute-challenge.html', '04-silent-leader.html', '05-what-would-you-do.html', '06-heroes-journey.html', '07-classroom-detectives.html', '08-city-of-values.html', '09-build-the-bridge.html', '10-skills-market.html', '11-choose-your-path.html', '12-knowledge-star.html', '13-the-picture-speaks.html', '14-mystery-sound.html', '15-surprise-wheel.html', '16-heroes-academy.html', '17-mini-career-day.html', '18-save-the-school.html', '19-five-word-story.html', '20-draw-what-you-hear.html', '21-appreciation-message.html'];
       const _a2 = ['index.html', '01-fort-escape.html', '02-news-detective.html', '03-code-the-robot.html', '04-startup-market.html', '05-smart-budget.html', '06-debate-arena.html', '07-mars-mission.html', '08-cyber-guardian.html', '09-estimation-challenge.html', '10-innovation-lab.html', '11-brain-gym.html'];
       _a1.forEach(f => cache.add(NET('/activities/' + f)).catch(() => {}));
       _a2.forEach(f => cache.add(NET('/activities2/' + f)).catch(() => {}));
