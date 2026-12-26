@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@400;500;600;700;800&family=Harmattan:wght@400;500;600;700&display=swap">
-<script src="kh.js"></script>
+<script src="kh.js?v=2"></script>
 <style>
 /* خُطّة الطالب — الإصدار الثاني «المعلّم الخاص» (١٧ ديسمبر)
    الدرس يُشرح لطالبٍ واحد كما يشرحه معلّم خاص: مراحل تربوية (تهيئة ← تذكّر ← أهداف ← تعلّم ← أشاهد الحل
@@ -394,6 +394,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 [data-theme=dark] .pl{background:#FFC53D;color:#12315C}
 .inv img{height:58px;width:46px;object-fit:cover;object-position:top;flex:none}
 .exb{background:#12315C;color:#fff}.exb small{color:#C9D8EC}[data-theme=dark] .exb{background:#FFC53D;color:#12315C}[data-theme=dark] .exb small{color:#12315C}
+.more{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:10px}.more a{display:grid;align-content:start;gap:1px;border-radius:24px;background:var(--m);color:#12315C;padding:12px 12px 13px;text-decoration:none;min-height:112px}.more .ki{width:30px;height:30px;margin-bottom:5px}.more b{font-size:17px;line-height:1.35}.more small{font-size:14px;font-weight:600;line-height:1.4}.more a:focus-visible{outline:3px solid var(--kink);outline-offset:3px}
 .grades{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .grades button{min-height:58px;border:0;border-radius:18px;background:var(--kso);color:var(--kink);font-weight:800;font-size:22px;cursor:pointer;line-height:1.1}
 .grades button[aria-pressed=true]{background:#12315C;color:#fff}[data-theme=dark] .grades button[aria-pressed=true]{background:#FFC53D;color:#12315C}
@@ -489,6 +490,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
     <div id="invite"></div>
     <div id="g-w" class="hidden"><h2 class="sec-t" id="g-t">في أي صفّ أنت؟</h2><div class="grades" id="grades" role="group" aria-labelledby="g-t"></div></div>
     <div id="exb"></div>
+    <div id="more" class="more"></div>
     <div id="subj-w" class="hidden"><h2 class="sec-t" id="s-t">موادّك</h2><div class="tiles" id="subjects"></div></div>
     <div id="h-msg"></div>
     <p class="foot">الشرح مبنيّ على كتب وزارة التربية والتعليم في سلطنة عُمان. الدروس المعلَّمة «شرح متكامل» راجعها معلّم، وبقية الشروح والإجابات يُعدّها الذكاء الاصطناعي من الكتاب، فراجع معلّمك فيما يُشكل عليك.</p>
@@ -625,8 +627,18 @@ function renderHome(){
   $('exb').innerHTML=gSel>=5?`<a class="card exb" href="exams/#${gSel}">${KH.ic('exam')}<span class="ct"><b>اختبارات الوزارة</b><small id="exb-n">تُصحَّح فوراً مع الإجابة النموذجية</small></span>${KH.ic('go')}</a>`:'';
   $('home').classList.toggle('sr10',senior());
   if(gSel>=5&&EXL)exCount();
-  renderCont();
+  renderMore();renderCont();
 }
+/* خطّتي (٥–١٢)، وألعابي وملخّصاتي للصفوف التي جُهّزت دروسها (learn/index.json) */
+let LX=null;
+function renderMore(){
+  const n=LX?LX.filter(x=>x.g===gSel).length:0,c=[];let pl={};
+  if(gSel>=5){pl=lsJ('talib_plan_'+gSel,{});const d=new Date(),t=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),l=pl.day&&pl.day.d===t?pl.day.i.filter(x=>!(pl.done||{})[x.id]).length:-1;
+    c.push(['plan/','plan','خطّتي',!pl.s?'استعدّ لامتحاناتك':l===0?'أنجزت مهام اليوم':l>0?'بقي اليوم '+(l===1?'مهمّة واحدة':l===2?'مهمّتان':ar(l)+(l<11?' مهام':' مهمّة')):'مهام اليوم جاهزة','#DDCFFF']);}
+  if(n)c.push(['play/','game','ألعب وأتعلّم','ألعاب '+cnt(n),'#BDEFD0'],['sums/','sum','ملخّصات','للقراءة والطباعة','#FFC4B4']);
+  $('more').innerHTML=c.map(([h,i,t,x,k])=>`<a href="${h}" style="--m:${k}">${KH.ic(i)}<b>${t}</b><small>${x}</small></a>`).join('');
+}
+fetch('learn/index.json',{cache:'no-cache'}).then(r=>r.json()).then(x=>{LX=x;renderMore();}).catch(()=>{});
 function pickGrade(g){
   const first=!gSel;gSel=g;ls.set('talib_grade',g);closeSheet();TREE=null;renderHome();retab();
   if(location.hash.startsWith('#/s/'))location.hash='';
