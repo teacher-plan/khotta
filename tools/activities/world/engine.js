@@ -56,7 +56,7 @@ export function mount(host, key) {
   }
   const ro = new ResizeObserver(size); ro.observe(host); size();
   const move = e => { px = e.clientX / innerWidth * 2 - 1; py = e.clientY / innerHeight * 2 - 1; }; addEventListener('pointermove', move, { passive: true });
-  const ray = new T.Raycaster(), hit = e => { const b = canvas.getBoundingClientRect(), m = new T.Vector2((e.clientX - b.left) / b.width * 2 - 1, -((e.clientY - b.top) / b.height * 2 - 1)); ray.setFromCamera(m, cam); for (const h of ray.intersectObjects(root.children, true)) { let o = h.object; while (o) { if (o.pick) return o.pick; o = o.parent; } } return null; };
+  const ray = new T.Raycaster(), hit = e => { const b = canvas.getBoundingClientRect(), m = new T.Vector2((e.clientX - b.left) / b.width * 2 - 1, -((e.clientY - b.top) / b.height * 2 - 1)); ray.setFromCamera(m, cam); for (const h of ray.intersectObjects(root.children, true)) { let o = h.object; while (o) { if (o.pick) { api.pt = h.point.toArray(); return o.pick; } o = o.parent; } } return null; };
   canvas.addEventListener('click', e => { if (mode === 'game' && api.onPick) { const p = hit(e); if (p) api.onPick(p, e); } });
   canvas.addEventListener('pointermove', e => { if (mode === 'game' && api.onPick) canvas.style.cursor = lens && lens.on ? 'none' : hit(e) ? 'pointer' : ''; });
   canvas.style.touchAction = 'pan-y'; const aim = e => { if (lens && lens.on) { const b = canvas.getBoundingClientRect(); lens.to(e.clientX - b.left, e.clientY - b.top - (e.pointerType === 'touch' ? 70 : 0)); } }; canvas.addEventListener('pointerdown', aim); canvas.addEventListener('pointermove', aim);

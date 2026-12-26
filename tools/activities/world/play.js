@@ -23,7 +23,12 @@ import { story } from './play-story.js';
 import { studio } from './play-studio.js';
 import { academy } from './play-academy.js';
 import { city } from './play-city.js';
-const MAKE = { a07: rooms, a09: bridge, b07: mars, a18: school, b09: estimate, b08: guard, b05: budget, b04: souq, b06: debate, b02: news, b10: inlab, b11: gym, a01: chest, a02: gates, a03: rocket, a04: circle, a05: paths, a10: fair, a11: story, a12: studio, a16: academy, a17: city };
+import { gallery } from './play-gallery.js';
+import { sound } from './play-sound.js';
+import { train } from './play-train.js';
+import { easel } from './play-easel.js';
+import { post } from './play-post.js';
+const MAKE = { a07: rooms, a09: bridge, b07: mars, a18: school, b09: estimate, b08: guard, b05: budget, b04: souq, b06: debate, b02: news, b10: inlab, b11: gym, a01: chest, a02: gates, a03: rocket, a04: circle, a05: paths, a10: fair, a11: story, a12: studio, a16: academy, a17: city, a13: gallery, a14: sound, a19: train, a20: easel, a21: post };
 export const io = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 
 export function withPlay(key, home) {

@@ -33,6 +33,7 @@
 <body>
 <script src="look.js?v=2"></script>
 <script src="_kit.js?v=2"></script>
+<script src="_play.js?v=2"></script>
 <script>
 /* ═══════════════════════════════════════════════════════════════════
    النشاط ١٤ — تحدي الصوت الغامض
@@ -137,6 +138,25 @@ const SOUNDS = [
 const ROUNDS = 5;
 
 
+/* ── اللعب داخل المشهد: يهتزّ المكبّر بإيقاع الصوت، تختار الفرق كلها، ثم تنفتح الستارة عن مصدره ── */
+let P;
+function enter() {
+  P = P || Play(K); K.onLost = () => { K.say('نكمل بلا مشهد', 'info'); teams = null; round = Math.max(0, round - 1); play(); }; teams = K.Teams(null, home.teamCount()); K.valuesRow(teams, [[1, 'وصفٌ سمعيّ جميل'], [1, 'أنصت بتركيز'], [1, 'ساعد زميلاً']]); round = 0; P.w(A => A.setup(teams.list.length)); listen();
+}
+function listen() {
+  round++; stopAll(); cur = bag.next(); const v = P.view('الصوت ' + Kit.AR(round) + ' من ' + Kit.AR(ROUNDS)); let heard = 0; K.cap(v, 'أغمضوا عيونكم، وافتحوا آذانكم'); const cp = v.querySelector('.cap span'); P.w((A, w) => { P.mid(w); A.all(1.08); A.load(cur.id); });
+  const go = P.btn('نختار', 'p big', () => { stopAll(); P.w(A => A.stop()); guess(); }), pl = P.btn('شغّلوا الصوت', 'p big', () => { stopAll(); heard++; pl.disabled = true; stopFn = cur.make(); P.w(A => A.play(cur.dur)); cp.textContent = 'متقطّعٌ أم متواصل؟ حادٌّ أم غليظ؟';
+    playT = setTimeout(() => { stopAll(); if (!P.live(v)) return; pl.disabled = false; pl.textContent = 'مرّةً أخرى'; pl.classList.remove('p'); cp.textContent = heard > 1 ? 'شاهدوا الأعمدة: كيف كان إيقاع الصوت؟' : 'صفوا الصوت قبل أن تسمّوه'; if (!go.isConnected) pl.after(go); }, cur.dur * 1000); }); P.bar(v, pl);
+}
+function guess() {
+  const o = Kit.shuffle(Kit.shuffle(SOUNDS.filter(s => s.id !== cur.id)).slice(0, 3).concat([cur])), v = P.view(''); P.w((A, w) => { A.all(P.wide * .92); P.side(w); }); const p = K.panel(v, '<h3>ما مصدر هذا الصوت؟</h3>');
+  P.choose(p, o.map(x => ({ t: x.n })), teams, { go: 'افتحوا الستارة', done: ch => curtain(ch.map(j => o[j].id === cur.id)) });
+}
+function curtain(ok) {
+  const v = P.view(''); K.cap(v, 'ومصدر الصوت هو…'); K.SFX.play('countdown', .5); P.w((A, w) => { A.all(1.08); P.mid(w); A.open(ok, () => { if (!P.live(v)) return; ok.some(x => x) ? K.SFX.win() : K.SFX.play('chime', .5); ok.forEach((x, i) => x && P.add(teams, i, 1)); v.querySelector('.cap span').textContent = cur.n + (ok.every(x => x) ? '! آذانكم جميعاً دقيقة' : ok.some(x => x) ? '! أحسن من أنصت' : '! خدعنا هذا الصوت جميعاً');
+    P.bar(v, P.btn('لماذا؟', 'p big', () => { const s = P.view(''); P.w((A2, w2) => { A2.all(P.wide * .92); P.side(w2); }); const p = K.panel(s, `<h3>${Kit.esc(cur.n)}</h3><div class="why"><div>${Kit.esc(cur.fact)}</div></div>`), r = K.el('div', 'row'); r.append(P.btn('اسمعوه ثانيةً', 'sm', () => { stopAll(); stopFn = cur.make(); P.w(A2 => A2.play(cur.dur)); playT = setTimeout(stopAll, cur.dur * 1000); }), P.btn(round < ROUNDS ? 'الصوت التالي' : 'إلى التأمّل', 'p big', () => { stopAll(); P.w(A2 => A2.stop()); round < ROUNDS ? listen() : P.reflect('الإنصات', ['أيّ صوتٍ خدعنا؟ وما الذي جعله صعباً؟', 'أيّ كلمات الوصف ساعدتنا: متقطّع؟ حادّ؟ متواصل؟', 'متى يحتاج أصدقاؤنا منّا أن «نسمعهم» جيداً؟'], home); })); p.append(r); })); }); });
+}
+
 let K, teams, bag, round = 0, cur = null, stopFn = null, answered = false, playT = null;
 
 K = Kit.build({
@@ -148,18 +168,11 @@ K = Kit.build({
     goal: 'الانتباه والتمييز السمعي: الإنصات الدقيق لصوتٍ ثم الاستدلال على مصدره — مع تلميحٍ بصري لمن لا يسمع جيداً.',
     tools: 'الشاشة ومكبّر صوت. ارفعي الصوت قبل البدء وجرّبي زرّ التشغيل.',
     groups: 'فريقان إلى أربعة يتناوبون، أو الصف كلّه برفع الأيدي.',
-    steps: [
-      'قولي: «أغمضوا العيون… وافتحوا الآذان!»',
-      'اضغطي زرّ الصوت الكبير — يُسمع الصوت بضع ثوانٍ.',
-      'أعيدي تشغيله مرّةً ثانية لمن فاته.',
-      'الفرق تتشاور ثم تختار من الاحتمالات.',
-      'بعد الكشف: اقرئي المعلومة العلمية القصيرة.',
-      'لمن لا يسمع جيداً: زرّ «تلميح بصري» يعرض حركة الموجات دون كشف الإجابة.',
-    ],
+    steps: ['قولي: «أغمضوا العيون… وافتحوا الآذان!» ثم «شغّلوا الصوت».', 'اطلبي وصف الصوت قبل تسميته: متقطّع أم متواصل؟ حادّ أم غليظ؟', 'أعيدوه مرّةً ثانية والعيون مفتوحة: الأعمدة أمام المسرح تتحرّك بإيقاعه، وهي عونٌ لمن لا يسمع جيداً.', '«نختار»: يتشاور كل فريقٍ ثم يلمس دائرته بجانب الإجابة.', '«افتحوا الستارة» فيظهر مصدر الصوت، ثم اقرئي المعلومة العلمية القصيرة.'],
     time: '١٠ إلى ١٥ دقيقة لخمس جولات.',
     script: 'لُعبتنا اليوم بلا عيون! سنسمع صوتاً غامضاً… أنصتوا جيداً: هل هو سريع أم بطيء؟ قويٌّ أم خافت؟ متقطّع أم متواصل؟ هذه الأسئلة توصلكم للإجابة قبل التخمين.',
     tips: 'علّميهم مفردات الوصف السمعي قبل التخمين — «متقطّع/متواصل، حادّ/غليظ» — فهي المهارة الحقيقية. وإن كان في الصف طالبٌ ضعيف سمع فالتلميح البصري يُشركه بكرامةٍ تامة.',
-    points: 'نقطة للتخمين الصحيح، ونقطة لأجمل وصفٍ للصوت قبل معرفة مصدره.',
+    points: 'تُحسب آلياً: نقطةٌ لكل فريقٍ عرف مصدر الصوت. ونقاط القيم بالزرّ لأجمل وصفٍ سمعيّ وللإنصات بتركيز.',
     levels: 'الأصغر: شغّلي الصوت ثلاث مرات واعرضي التلميح البصري دائماً. الأكبر: تشغيلةٌ واحدة وممنوع التلميح.',
     close: [
       'أيّ صوتٍ خدعكم؟ ولماذا؟',
@@ -192,7 +205,7 @@ function home() {
   s.appendChild(opts);
   const go = K.el('div', 'go');
   const b1 = K.el('button', 'btn p big', 'ابدأ النشاط');
-  b1.onclick = () => { K.SFX.ok(); play(); };
+  b1.onclick = () => { K.SFX.ok(); K.has3d ? enter() : play(); };
   const b2 = K.el('button', 'btn big', 'تعليمات المعلّمة');
   b2.onclick = () => K.teacher.open();
   go.append(b1, b2); s.appendChild(go);
