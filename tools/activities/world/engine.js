@@ -28,7 +28,7 @@ export function mount(host, key) {
   const kidIn = (p, ...a) => { const k = kid(p, ...a); kids.push(k); return k; };
   const ctx = { g: root, sc, sun, floor, L, env, BASE, kidIn, kid: (...a) => kidIn(root, ...a), tick: f => ticks.push(f) };
   const S = SCENES[key](ctx) || {}; if (root.slab) floor.position.y = -.34;
-  const conf = burst(sc), cam = new T.PerspectiveCamera(27, 1, .5, 90), C = { a: 24, e: 20, r: 15, y: 1.1, x: 0, ...(S.cam || {}) };
+  const conf = burst(sc), cam = new T.PerspectiveCamera(27, 1, .5, 150), C = { a: 24, e: 20, r: 15, y: 1.1, x: 0, ...(S.cam || {}) };
   const eye = { x: C.x, y: C.y, z: 0, r: 1 }; let shake = 0, lens = null; let adj = {}, mode = 'home', W = 1, H = 1, px = 0, py = 0, sx = 0, sy = 0, dead = false, t = 0, last = 0, slow = 0, q = 1, frames = 0, acc = 0;
   const VIEW = { home: () => ({ r: 1, e: 0, a: 0, ox: W > H * 1.05 ? -.225 : 0, oy: W > H * 1.05 ? .0 : .235, k: W > H * 1.05 ? 1.04 : 1.3, dpr: 1.5 }), play: () => ({ r: .9, e: -4, a: -14, ox: 0, oy: -.04, k: .92, dpr: .6 }), end: () => ({ r: .98, e: 4, a: 10, ox: W > H * 1.05 ? -.25 : 0, oy: W > H * 1.05 ? 0 : .27, k: W > H * 1.05 ? 1.05 : 1.45, dpr: 1.25 }),
     game: () => ({ r: 1, e: S.game?.e || 0, a: S.game?.a || 0, ox: W > H ? adj.ox ?? S.game?.ox ?? 0 : 0, oy: W > H ? adj.oy ?? S.game?.oy ?? 0 : adj.py ?? S.game?.py ?? .1, k: (adj.k || S.game?.k || 1) * (W > H ? 1 : 1.5), dpr: 1.35 }), shot: () => ({ r: 1, e: 0, a: 0, ox: 0, oy: 0, k: SHOT?.k || 1, dpr: 1 }) };

@@ -24,6 +24,7 @@
 <body>
 <script src="look.js?v=2"></script>
 <script src="_kit.js?v=2"></script>
+<script src="_play.js?v=2"></script>
 <script>
 /* ═══════════════════════════════════════════════════════════════════
    النشاط ٣ — تحدي الدقيقة الواحدة
@@ -54,6 +55,27 @@ const CHALLENGES = [
 const DURS = [30, 60, 90];
 
 
+/* ── اللعب داخل المشهد: كل إجابةٍ وقودٌ في الخزّان، وعند انتهاء الوقت ينطلق الصاروخ بقدر ما جمع الصف ── */
+let P, best = 0, trips = 0; const STOP = ['', 'الغيوم', 'القمر', 'كوكبٍ بعيد', 'النجوم'], need = h => Math.max(h * 2, Math.round(h * 5 * secs / 60));
+const ansN = n => n ? P.cnt(n, 'إجابةٌ واحدة', 'إجابتان', 'إجابات', 'إجابةً') : 'لا إجابات';
+function enter() { P = P || Play(K); K.onLost = () => { K.say('نكمل بلا مشهد', 'info'); play(); }; best = 0; trips = 0; P.w(A => A.setup()); mission(); }
+function mission() {
+  cur = bag.next(); count = 0; const v = P.view('الرحلة ' + Kit.AR(trips + 1)); P.w((A, w) => { A.setup(); A.all(1.1); P.mid(w); }); K.SFX.play('reveal', .4);
+  K.cap(v, cur.t); P.bar(v, P.btn('تحدٍّ آخر', '', mission), P.btn('ابدؤوا العدّ!', 'p big', burn));
+}
+function burn() {
+  const v = P.view(cur.ex.length < 34 ? 'مثال: ' + cur.ex : 'املؤوا الخزّان'); P.w((A, w) => { A.all(1.1); P.mid(w); }); K.SFX.play('whistle', .5); K.cap(v, cur.t); let over = false;
+  const nxt = () => { let h = 1; while (h < 4 && count >= need(h)) h++; return h; }, lab = () => { v.querySelector('.gtitle span').textContent = count >= need(4) ? 'الوقود يكفي للنجوم! زيدوا رقمكم' : P.cnt(need(nxt()) - count, 'إجابةٌ واحدة', 'إجابتان', 'إجابات', 'إجابةً') + ' ونصل إلى ' + STOP[nxt()]; };
+  const c = P.clock(v, secs, () => { over = true; up(); });
+  P.bar(v, P.btn('تراجع', '', () => { if (count && !over) { count--; P.w(A => A.fuel(count, need(4), Kit.AR(count))); lab(); } }), P.btn('إجابة جديدة', 'p big', () => { if (over) return; count++; K.SFX.play('pop', .7); P.w(A => A.fuel(count, need(4), Kit.AR(count))); lab(); }), P.btn('انطلقوا الآن', '', () => { if (!over) { over = true; c.pause(); up(); } })); c.start(); P.later(v, 4500, () => count || lab());
+}
+function up() {
+  let h = 0; while (h < 4 && count >= need(h + 1)) h++; const v = P.view(''), old = best; K.cap(v, '٣، ٢، ١… انطلاق!'); K.SFX.play('countdown', .6); trips++;
+  P.w((A, w) => { P.mid(w); A.launch(h, e => { if (!P.live(v)) return; if (e === 'go') K.SFX.play('whoosh', .9); if (e === 'at') { h ? K.SFX.win() : K.SFX.play('boing', .7); v.querySelector('.cap span').textContent = h ? 'وصلنا إلى ' + STOP[h] + '! ' + ansN(count) : 'قفزةٌ صغيرة بـ' + (count ? Kit.AR(count) : 'صفر') + '. الوقود التالي أكثر!'; } }, () => { if (!P.live(v)) return; best = Math.max(best, count);
+    if (trips > 1 && count > old) v.querySelector('.cap span').textContent = 'رقمٌ جديد للصف: ' + ansN(count) + '!'; else if (trips > 1) v.querySelector('.cap span').textContent += '. رقمنا الأعلى ' + Kit.AR(best);
+    P.bar(v, P.btn('إلى التأمّل', '', () => P.reflect('المثابرة والمشاركة', ['أيّ تحدٍّ أخرج أكثر أفكارنا؟', 'ماذا فعلنا حين توقّفت الأفكار فجأة؟', 'لماذا زاد العدد حين شارك الجميع؟'], home)), P.btn('رحلةٌ جديدة', 'p big', mission)); }); });
+}
+
 let K, teams, bag, timer, secs = 60, count = 0, running = false;
 
 K = Kit.build({
@@ -65,17 +87,11 @@ K = Kit.build({
     goal: 'رفع طاقة الصف وتنشيط سرعة التفكير والطلاقة اللغوية — فاصلٌ قصير يُعيد التركيز، لا حصّةٌ كاملة.',
     tools: 'الشاشة فقط. للتحدّيات الحركية: مساحةٌ آمنة بجانب المقاعد.',
     groups: 'الصف كلّه معاً، أو فريقان يتناوبان: فريقٌ يُجيب وفريقٌ يعدّ الإجابات.',
-    steps: [
-      'اختاري مدّة التحدّي (٣٠ / ٦٠ / ٩٠ ثانية).',
-      'اضغطي «تحدٍّ جديد» واقرئيه بصوتٍ عالٍ.',
-      'اضغطي «ابدأ» — وكل إجابةٍ صحيحة اضغطي «+» في العدّاد.',
-      'عند انتهاء الوقت: صفّقوا للعدد الذي وصلتم إليه.',
-      'كرّري بتحدٍّ جديد، أو أنهي بالتأمّل الختامي.',
-    ],
+    steps: ['اختاري مدّة التحدّي (٣٠ / ٦٠ / ٩٠ ثانية).', 'اقرئي التحدّي بصوتٍ عالٍ، ثم «ابدؤوا العدّ!».', 'مع كل إجابةٍ صحيحة اضغطي «إجابة جديدة»، فيمتلئ خزّان الوقود.', 'عند انتهاء الوقت ينطلق الصاروخ: كلما زادت الإجابات ارتفع إلى الغيوم، ثم القمر، ثم كوكبٍ بعيد، ثم النجوم.', 'كرّري برحلةٍ جديدة ليكسر الصف رقمه.'],
     time: '٣ إلى ٥ دقائق لكل تحدٍّ — نشاطُ فاصلٍ مثالي.',
     script: 'أمامنا دقيقةٌ واحدة فقط! سأقرأ التحدّي… وحين أقول «ابدأوا» أريد أفكاركم كلّها. لا توجد إجابةٌ سخيفة — المهم أن نحاول!',
     tips: 'العدّاد للصف كلّه لا لطالبٍ واحد — هذا يجعل الخجول يُشارك لأن النجاح جماعي. وفي التحدّيات الحركية تأكّدي من خلوّ الممرّات.',
-    points: 'وضع الفرق اختياري: إن قسّمتِ الصف فريقين، احسبي إجابات كلٍّ في جولته. ونقطةُ قيمةٍ لمن شجّع زميلاً أو انتظر دوره.',
+    points: 'الصف كلّه فريقٌ واحد ينافس رقمه السابق لا بعضه. وإن قسّمتِه فريقين فلكلٍّ رحلة.',
     levels: 'الأصغر: ٩٠ ثانية وتحدّيات الحروف والأشكال. الأكبر: ٣٠ ثانية وتحدّيات الإبداع.',
     close: [
       'أيّ تحدٍّ كان الأصعب ولماذا؟',
@@ -109,7 +125,7 @@ function home() {
   s.appendChild(opts);
   const go = K.el('div', 'go');
   const b1 = K.el('button', 'btn p big', 'ابدأ النشاط');
-  b1.onclick = () => { K.SFX.ok(); play(); };
+  b1.onclick = () => { K.SFX.ok(); K.has3d ? enter() : play(); };
   const b2 = K.el('button', 'btn big', 'تعليمات المعلّمة');
   b2.onclick = () => K.teacher.open();
   go.append(b1, b2); s.appendChild(go);

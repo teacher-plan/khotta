@@ -24,6 +24,7 @@
 <body>
 <script src="look.js?v=2"></script>
 <script src="_kit.js?v=2"></script>
+<script src="_play.js?v=2"></script>
 <script>
 /* ═══════════════════════════════════════════════════════════════════
    النشاط ٤ — القائد الصامت
@@ -49,6 +50,33 @@ const MOVES = [
 const GUESS_SECS = 60;
 
 
+/* ── اللعب داخل المشهد: يتدرّب الصف أولاً على كشف القائد بين تسعة لاعبين، ثم يلعبها بأجسادهم ── */
+let P, lv = 0, wins = 0, tries = 2; const LAG = [.95, .7, .5, .34], ACT = [['up', 'ارفعوا الذراعين عالياً'], ['wave', 'لوّحوا باليد'], ['point', 'أشيروا إلى الأمام'], ['think', 'ضعوا اليد على الذقن'], ['hold', 'مدّوا الذراعين إلى الأمام'], ['side', 'افتحوا الذراعين كالجناحين']]; let act = 0;
+function enter() {
+  P = P || Play(K); K.onLost = () => { K.say('نكمل بلا مشهد', 'info'); play(); }; lv = 0; wins = 0; const v = P.view('درّبوا عيونكم'); P.w((A, w) => { A.setup(); A.all(1.08); P.mid(w); });
+  K.cap(v, 'أحد هؤلاء قائدٌ سرّي، يبدأ الحركة قبل الجميع بلحظة. من هو؟'); P.bar(v, P.btn('نلعبها نحن مباشرةً', '', real), P.btn('ابدؤوا المراقبة', 'p big', () => watch()));
+}
+function watch() {
+  tries = 2; const v = P.view('المستوى ' + Kit.AR(lv + 1) + ' من ' + Kit.AR(LAG.length)); let on = true; K.cap(v, 'راقبوا بصمت، ثم المسوا القائد. لكم تخمينان'); K.SFX.play('hoot', .4);
+  P.w((A, w) => { A.all(1.08); P.mid(w); A.start(LAG[lv]); w.onPick = p => { if (!P.live(v) || !on || p[0] !== 'k') return; const i = +p.slice(1); if (i === A.lead) { on = false; wins++; K.SFX.win(); A.reveal(true, () => P.live(v) && after(true)); v.querySelector('.cap span').textContent = 'كشفتموه! عيونٌ لا يفوتها شيء'; } else { tries--; K.SFX.play('groan', .5); if (tries) { v.querySelector('.cap span').textContent = 'ليس هو. بقي تخمينٌ واحد، انظروا إلى الجميع لا إلى واحد'; } else { on = false; v.querySelector('.cap span').textContent = 'نجا القائد هذه المرّة! ها هو'; A.reveal(false, () => P.live(v) && after(false)); } } }; });
+}
+function after(ok) {
+  const v = P.view(''), more = lv < LAG.length - 1; P.w((A, w) => { A.all(1.08); P.mid(w); }); K.cap(v, ok ? (more ? 'القائد التالي أسرع. أتلحقون به؟' : 'أنهيتم التدريب! حان دوركم لتلعبوها بأجسادكم') : 'السرّ: انظروا إلى منتصف المجموعة، فتلمحون أول من يتحرّك');
+  P.bar(v, P.btn('الآن دورنا', ok && !more ? 'p big' : '', real), ...(ok && !more ? [] : [P.btn(ok ? 'المستوى التالي' : 'نحاول ثانيةً', 'p big', () => { if (ok) lv++; watch(); })]));
+}
+function real() {
+  const v = P.view(''); P.w((A, w) => { A.setup(); A.all(1.46); P.side(w); });
+  const p = K.panel(v, '<h3>الآن أنتم داخل اللعبة</h3><div class="why"><div>١. يخرج المحقّق من الصف أو يغمض عينيه.</div><div>٢. نختار القائد بالإشارة، ولا ننطق اسمه.</div><div>٣. نقلّد القائد وننظر إلى الوسط، لا إليه.</div><div>٤. للمحقّق تخمينان قبل انتهاء الدقيقة.</div></div>'); p.appendChild(P.btn('اخترنا القائد', 'p big', lead));
+}
+function lead() {
+  act = Math.floor(Math.random() * ACT.length); const v = P.view('الحركة'); const show = () => { P.w(A => A.move(ACT[act][0])); v.querySelector('.cap span').textContent = ACT[act][1]; }; P.w((A, w) => { A.all(1.08); P.mid(w); }); K.cap(v, ''); show(); let c = null;
+  const b1 = P.btn('حركةٌ أخرى', '', () => { act = (act + 1 + Math.floor(Math.random() * (ACT.length - 1))) % ACT.length; K.SFX.play('flip', .4); show(); }), b2 = P.btn('دخل المحقّق', 'p big', () => { c = P.clock(v, GUESS_SECS, () => { K.say('انتهى الوقت! هل نجا القائد؟', 'info'); K.SFX.play('timeup', .5); }); c.start(); bar.innerHTML = ''; bar.append(b1, P.btn('كُشف القائد', 'p big', () => { c.pause(); fin(true); }), P.btn('نجا القائد', 'big', () => { c.pause(); fin(false); })); }), bar = P.bar(v, b1, b2);
+}
+function fin(ok) {
+  const v = P.view(ok ? 'ملاحظةٌ ثاقبة!' : 'سرٌّ محفوظ!'); K.SFX.win(); P.w((A, w) => { A.all(1.08); P.mid(w); A.move('up'); }); K.cap(v, ok ? 'تصفيقٌ للمحقّق. ما الذي كشف القائد؟' : 'تصفيقٌ للصف كلّه: حافظتم على السرّ!');
+  P.bar(v, P.btn('إلى التأمّل', '', () => P.reflect('الملاحظة وضبط النفس', ['ما الذي كشف القائد، أو ما الذي حماه؟', 'لماذا كان أصعب شيءٍ ألّا ننظر إليه مباشرة؟', 'متى نحتاج الملاحظة الدقيقة في حياتنا؟'], home)), P.btn('محقّقٌ وقائدٌ جديدان', 'p big', real));
+}
+
 let K, timer, phase = 'idle', cur = null, prev = null;
 
 K = Kit.build({
@@ -60,14 +88,7 @@ K = Kit.build({
     goal: 'التركيز والملاحظة الدقيقة: المقلّدون يتابعون بلا انقطاع، والمحقّق يستدلّ من أدقّ الإشارات — من يبدأ الحركة أولاً؟',
     tools: 'الشاشة لعرض الحركات والوقت. اللعب نفسه بأجساد الطلاب في أماكنهم.',
     groups: 'الصف كلّه: محقّقٌ واحد يخرج أو يُغمض عينيه، وقائدٌ سرّي، والبقيّة مقلّدون.',
-    steps: [
-      'اطلبي من المحقّق الخروج من الصف (أو إغماض عينيه وإدارة ظهره).',
-      'أشيري بصمتٍ إلى القائد السرّي — لا تنطقي اسمه.',
-      'اعرضي له حركة البداية من الشاشة (زر «حركة جديدة»)، والصف يقلّده.',
-      'أدخلي المحقّق وشغّلي المؤقّت: له تخمينان فقط قبل انتهاء الوقت.',
-      'القائد يغيّر الحركة كل ١٠–١٥ ثانية، والصف يتبعه بأسرع ما يمكن.',
-      'كُشف القائد أو انتهى الوقت؟ جولةٌ جديدة بمحقّقٍ وقائدٍ جديدين.',
-    ],
+    steps: ['التدريب: يراقب الصف تسعة لاعبين على الشاشة، ويلمس من يبدأ الحركة أولاً. أربعة مستويات تزداد سرعة.', 'ثم «الآن دورنا»: يخرج المحقّق، وتشيرين بصمتٍ إلى القائد السرّي.', 'تعرض الشاشة حركة البداية، والصف يقلّد قائده لا الشاشة.', 'يدخل المحقّق فيبدأ العدّ، وله تخمينان.', 'القائد يغيّر الحركة كل ١٠ إلى ١٥ ثانية.', 'كُشف القائد أو انتهى الوقت؟ جولةٌ بمحقّقٍ وقائدٍ جديدين.'],
     time: '١٠ إلى ١٥ دقيقة لثلاث جولاتٍ أو أربع.',
     script: 'بيننا قائدٌ سرّي! كلّنا نُقلّد حركته… لكن بذكاء: لا تنظروا إليه مباشرةً وإلا كشفتموه! أيّها المحقّق: راقب جيداً — من يبدأ الحركة قبل الجميع؟',
     tips: 'علّمي الصف «نظرة الجانب»: النظر لمنتصف الحلقة لا للقائد — هذا سرّ اللعبة كلّها ودرس الملاحظة الحقيقي. وبدّلي الأدوار حتى لا يحتكرها النشيطون.',
@@ -104,7 +125,7 @@ function home() {
   s.appendChild(st);
   const go = K.el('div', 'go');
   const b1 = K.el('button', 'btn p big', 'ابدأ النشاط');
-  b1.onclick = () => { K.SFX.ok(); play(); };
+  b1.onclick = () => { K.SFX.ok(); K.has3d ? enter() : play(); };
   const b2 = K.el('button', 'btn big', 'تعليمات المعلّمة');
   b2.onclick = () => K.teacher.open();
   go.append(b1, b2); s.appendChild(go);
