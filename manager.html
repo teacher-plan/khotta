@@ -458,6 +458,10 @@ html body .page .adm-t-list.adm-tc-grid{background:none!important;border:0!impor
 .adm-st-top span{display:inline-block;margin-inline-end:10px}
 .adm-st-note{font-size:11.5px;color:var(--kt-color-text-muted);margin-top:10px;line-height:1.8}
 .adm-st-act{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;font-size:12.5px}
+.adm-tv{margin-bottom:var(--kt-space-4)}.adm-tv-g{display:grid;grid-template-columns:auto 1fr;gap:var(--kt-space-5);align-items:end}
+.adm-tv-n b{display:block;font-size:46px;line-height:1.1;font-weight:800;font-variant-numeric:tabular-nums}.adm-tv-n span{font-size:13px;color:var(--kt-color-text-secondary)}
+.adm-tv-r{display:flex;flex-wrap:wrap;gap:8px 26px;margin-top:14px;font-size:12.5px;color:var(--kt-color-text-muted)}.adm-tv-r b{display:block;font-size:20px;font-weight:800;color:var(--kt-color-text-primary);font-variant-numeric:tabular-nums}
+@media(max-width:700px){.adm-tv-g{grid-template-columns:1fr;gap:var(--kt-space-4)}.adm-tv .adm-chart{height:100px}}
 .adm-grid{display:grid;grid-template-columns:1.25fr 1fr;gap:var(--kt-space-4)}
 @media(max-width:900px){.adm-grid{grid-template-columns:1fr}}
 .adm-att{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--kt-color-surface-elevated);font-size:13.5px}
@@ -2148,6 +2152,10 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{b
         <div class="kt-card adm-kpi"><div class="adm-kpi-l">تحاضير هذا الأسبوع</div><div class="adm-kpi-v" id="adm-k-preps">—</div><div class="adm-kpi-s" id="adm-k-preps-s"></div></div>
         <div class="kt-card adm-kpi"><div class="adm-kpi-l">تكلفة الذكاء الاصطناعي (الشهر)</div><div class="adm-kpi-v" id="ktcc-kpi-cost">—</div><div class="adm-kpi-s" id="adm-k-cost-s"></div><div class="adm-bar"><i id="adm-k-cost-bar"></i></div></div>
       </div>
+      <!-- عدّاد دخول خُطّة الطالب (٢٦ ديسمبر): من admin_talib_visits، ويسجّله talib/kh.js -->
+      <div class="kt-card adm-tv" id="adm-tv"><div class="kt-card-header"><h3 class="kt-card-title">الدخول إلى خُطّة الطالب</h3>
+        <button class="adm-orb-rf" onclick="admTalibVisits()" title="تحديث" aria-label="تحديث عدّاد الدخول">↻</button></div>
+        <div id="adm-tv-body"><div class="kt-state"><div class="kt-state-text">جارٍ العدّ…</div></div></div></div>
       <!-- التخزين (٢٢ نوفمبر): Supabase المجانية حدّها ١ غيغابايت ملفات و٥٠٠ ميغابايت قاعدة
            بيانات، والهدف ألّا نتجاوز ٦٠٪ منهما. الملفات الثقيلة على Cloudflare R2. -->
       <div class="kt-card adm-st" id="adm-st"><div class="kt-card-header"><h3 class="kt-card-title">مساحة التخزين</h3>
@@ -3542,7 +3550,7 @@ function showPage(id,btn){
   segMoveCard(null);
 
   if(id==='aimanage'){loadAiSettings();ltInit();aiLayout();}
-  if(id==='ktcc'){ktccLoad();admDashLoad();orbHome();}
+  if(id==='ktcc'){ktccLoad();admDashLoad();orbHome();admTalibVisits();}
   // صفحات كانت تُهيَّأ من ktGoC1 وحدها — الآن من هنا (القائمة الجديدة وتحديث المتصفح)
   if(id==='c1teachers')admTLoad();
   if(id==='c1msgs')c1msgInit();
@@ -5449,6 +5457,19 @@ async function admDashLoad(){
     const el=document.getElementById('adm-chart');
     if(el)el.innerHTML=days.map((d,i)=>`<div class="c" title="${d}: ${vals[i]}"><b>${vals[i]?ADM_N(vals[i]):''}</b><i style="height:${Math.round(vals[i]/mx*100)}%"></i><span>${ADM_N(+d.slice(8))}</span></div>`).join('');
   }catch(e){}
+}
+// ══ عدّاد دخول خُطّة الطالب (٢٦ ديسمبر) ══
+// الدخول = فتح الموقع، أو العودة إليه بعد ٣٠ دقيقة. والطالب = جهازه (رمز عشوائي بلا اسم).
+async function admTalibVisits(){
+  const box=document.getElementById('adm-tv-body');if(!box)return;
+  const{data:D,error}=await sb.rpc('admin_talib_visits').then(r=>r,e=>({error:e}));
+  if(error||!D){box.innerHTML='<div class="kt-state"><div class="kt-state-text">تعذّر قراءة العدّاد. اضغط ↻ للمحاولة مرة أخرى.</div></div>';return;}
+  if(!D.total){box.innerHTML='<div class="kt-state"><div class="kt-state-text">بدأ العدّ، ولم يُسجَّل أي دخول بعد.</div></div>';return;}
+  const fd=x=>new Date(x).toLocaleDateString('ar-EG',{day:'numeric',month:'long',timeZone:'Asia/Muscat'}),dl=D.daily||[],mx=Math.max(1,...dl.map(x=>x.n));
+  box.innerHTML=`<div class="adm-tv-g"><div class="adm-tv-n"><b>${ADM_N(D.total)}</b><span>مرة دخول منذ ${fd(D.since)}</span>
+      <div class="adm-tv-r"><span><b>${ADM_N(D.today)}</b>اليوم</span><span><b>${ADM_N(D.week)}</b>آخر ٧ أيام</span><span><b>${ADM_N(D.students)}</b>عدد الأجهزة</span></div></div>
+    <div><div class="adm-chart" role="img" aria-label="مرات الدخول في آخر ١٤ يوماً">${dl.map(x=>`<div class="c" title="${fd(x.d+'T12:00:00+04:00')}: ${ADM_N(x.n)} دخول من ${ADM_N(x.u)} جهاز"><b>${x.n?ADM_N(x.n):''}</b><i style="height:${Math.round(x.n/mx*62)}%"></i><span>${ADM_N(+x.d.slice(8))}</span></div>`).join('')}</div>
+      <div class="adm-chart-note">مرات الدخول كل يوم، آخر ١٤ يوماً</div></div></div>`;
 }
 // ══ مساحة التخزين في الرئيسية (٢٢ نوفمبر) ══
 // تقرأ الدالّة storage-usage (للمشرف): ملفات Supabase وقاعدة بياناتها مقابل حدود
