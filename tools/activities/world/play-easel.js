@@ -1,0 +1,18 @@
+// ارسم ما تسمع: صورةٌ خلف ستارة، ومصباحٌ لكل سطر. وعند الكشف يظهر الأصل سطراً سطراً ليقارن كل طالبٍ رسمه
+import { T, PI, mat, glow, metal, glassy, box, cyl, ball, cone, ring, pill, tube, lathe, star, heart, gear, tick as tk, cross, quest, flag, tree, pine, palm, cloud, rock, extr, poly, canvas, face, grp, rnd, capHat, hardHat } from './parts.js';
+import { fuse, light } from './play-school.js';
+import { lib, live, TC, INK } from './play-lib.js';
+import { PICS } from './pics.js';
+export function easel({ g, kid: kid0, tick, env, S }) {
+  const L = lib({ g, S, tick }), kid = (...a) => light(kid0(...a)); g.slab = 1; S.game = { k: 1, e: -2, a: -8 }; env.c.set('#101f2c'); let G = null, R = null; const fr = live(grp(g, 0, 0, 3.0));
+  for (const [w, h, x, y] of [[11, .5, 0, 5.75], [.5, 5.9, -5.25, 2.85], [.5, 5.9, 5.25, 2.85], [11, .5, 0, -.08]]) { box(fr, w, h, .4, metal('#d9a93c'), x, y, 0, .12); box(fr, w - .22, h - .22, .46, metal('#ffd76a'), x, y, 0, .08); } fuse(fr);
+  const cu = [-1, 1].map(s => [...Array(9)].map((_, i) => { const q = live(pill(g, .36, 5.0, i % 2 ? '#1f8f84' : '#2fb3a5', 0, 2.85, 2.75)); q.scale.z = .5; q.s = s; q.i = i; return q; })).flat(); let op = 0, og = 0;
+  const lamp = [...Array(6)].map(() => { const q = live(grp(g, 0, 5.75, 3.35)); const a = live(ball(q, .22, '#efe6cf', 0, 0, 0)), b = live(ball(q, .27, glow('#ffd23f', 1), 0, 0, 0)); void a; b.visible = false; q.b = b; q.visible = false; return q; });
+  const kids = [kid('g', TC[3], -4.3, 0, 4.1, .25, { scarf: '#fff' }), kid('b', TC[0], 4.3, 0, 4.1, -.25)], pd = kids.map((k, i) => { const q = live(grp(g, k.position.x + (i ? -.05 : .05), .72, 4.65, i ? -.25 : .25)); box(q, .75, .04, .55, '#8a5a34', 0, 0, 0, .02).rotation.x = .5; box(q, .65, .03, .46, '#fff', 0, .035, .01, .01).rotation.x = .5; const p = cyl(q, .035, .035, .4, '#ffc93c', .15, .2, .05, 8); p.rotation.z = -.5; fuse(q); q.y = .72; return q; }); let draw = false;
+  tick((t, dt) => { op += (og - op) * Math.min(1, dt * 1.9); cu.forEach(q => { const c = q.s * (.28 + q.i * .56), o = q.s * (4.75 + q.i * .06); q.position.x = c + (o - c) * op; q.scale.x = 1 - op * .7; q.rotation.z = Math.sin(t * 1.1 + q.i * .8) * .008; }); pd.forEach((q, i) => { q.rotation.z = draw ? Math.sin(t * 9 + i) * .03 : 0; }); lamp.forEach(q => { if (q.b.visible) q.b.scale.setScalar(1 + Math.sin(t * 3) * .05); }); });
+  return {
+    setup(i, n) { L.reset(); op = og = 0; draw = false; if (G) { G.visible = false; g.remove(G); } G = grp(g, 0, .08, 0); rnd.seed(77); R = PICS[['q1', 'q2', 'q3'][i]]({ g: G, kid: kid0 }); G.visible = false; for (const p of R.parts) for (const o of p) o.visible = false; lamp.forEach((q, k) => { q.visible = k < n; q.b.visible = false; q.position.x = ((n - 1) / 2 - k) * 1.05; }); kids.forEach((k, j) => { k.visible = pd[j].visible = true; k.pose = 'hold'; }); env.goal = 0; }, all(z = 1) { L.look({ y: 2.75, z: 0, r: 1.3 * z }); },
+    line(k) { L.pop(lamp[k].b, 1, .5); draw = true; }, pens(on) { draw = on; },
+    reveal(done) { draw = false; G.visible = true; og = 1; kids.forEach(k => { k.pose = 'wave'; }); lamp.forEach(q => { q.b.visible = false; }); L.look({ y: 2.15, z: 0, r: 1.24 }); L.wait(1.3, done); },
+    part(k, done) { L.pop(lamp[k].b, 1, .4); R.parts[k].forEach((o, i) => { const s = o.scale.clone(); o.visible = true; L.tl(.5 + i * .02, u => { const e = 1 + 2.7 * Math.pow(u - 1, 3) + 1.7 * Math.pow(u - 1, 2); o.scale.copy(s).multiplyScalar(Math.max(.01, e)); }, () => o.scale.copy(s)); }); done && L.wait(.6, done); }, party() { kids.forEach(k => { k.pose = 'up'; k.jump = 1.2; }); }, leave() { L.clear(); } };
+}

@@ -30,6 +30,7 @@
 <body>
 <script src="look.js?v=2"></script>
 <script src="_kit.js?v=2"></script>
+<script src="_play.js?v=2"></script>
 <script>
 /* ═══════════════════════════════════════════════════════════════════
    النشاط ٢١ — رسالة تقدير
@@ -67,6 +68,23 @@ const CLOSERS = [
 const DECOS = ['🌸','⭐','🌿','💛','🦋','✨'];
 
 
+/* ── اللعب داخل المشهد: تُبنى البطاقة قطعةً قطعة، ثم تطير إلى شجرة الصف قلباً مضيئاً. الأسماء لا تُحفظ في أي مكان ── */
+let P; const CSS21 = document.createElement('style'); CSS21.textContent = '@media(min-width:1000px){.pk.two{grid-template-columns:1fr 1fr}.gp:has(.two){max-width:min(560px,46vw)}}.pk .btn{white-space:normal;line-height:1.35}.gp .namein{width:100%;box-sizing:border-box}'; document.head.appendChild(CSS21);
+function enter() { P = P || Play(K); K.onLost = () => { K.say('نكمل بلا مشهد', 'info'); build(1); }; made = 0; P.w(A => A.setup()); craft(1, true); }
+function craft(s, fresh) {
+  if (fresh) sel = { opener: null, behavior: null, closer: null, to: '', from: '' }; const v = P.view(''); P.w((A, w) => { A.desk(P.wide * .86); P.side(w); fresh ? A.card(0) : A.piece(s - 1); });
+  const D = [null, ['كيف نبدأ رسالتنا؟', OPENERS, 'opener'], ['أيّ سلوكٍ جميلٍ رأيناه؟', BEHAVIORS, 'behavior'], ['وكيف نختم؟', CLOSERS, 'closer']][s], p = K.panel(v, `<span class="tag">الخطوة ${Kit.AR(s)} من ٤</span><h3>${D ? D[0] : 'لمن الرسالة؟ وممّن؟'}</h3>`), r = K.el('div', 'row'); if (s > 1) r.append(P.btn('السابق', 'sm', () => craft(s - 1)));
+  if (D) { const box = K.el('div', 'pk' + (D[1].length > 6 ? ' two' : '')); let pg = 0; const N = innerWidth < 700 && D[1].length > 6 ? 5 : 99, fill = () => { box.replaceChildren(...D[1].slice(pg * N, pg * N + N).map(o => P.btn(Kit.esc(o), '', () => { sel[D[2]] = o; K.SFX.play('pop', .6); craft(s + 1); }))); }; fill(); p.append(box); if (N < 99) r.append(P.btn('سلوكٌ آخر', 'sm', () => { pg = 1 - pg; fill(); })); }
+  else { const inp = (ph, val) => { const q = K.el('input', 'namein'); q.placeholder = ph; q.value = val; q.maxLength = 24; q.setAttribute('aria-label', ph); return q; }, to = inp('اسم الزميل (اختياري)', sel.to), fr = inp('اسمك (اختياري)', sel.from); p.append(to, fr); r.append(P.btn('اقرؤوا الرسالة', 'p big', () => { sel.to = to.value.trim(); sel.from = fr.value.trim(); aloud(); })); }
+  if (r.children.length) p.append(r);
+}
+function aloud() {
+  const v = P.view(''); K.SFX.play('chime', .7); P.w((A, w) => { A.desk(P.wide * .86); P.side(w); A.piece(3); }); const p = K.panel(v, `${sel.to ? `<h3>إلى ${Kit.esc(sel.to)}</h3>` : '<h3>رسالة تقدير</h3>'}<div class="why"><div>${Kit.esc(sel.opener.replace('…', ''))} <b>${Kit.esc(sel.behavior)}</b>. ${Kit.esc(sel.closer)}</div>${sel.from ? `<div>من صديقك: ${Kit.esc(sel.from)}</div>` : ''}</div><p>اقرأها بصوتٍ مسموع وأنت تنظر إلى زميلك</p>`), r = K.el('div', 'row'); r.append(P.btn('السابق', 'sm', () => craft(4)), P.btn('أرسلوها إلى الشجرة', 'p big', send21)); p.append(r);
+}
+function send21() {
+  made++; const v = P.view(''); K.SFX.play('whoosh', .5); P.w((A, w) => { A.all(1.06); P.mid(w); A.send(() => { if (!P.live(v)) return; K.SFX.win(); K.cap(v, 'على شجرة الصف الآن ' + P.cnt(made, 'قلبٌ واحد', 'قلبان', 'قلوب', 'قلباً') + '. انسخ بطاقتك على ورقةٍ وأهدها'); P.bar(v, P.btn('إلى التأمّل', '', () => { P.w(A2 => A2.party()); P.reflect('اللطف والامتنان', ['كيف شعرتَ حين سمعتَ بطاقتك؟ وحين قرأتَ بطاقة زميلك؟', 'لماذا قدّرنا الأفعال ولم نقل «أنت جميل» أو «أنت أذكى من…»؟', 'من سنشكر الليلة في البيت على فعلٍ جميل؟'], home); }), P.btn('بطاقةٌ لزميلٍ آخر', 'p big', () => craft(1, true))); }); });
+}
+
 let K, sel = { opener: null, behavior: null, closer: null, to: '', from: '' }, made = 0;
 
 K = Kit.build({
@@ -78,14 +96,7 @@ K = Kit.build({
     goal: 'نشر اللطف وتقدير السلوك الإيجابي: يبني الطالب بطاقة تقديرٍ لزميله من عباراتٍ كلّها عن السلوك والجهد — لا الشكل ولا المقارنة.',
     tools: 'الشاشة. ويُفضَّل ورقٌ وألوان لينسخ كلُّ طالبٍ بطاقته ويُهديها فعلاً.',
     groups: 'فرديّ أو ثنائيّ أمام الشاشة، والباقون يجهّزون بطاقاتهم الورقية.',
-    steps: [
-      'قدّمي الفكرة: «اليوم نرى أفعال بعضنا الجميلة ونقولها».',
-      'مهم: وزّعي الأسماء بالقرعة كي لا يبقى طالبٌ بلا بطاقة — لا اختياراً حراً.',
-      'يبني الطالب البطاقة: افتتاحية، ثم سلوك، ثم خاتمة، ثم الاسمان.',
-      'تظهر البطاقة الجميلة — يقرأها بصوتٍ مسموع وهو ينظر لزميله.',
-      'ينسخها على ورقةٍ ويزيّنها ويُهديها.',
-      'كرّروا حتى ينال كل طالبٍ بطاقة.',
-    ],
+    steps: ['قدّمي الفكرة: «اليوم نرى أفعال بعضنا الجميلة ونقولها».', 'مهم: وزّعي الأسماء بالقرعة كي لا يبقى طالبٌ بلا بطاقة، لا اختياراً حراً.', 'يبني الطالب البطاقة: بداية، ثم سلوك، ثم خاتمة، ثم الاسمان إن أراد. الأسماء لا تُحفظ.', 'يقرؤها بصوتٍ مسموع وهو ينظر إلى زميله.', '«أرسلوها إلى الشجرة»: تطير البطاقة وتصير قلباً مضيئاً على شجرة الصف.', 'ينسخها على ورقةٍ ويُهديها، وكرّروا حتى ينال كل طالبٍ بطاقة وتمتلئ الشجرة.'],
     time: '١٥ إلى ٢٠ دقيقة ليأخذ الجميع دورهم.',
     script: 'كلُّنا نفعل أشياء جميلة… لكن قليلاً ما نسمع أحداً يقولها لنا! اليوم سنقولها: كلٌّ منّا سيصنع بطاقة تقديرٍ لزميلٍ — عن شيءٍ فعله لا عن شكله. انظروا جيداً في أفعال بعضكم… ستجدون كنوزاً!',
     tips: 'القرعة في توزيع الأسماء هي صمّام الأمان — بلا قرعةٍ يتكرّر المحبوبون ويُنسى الهادئون، وأول المنسيين أحوجهم للبطاقة. وذكّري: نُقدّر الفعل («ساعدتني») لا الصفة («أنت ذكي»).',
@@ -115,7 +126,7 @@ function home() {
     </div>`;
   const go = K.el('div', 'go');
   const b1 = K.el('button', 'btn p big', 'اصنعوا أول بطاقة');
-  b1.onclick = () => { K.SFX.ok(); build(1); };
+  b1.onclick = () => { K.SFX.ok(); K.has3d ? enter() : build(1); };
   const b2 = K.el('button', 'btn big', 'تعليمات المعلّمة');
   b2.onclick = () => K.teacher.open();
   go.append(b1, b2); s.appendChild(go);
