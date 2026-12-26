@@ -5,7 +5,7 @@ python3 tools/lesson-src/build.py [g4]
  q سؤال | *الصحيح | خطأ | … | s سؤال :: جواب | o عنوان :: أ ; ب ; ج | c تصنيف :: أ ; ب
  C فكرة :: شرح | R قاعدة | E مسألة :: خطوة ; خطوة :: جواب | T تنبيه | n إنجليزي للمفردات (كلمة :: word)"""
 import json,os,re,sys,glob
-H=os.path.dirname(os.path.abspath(__file__));O=H+'/../../supabase/_uploads/manual-extracts/lesson-src'
+H=os.path.dirname(os.path.abspath(__file__));O=H+'/../../supabase/_uploads/talib-g4/lesson-src' # مجلد مستقل: رفع manual-extracts كاملاً يستبدل ملفات عامة أحدث
 ST='2026-12-26T00:00:00Z'
 def parse(f):
     L={};cur=None
