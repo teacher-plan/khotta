@@ -81,9 +81,13 @@ const Q=EX.Q,TOTAL=Q.reduce((s,q)=>s+q.m,0),KEY='khx-'+EX.id;
 const fmt=x=>ar(Math.round(x*10)/10);
 let st={i:-1,ans:{},score:{},checked:{}};
 try{const sv=JSON.parse(localStorage.getItem(KEY)||'null');if(sv&&sv.ans)st=sv;}catch(_){}
+// نمط «امتحان تجريبي» (٢٥ ديسمبر): st.mode='sim' يؤجّل التصحيح كله إلى التسليم (st.sub)؛ والنمط المعتاد «تدريب» يصحّح كل سؤال فوراً.
+const sim=()=>st.mode==='sim'&&!st.sub;
+const has=i=>!!(st.ans[i]&&answered(Q[i],st.ans[i]));
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st));}catch(_){}};
 
 // ═════ مؤقّت الوقت الحقيقي للامتحان (يبدأ عند «ابدأ الاختبار» ويُحفظ مع الحل) ═════
+const EXG=(/g(\d+)-/.exec(location.pathname)||[])[1];
 const LIM=(EX.mins||90)*60000;let TI=null;
 const left=()=>st.t0?Math.max(0,LIM-(Date.now()-st.t0)):LIM;
 const clock=ms=>{const t=Math.ceil(ms/1000),h=Math.floor(t/3600),m=Math.floor(t%3600/60),x=t%60;return ar((h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0'));};
@@ -96,43 +100,57 @@ function tick(){
   el.classList.toggle('warn',!st.end&&l<=5*60000);
   el.classList.toggle('done',!!st.end);
   const ck=ms=>'<bdi dir="ltr">'+clock(ms)+'</bdi>';
-  el.querySelector('b').innerHTML=st.end?(l>0?'الوقت المستغرق '+ck(st.end-st.t0):'انتهى الوقت'):ck(l);
+  el.querySelector('b').innerHTML=st.end?(l>0?'استغرقت '+ck(st.end-st.t0):'انتهى الوقت'):ck(l);
   el.querySelector('i').style.width=(l/LIM*100)+'%';
-  if(on&&l<=0){st.end=st.t0+LIM;save();go(Q.length);}
+  if(on&&l<=0){st.end=st.t0+LIM;save();if($('#map'))$('#map').close();sim()?submit():go(Q.length);}
 }
 function startTimer(){if(!st.t0){st.t0=Date.now();save();}if(!TI)TI=setInterval(tick,1000);tick();}
 (function(){const t=document.createElement('div');t.id='timer';t.className='timer';t.hidden=true;t.setAttribute('role','timer');t.setAttribute('aria-live','off');
   t.innerHTML='<span class="ic" aria-hidden="true">⏱</span><b></b><span class="tl">من '+ar(EX.mins||90)+' دقيقة</span><i></i>';
-  const h=document.querySelector('header');h.parentNode.insertBefore(t,h.nextSibling);})();
+  // رأس الصفحة بلون المادة ورسمتها (هوية «حيوي»، ٢٥ ديسمبر): رجوع، ورقم السؤال، والوقت، وشريط التقدّم
+  const h=document.querySelector('header'),m=/g(\d+)-([a-z]+)-/.exec(location.pathname.split('/').pop())||[,'','math'],k=KH.EXK[m[2]]||m[2],br=h.querySelector('.brand');
+  document.documentElement.style.setProperty('--c',KH.color(k));
+  br.className='back';br.href='./#'+(/-s2(-|\.|$)/.test(location.pathname)?'f2/':'')+m[1]+'/'+m[2];br.innerHTML=KH.ic('back');
+  const tt=document.createElement('button'),sm=document.createElement('small');tt.type='button';tt.className='htt';tt.onclick=openMap;sm.textContent=KH.name(k)+(m[1]?' · الصف '+ar(m[1]):'');tt.append(sm,h.querySelector('#meta'));br.after(tt);
+  h.append(t,document.querySelector('.bar'));h.insertAdjacentHTML('beforeend',KH.art(k,'hart'));document.body.prepend(h);})();
 
+// RV: أرقام الأسئلة التي نقصت درجتها، حين يضغط الطالب «راجع أخطاءك»
+let RV=null;
+const FLAG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4h11l-2.5 4L17 12H6"/></svg>';
 function render(){
   const app=$('#app'),dock=$('#dock');tick();
+  document.body.dataset.v=st.i<0?'intro':st.i>=Q.length?'end':'q';
   $('#prog').style.width=(st.i<0?0:st.i>=Q.length?100:(st.i/Q.length*100))+'%';
   if(st.i<0){audFor(null);
-    $('#meta').textContent=ar(TOTAL)+' درجة';
-    const any=Object.keys(st.checked).length;
+    $('#meta').textContent='اختبار الوزارة';
+    const any=st.t0||Object.keys(st.checked).length,M=st.mode==='sim'?'sim':'';
     app.innerHTML=`<section class="sheet intro"><span class="pill">وزارة التربية والتعليم · سلطنة عُمان</span>
       <h1>${EX.h1}</h1><p>${EX.sub}</p>
       <div class="facts"><div><b>${ar(Q.length)}</b><span>مفردة</span></div><div><b>${ar(TOTAL)}</b><span>درجة</span></div><div><b>${ar(EX.mins||90)}</b><span>دقيقة</span></div></div>
-      <p>أجب عن كل سؤال ثم اضغط <b>تحقّق</b>؛ ستعرف درجتك فوراً مع خطوات الحل من نموذج الإجابة. وإن لم تستطع حلّ سؤالٍ (مثل أسئلة الرسم) فاضغط <b>تخطَّ</b> وانتقل إلى الذي يليه.${EX.calc?' يُسمح باستخدام الآلة الحاسبة.':''}</p>${EX.note?`<p class="xnote">${EX.note}</p>`:''}</section>`;
+      ${any?`<p>نمط الحل: <b>${M?'امتحان تجريبي':'تدريب'}</b></p>`:`<div class="modes" role="radiogroup" aria-label="نمط الحل">${[['','تدريب','تعرف درجتك وخطوات الحل بعد كل سؤال.'],['sim','امتحان تجريبي','كقاعة الامتحان: تحلّ بالوقت، ثم تسلّم فتظهر درجتك.']].map(([k,t,d])=>`<button type="button" role="radio" data-md="${k}" aria-checked="${k===M}"><b>${t}</b><span>${d}</span></button>`).join('')}</div>`}${st.last?`<p>نتيجتك السابقة: <b>${fmt(st.last)} من ${ar(TOTAL)}</b></p>`:''}
+      <p>إن لم تستطع حلّ سؤالٍ (مثل أسئلة الرسم) فانتقل إلى الذي يليه.${EX.calc?' يُسمح باستخدام الآلة الحاسبة.':''}</p>${EX.note?`<p class="xnote">${EX.note}</p>`:''}</section>`;
     dock.innerHTML=`<button class="btn" id="go0">${any?'متابعة الاختبار':'ابدأ الاختبار'}</button>${any?'<button class="btn sec" id="rst">من جديد</button>':''}`;
+    document.querySelectorAll('[data-md]').forEach(b=>b.onclick=()=>{st.mode=b.dataset.md;save();document.querySelectorAll('[data-md]').forEach(x=>x.setAttribute('aria-checked',x===b));});
     $('#go0').onclick=()=>{startTimer();go(any?firstOpen():0);};if(any)$('#rst').onclick=resetAll;
     return;}
   audFor(st.i>=0&&st.i<Q.length?Q[st.i]:null);
   if(st.i>=Q.length)return renderEnd();
   const q=Q[st.i],n=st.i+1;
-  $('#meta').textContent=`${ar(n)} / ${ar(Q.length)}`;
-  app.innerHTML=`<section class="sheet" aria-live="polite"><div class="qno"><b>${ar(n)})</b><span>[${ar(q.m)} ${q.m>2?'درجات':q.m==2?'درجتان':'درجة'}]</span></div>
+  $('#meta').textContent=`السؤال ${ar(n)} من ${ar(Q.length)}`;
+  app.innerHTML=`<section class="sheet" aria-live="polite"><div class="qno"><span>${q.m==1?'درجة واحدة':q.m==2?'درجتان':ar(q.m)+(q.m>2?' درجات':' درجة')}</span>${st.sub||st.end?'':`<button type="button" class="flg" id="flg" aria-pressed="${!!(st.fl||{})[st.i]}">${FLAG}<span>أرجع إليه</span></button>`}</div>
     <div class="stem"${EN?' dir="ltr" lang="en"':''}>${q.t}</div>${q.f||''}<div id="ans"${EN?' dir="ltr" lang="en"':''}>${body(q)}</div><div class="fb" id="fb"></div></section>`;
   bind(q);
   if(st.checked[st.i])showFb(q);
-  mathify($('#app'));
+  mathify($('#app'));fit();zoomable();
+  if($('#flg'))$('#flg').onclick=e=>{const f=st.fl=st.fl||{};f[st.i]?delete f[st.i]:f[st.i]=1;save();e.currentTarget.setAttribute('aria-pressed',!!f[st.i]);};
   // «تخطَّ» (١٩ ديسمبر): لا يُجبَر الطالب على الإجابة قبل الانتقال (أسئلة الرسم مثلاً لا تُحلّ في الصفحة)؛ السؤال المتخطّى درجته صفر ويظهر في النتيجة.
-  dock.innerHTML=`<button class="btn sec" id="prev">السابق</button>`+(st.checked[st.i]?`<button class="btn" id="next">${st.i==Q.length-1?'النتيجة':'التالي'}</button>`:`<button class="btn sec" id="skip">${st.i==Q.length-1?'النتيجة':'تخطَّ'}</button><button class="btn" id="chk">تحقّق</button>`);
+  const last=st.i===Q.length-1;
+  dock.innerHTML=`<button class="btn sec" id="prev">السابق</button>`+(sim()?`<button class="btn" id="nx">${last?'راجع وسلّم':'التالي'}</button>`:st.checked[st.i]?`<button class="btn" id="next">${RV?(RV.some(x=>x>st.i)?'الخطأ التالي':'النتيجة'):st.i==Q.length-1?'النتيجة':'التالي'}</button>`:`<button class="btn sec" id="skip">${st.i==Q.length-1?'النتيجة':'تخطَّ'}</button><button class="btn" id="chk">تحقّق</button>`);
   $('#prev').onclick=()=>go(st.i-1);
-  if($('#next'))$('#next').onclick=()=>go(st.i+1);
+  if($('#next'))$('#next').onclick=()=>go(RV?RV.find(x=>x>st.i)??Q.length:st.i+1);
   if($('#skip'))$('#skip').onclick=()=>go(st.i+1);
   if($('#chk'))$('#chk').onclick=check;
+  if($('#nx'))$('#nx').onclick=()=>last?openMap():go(st.i+1);
 }
 function inp(id,neg,val){return `${neg?`<button class="neg" type="button" data-neg="${id}" aria-pressed="${String(val||'').startsWith('-')}" aria-label="سالب">−</button>`:''}<input class="in" id="${id}" inputmode="decimal" autocomplete="off" value="${esc(ar(String(val||'').replace(/^-/,'')))}">`}
 const chipsRow=(key,vals,sel,lab)=>`<div class="chips">${vals.map(v=>`<button class="chip" data-c="${key}" data-v="${v}" aria-pressed="${(sel||[]).includes(v)}">${lab?lab[v]:ar(v)}</button>`).join('')}</div>`;
@@ -222,6 +240,11 @@ function answered(q,a){
   if(q.k==='txt')return q.p.every((p,j)=>String(a['t'+j]||'').trim());
   if(q.k==='wr')return String(a.w0||'').trim().length>0;
 }
+// الشاشات الصغيرة: خيارٌ أعرض من عموده يجعل الخيارات عموداً واحداً، والمعادلة الأطول من الشاشة تلتفّ
+function fit(){
+  document.querySelectorAll('.opts:not(.one)').forEach(o=>{if([...o.children].some(b=>b.scrollWidth>b.clientWidth+1))o.classList.add('one');});
+  document.querySelectorAll('#app .math').forEach(m=>{if(m.getBoundingClientRect().width>$('#app').clientWidth)m.style.whiteSpace='normal';});
+}
 function check(){
   const q=Q[st.i],a=st.ans[st.i]||{};
   if(!answered(q,a)){const b=$('#chk');b.textContent='أجب أولاً';setTimeout(()=>{if($('#chk'))$('#chk').textContent='تحقّق'},1300);return;}
@@ -248,29 +271,70 @@ function showFb(q){
     extra=`<p style="margin:0 0 6px">عدد كلماتك: <bdi dir="ltr">${n}</bdi>${q.min&&n<q.min?` <b style="color:var(--warn)">(أقل من ${ar(q.min)} كلمة)</b>`:''}</p>${q.tips?`<b>تأكّد أن كتابتك فيها:</b><ul class="en-l" dir="ltr">${q.tips.map(t=>`<li>${t}</li>`).join('')}</ul>`:''}${q.model?`<div class="mdl"><b>نموذج إرشادي (من إعداد خُطّة، وليس الإجابة الوحيدة):</b><p dir="ltr" lang="en" class="en-p">${q.model}</p></div>`:''}<b>سلّم التصحيح الرسمي: اختر الدرجة التي تستحقها كتابتك</b><div class="rub">${q.rub.map(([b,t])=>`<button data-band="${b}" aria-pressed="${a.band===b}"><span class="bn">${ar(b)}</span><span dir="ltr" lang="en">${t}</span></button>`).join('')}</div>`;}
   if(q.tr)extra+=`<details class="trs"${q.k==='yn'||q.k==='mc'?' open':''}><summary>نص الاستماع</summary><div dir="ltr" lang="en">${q.tr}</div></details>`;
   fb.className='fb show '+cls;
-  fb.innerHTML=`<h4>${title} · ${fmt(sc)} من ${ar(q.m)}</h4>${extra}${q.s&&q.s.length?`<b>${q.k==='txt'?'ملاحظات التصحيح':'خطوات الحل'}:</b><ol>${q.s.map(x=>`<li${EN?' dir="auto"':''}>${x}</li>`).join('')}</ol>`:''}${q.per?`<p style="margin:6px 0 0;font-size:16px;color:var(--ink2)">توزيع الدرجة: ${q.per}</p>`:''}`;
+  // الرفيق يظهر بعد التحقّق فقط، وحين تنقص الدرجة
+  fb.innerHTML=`${!pend&&cls!=='good'?KH.img('think','',EXG):''}<h4>${title}</h4><small>درجتك: ${fmt(sc)} من ${ar(q.m)}</small>${extra}${q.s&&q.s.length?`<b>${q.k==='txt'?'ملاحظات التصحيح':'خطوات الحل'}:</b><ol>${q.s.map(x=>`<li${EN?' dir="auto"':''}>${x}</li>`).join('')}</ol>`:''}${q.per?`<p style="margin:6px 0 0;font-size:16px;color:var(--ink2)">توزيع الدرجة: ${q.per}</p>`:''}`;
   fb.querySelectorAll('[data-band]').forEach(b=>b.onclick=()=>{const A2=st.ans[st.i]=st.ans[st.i]||{};A2.band=+b.dataset.band;st.score[st.i]=grade(q,A2)[0];save();render();});
   fb.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{const A2=st.ans[st.i]=st.ans[st.i]||{};A2['g'+b.dataset.g]=+b.dataset.v;st.score[st.i]=grade(q,A2)[0];save();render();});
 }
-function firstOpen(){for(let i=0;i<Q.length;i++)if(!st.checked[i])return i;return Q.length}
+// خريطة الأسئلة: تُفتح بالضغط على رقم السؤال، ومنها يُسلَّم الامتحان التجريبي
+function openMap(){
+  if(st.i<0||st.i>=Q.length)return;
+  const S=sim(),fl=st.fl||{},no=Q.filter((q,i)=>!has(i)).length,d=document.createElement('dialog');d.id='map';d.className='map';d.setAttribute('aria-labelledby','map-t');
+  const cls=i=>st.checked[i]?(pending(i)?'w':st.score[i]>=Q[i].m?'g':st.score[i]>0?'p':'n'):has(i)?'a':'';
+  const nm={g:'صحيح',p:'بعض الدرجة',n:'يحتاج مراجعة',w:'بانتظار تقييمك',a:'أجبت عنه','':'لم يُجب'};
+  d.innerHTML=`<div class="mh"><h2 id="map-t">الأسئلة</h2><button type="button" class="mx0" aria-label="إغلاق">×</button></div>
+    <p>${S?(no?`بقي ${cnt(no)} بلا إجابة.`:'أجبت عن كل الأسئلة.'):'اضغط رقم السؤال لتنتقل إليه.'}</p>
+    <div class="rv">${Q.map((q,i)=>`<button type="button" class="${cls(i)}${fl[i]?' f':''}${i===st.i?' cur':''}" data-go="${i}" aria-label="السؤال ${ar(i+1)}، ${nm[cls(i)]}${fl[i]?'، معلَّم للرجوع إليه':''}"${i===st.i?' aria-current="true"':''}>${ar(i+1)}${fl[i]?FLAG:''}</button>`).join('')}</div>
+    <div class="ma">${S?'<button type="button" class="btn" id="sbm">سلّم الإجابات</button>':'<button type="button" class="btn sec" id="sbm">اعرض النتيجة</button>'}</div>`;
+  document.body.append(d);d.onclose=()=>d.remove();d.onclick=e=>{if(e.target===d)d.close();};
+  d.querySelector('.mx0').onclick=()=>d.close();
+  d.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{d.close();RV=null;go(+b.dataset.go);});
+  d.querySelector('#sbm').onclick=()=>{d.close();S?submit():go(Q.length);};
+  d.showModal();(d.querySelector('.cur')||d).focus();
+}
+const cnt=n=>n===1?'سؤال واحد':n===2?'سؤالان':ar(n)+(n<11?' أسئلة':' سؤالاً');
+// الأسئلة المقالية: درجتها من مقارنة الطالب بالإجابة النموذجية، فهي معلّقة حتى يقيّمها
+const pending=i=>{const q=Q[i];if(!st.checked[i])return false;const d=grade(q,st.ans[i])[1];return (q.k==='txt'&&d.tx.includes(null))||(q.k==='wr'&&!d.wr);};
+function submit(){
+  Q.forEach((q,i)=>{if(has(i)){st.checked[i]=1;st.score[i]=grade(q,st.ans[i])[0];}});
+  st.sub=1;st.end=st.end||Math.min(Date.now(),st.t0+LIM);save();go(Q.length);
+}
+// تكبير صور السؤال ورسومه بالضغط عليها
+function zoomable(){
+  document.querySelectorAll('#app .stem~.fig,#app .stem .fig,#app .stem img:not(.ay),#app .sheet>img').forEach(f=>{if(f.closest('button,a')||f.querySelector('button,input'))return;
+    f.classList.add('zm');f.tabIndex=0;f.setAttribute('role','button');if(!f.getAttribute('aria-label'))f.setAttribute('aria-label',(f.alt?f.alt+'، ':'')+'اضغط للتكبير');
+    f.onclick=()=>zoom(f);f.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();zoom(f);}};});
+}
+function zoom(f){
+  const d=document.createElement('dialog');d.className='zoom';d.setAttribute('aria-label','الصورة مكبّرة');const c=f.cloneNode(true);c.removeAttribute('tabindex');c.removeAttribute('role');c.removeAttribute('style');c.className='';
+  const w=document.createElement('div');w.className='zw';w.append(c);d.append(w);d.insertAdjacentHTML('beforeend','<div class="za"><button type="button" class="btn sec" data-z="1">تكبير أكثر</button><button type="button" class="btn" data-z="0">رجوع إلى السؤال</button></div>');
+  document.body.append(d);d.onclose=()=>d.remove();
+  d.querySelector('[data-z="0"]').onclick=()=>d.close();
+  d.querySelector('[data-z="1"]').onclick=e=>{const on=d.classList.toggle('x2');e.currentTarget.textContent=on?'تصغير':'تكبير أكثر';if(on){w.scrollLeft=(w.scrollWidth-w.clientWidth)/-2;}};
+  d.showModal();
+}
+function firstOpen(){if(sim()){const k=Q.findIndex((q,i)=>!has(i));return k<0?Q.length-1:k;}for(let i=0;i<Q.length;i++)if(!st.checked[i])return i;return Q.length}
 function go(i){st.i=Math.max(-1,Math.min(Q.length,i));save();render();window.scrollTo({top:0,behavior:'smooth'});}
-function resetAll(){st={i:-1,ans:{},score:{},checked:{}};save();render();}
+function resetAll(){const d=Object.keys(st.checked).length,last=d?Q.reduce((s,q,i)=>s+(st.score[i]||0),0):st.last;st={i:-1,ans:{},score:{},checked:{},mode:st.mode||''};if(last)st.last=last;save();render();}
 if(st.t0&&!st.end)startTimer();
 function renderEnd(){
   if(st.t0&&!st.end){st.end=Math.min(Date.now(),st.t0+LIM);save();}tick();
   $('#meta').textContent='النتيجة';
   const tot=Q.reduce((s,q,i)=>s+(st.score[i]||0),0),done=Object.keys(st.checked).length,pct=tot/TOTAL;
-  const msg=pct>=.9?'ممتاز! أداء يستحق الفخر.':pct>=.75?'جيد جداً، راجع الأسئلة الملوّنة لتصل إلى الدرجة الكاملة.':pct>=.5?'جيد، وتستطيع أفضل. راجع خطوات حل الأسئلة الحمراء.':'لا بأس، ابدأ بمراجعة خطوات الحل لكل سؤال ثم أعد المحاولة.';
-  $('#app').innerHTML=`<section class="sheet score"><div class="qno" style="justify-content:center"><b>نتيجتك</b></div>
-    <div class="big">${fmt(tot)} <small>/ ${ar(TOTAL)}</small></div><p style="font-family:Harmattan;font-size:22px;margin:4px 0 0">${msg}</p>
-    ${done<Q.length?`<p style="color:var(--warn);font-weight:700">لم تتحقّق من ${ar(Q.length-done)} ${Q.length-done>2?'أسئلة':'سؤال'} بعد.</p>`:''}
-    <div class="rv">${Q.map((q,i)=>{const s=st.score[i],c=!st.checked[i]?'':s>=q.m?'g':s>0?'p':'n';return `<button class="${c}" data-go="${i}" aria-label="السؤال ${i+1}">${ar(i+1)}<small>${st.checked[i]?fmt(s)+'/'+ar(q.m):'—'}</small></button>`}).join('')}</div></section>`;
+  const lost=Q.map((q,i)=>i).filter(i=>st.checked[i]&&(st.score[i]||0)<Q[i].m),wait=lost.filter(pending);RV=null;
+  const msg=pct>=.95?'ممتاز، أتقنت هذا الاختبار':pct>=.75?'أحسنت، أنت قريب من الدرجة الكاملة':pct>=.5?'عمل جيد، ومراجعة أخطائك ترفع درجتك':'بداية تتعلّم منها، راجع الحلول ثم أعد المحاولة',b=KH.img(pct>=.5?'cheer':'show','rbud',EXG);
+  $('#app').innerHTML=`<section class="score"><div class="scw"><div class="ring"><svg viewBox="0 0 220 150" aria-hidden="true"><path d="M30 84C22 34 78 10 128 16s78 38 66 78-64 48-110 40S28 104 40 62"/></svg><div class="big">${fmt(tot)}</div><small>من ${ar(TOTAL)}</small></div>${b}</div><h1>${msg}</h1></section>
+    <section class="sheet"><h2>أسئلتك</h2>${wait.length?`<p class="wt"><b>درجتك لم تكتمل:</b> ${cnt(wait.length)} من الأسئلة المقالية. قارن إجابتك بالنموذجية لتُحسب.</p>`:''}${done<Q.length?`<p>بقي ${cnt(Q.length-done)} بلا إجابة.</p>`:''}
+    <div class="rv">${Q.map((q,i)=>{const s=st.score[i],c=!st.checked[i]?'':pending(i)?'w':s>=q.m?'g':s>0?'p':'n';return `<button class="${c}" data-go="${i}" aria-label="السؤال ${ar(i+1)}، ${!c?'لم يُجب':fmt(s)+' من '+ar(q.m)}">${ar(i+1)}<small>${c==='w'?'؟':c?fmt(s)+'/'+ar(q.m):'—'}</small></button>`}).join('')}</div>
+    <div class="lgd"><span class="g">صحيح</span><span class="p">بعض الدرجة</span><span class="n">يحتاج مراجعة</span></div></section>`;
   document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(+b.dataset.go));
-  $('#dock').innerHTML=`<button class="btn" id="rst">أعد الاختبار</button>${done<Q.length?`<button class="btn sec" id="cont">أكمل</button>`:''}`;
-  $('#rst').onclick=resetAll;if($('#cont'))$('#cont').onclick=()=>go(firstOpen());
+  const cont=done<Q.length;
+  $('#dock').innerHTML=(lost.length?`<button class="btn" id="rvw">راجع أخطاءك</button>`:'')+(cont?`<button class="btn${lost.length?' sec':''}" id="cont">أكمل</button>`:'')+(lost.length&&cont?'':`<button class="btn${lost.length||cont?' sec':''}" id="rst">أعد الاختبار</button>`);
+  if($('#rst'))$('#rst').onclick=resetAll;if($('#cont'))$('#cont').onclick=()=>go(firstOpen());
+  if($('#rvw'))$('#rvw').onclick=()=>{RV=lost;go(lost[0]);};
 }
 // للاختبار الآلي
-window.__khx={get st(){return st},Q,TOTAL};
+window.__khx={get st(){return st},Q,TOTAL,submit};
 render();
 if(window.khPV)window.khPV('talib-exam:'+EX.id);
 })();
