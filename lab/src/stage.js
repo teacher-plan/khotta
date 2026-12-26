@@ -9,6 +9,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { materials, M } from './models.js';
 import { room } from './room.js';
+import { TH, ID } from './theme.js';
 export { T, M };
 export const $ = i => document.getElementById(i), D = Math.PI / 180, ar = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]).replace('.', '٫').replace('-', '−');
 export const small = Math.min(innerWidth, innerHeight) < 600, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), v3 = (x, y, z) => new T.Vector3(x, y, z);
@@ -23,9 +24,9 @@ export function stage(E) {
   Object.assign(renderer, { toneMapping: T.ACESFilmicToneMapping, toneMappingExposure: 1.12 }); Object.assign(renderer.shadowMap, { enabled: true, type: T.PCFShadowMap, autoUpdate: false });
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(38, 1, .05, 900), ctl = new OrbitControls(cam, $('gl')); Object.assign(ctl, { enableDamping: true, dampingFactor: .08, enablePan: false, minPolarAngle: .2, maxPolarAngle: 1.45, minDistance: 4 });
   const pm = new T.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .2;
-  materials(); M.walnut2 = std(0x4a2c1a, .6);
+  materials(); M.walnut2 = std(TH.trim, .6);
   const hemi = new T.HemisphereLight(0x9ebcff, 0x2a1a10, .26), moon = new T.DirectionalLight(0x9fc0ff, 1.25), lamp = new T.SpotLight(0xffd9a0, 0, 0, .85, .9, 0);
-  if (E.world === 'lab') { scene.background = new T.Color(0x0a1118); scene.fog = new T.Fog(0x0a1118, 26, 60); const n0 = scene.children.length; E.cull = room(scene); E.room = scene.children.slice(n0); scene.add(hemi, moon, moon.target, lamp, lamp.target); lamp.position.set(2, 15, 6); moon.position.set(-8, 13, 1.5); moon.castShadow = true; moon.shadow.mapSize.setScalar(small ? 1024 : 2048); Object.assign(moon.shadow.camera, { left: -11, right: 11, top: 9, bottom: -9, near: 1, far: 34 }); Object.assign(moon.shadow, { bias: -.0006, normalBias: .02, radius: 4 }); }
+  if (E.world === 'lab') { scene.background = new T.Color(TH.bg); scene.fog = new T.Fog(TH.bg, ID ? 60 : 26, ID ? 170 : 60); const n0 = scene.children.length; E.cull = room(scene); E.room = scene.children.slice(n0); scene.add(hemi, moon, moon.target, lamp, lamp.target); lamp.position.set(2, 15, 6); moon.position.set(-8, 13, 1.5); moon.castShadow = true; moon.shadow.mapSize.setScalar(small ? 1024 : 2048); Object.assign(moon.shadow.camera, { left: -11, right: 11, top: 9, bottom: -9, near: 1, far: 34 }); Object.assign(moon.shadow, { bias: -.0006, normalBias: .02, radius: 4 }); }
   const comp = new EffectComposer(renderer, new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: small ? 2 : 4 })), bloom = new UnrealBloomPass(new T.Vector2(4, 4), .42, .6, .95); comp.addPass(new RenderPass(scene, cam)); comp.addPass(bloom); comp.addPass(new OutputPass());
   const S = { scene, cam, ctl, renderer, bloom, hemi, moon, t: 0, light: false, st: {}, labels: [], grabs: [], ticks: [], root: new T.Group() }; scene.add(S.root);
 
@@ -76,11 +77,11 @@ export function stage(E) {
   ['pointerup', 'pointercancel'].forEach(k => cv.addEventListener(k, e => { if (hold && hold.id === e.pointerId) { const h = hold.h; hold = null; ctl.enabled = !S.looking; if (h?.up) { h.up(); S.update(); } } }));
   addEventListener('keydown', e => { if (e.key === 'Escape' && S.looking) { S.looking.b.click(); return; } const h = S.grabs.find(g => g.key && vis(g.o)), d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (h && d && e.target.tagName !== 'INPUT') { e.preventDefault(); h.key(...d); S.update(); } });
 
-  S.lampOn = v => { S.light = v; $('lamp').setAttribute('aria-pressed', v); const u = E.unit ? .5 : 1; hemi.intensity = v ? 1.4 * u : .26; lamp.intensity = v ? 2.6 * u : 0; scene.environmentIntensity = v ? .7 * u : .2; moon.intensity = v ? .5 : 1.25; if (E.unit) bloom.threshold = v ? 1.05 : .95; }; $('lamp').hidden = E.world !== 'lab'; $('lamp').onclick = () => { S.lampOn(!S.light); S.update(); };
+  S.lampOn = v => { S.light = v; $('lamp').setAttribute('aria-pressed', v); const u = E.unit ? .5 : 1; hemi.intensity = v ? 1.4 * u : .26; lamp.intensity = v ? 2.6 * u : 0; scene.environmentIntensity = v ? .7 * u : .2; moon.intensity = v ? .5 : 1.25; if (E.unit) bloom.threshold = v ? 1.05 : .95; if (ID && E.world === 'lab') { const [a, b, c, d] = v ? TH.on : TH.off; hemi.color.setHex(ID === 'a' ? 0xffffff : 0xfff0dc); hemi.groundColor.setHex(ID === 'a' ? 0xb9b2a4 : 0x9a6a48); hemi.intensity = a; lamp.intensity = b; scene.environmentIntensity = c; moon.color.setHex(ID === 'a' ? 0xfff6e6 : 0xffc98a); moon.intensity = d; bloom.strength = .1; bloom.threshold = 1.6; renderer.toneMappingExposure = TH.exp; } }; $('lamp').hidden = E.world !== 'lab'; $('lamp').onclick = () => { S.lampOn(!S.light); S.update(); };
   $('full').onclick = () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => { }); };
   S.lampOn(!!E.bright);
   /* مغادرة الغرفة: تبقى الطاولة وحدها في مكانٍ آخر */
-  S.leave = (v, sky = 0x04060c) => { E.room.forEach((o, i) => { if (i) o.visible = !v; }); E.gone = v; scene.background.setHex(v ? sky : 0x0a1118); scene.fog.color.setHex(v ? sky : 0x0a1118); scene.fog.near = v ? 60 : 26; scene.fog.far = v ? 170 : 60; };
+  S.leave = (v, sky = 0x04060c) => { E.room.forEach((o, i) => { if (i) o.visible = !v; }); E.gone = v; scene.background.setHex(v ? sky : TH.bg); scene.fog.color.setHex(v ? sky : TH.bg); scene.fog.near = v || ID ? 60 : 26; scene.fog.far = v || ID ? 170 : 60; };
   const X = S.X = E.build(S), init = () => { if (S.looking) S.look(S.looking.o, S.looking.b); Object.keys(S.st).forEach(k => delete S.st[k]); Object.assign(S.st, X.init()); X.reset?.(); }; $('reset').onclick = () => { init(); fl = 0; S.update(); S.home(); };
   $('hint').textContent = E.hint; init(); showM();
   /* الدوران وتكييف الجودة */

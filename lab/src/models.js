@@ -1,3 +1,4 @@
+import { TH } from './theme.js';
 import * as T from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -12,7 +13,7 @@ export function wood(base, planks, w = 1024, h = 1024) { return canvas(w, h, g =
     if (planks > 1) { g.fillStyle = 'rgba(8,3,0,.75)'; g.fillRect(0, p * ph, w, 3); g.fillStyle = 'rgba(255,200,140,.10)'; g.fillRect(0, p * ph + 3, w, 2); } } }); }
 const std = (c, r, m = 0, o = {}) => new T.MeshStandardMaterial({ color: c, roughness: r, metalness: m, ...o });
 export const M = {};
-export function materials() { const w = wood([112, 66, 36], 1, 512, 256);
+export function materials() { const w = wood(TH.wood, 1, 512, 256);
   Object.assign(M, { brass: std(0xc9973f, .24, 1), dark: std(0x1d2224, .42, .85), steel: std(0xb9c4c8, .2, 1), black: std(0x0b0d0e, .6, .3), walnut: std(0xffffff, .5, 0, { map: w }), sail: std(0xf0e6cf, .85, 0, { side: T.DoubleSide }), hull: std(0x7a4522, .55, 0, { side: T.DoubleSide }), white: std(0xf6f1ea, .18) }); }
 const mesh = (g, m, p, s = true) => { const o = new T.Mesh(g, m); o.castShadow = s; o.receiveShadow = true; p.add(o); return o; };
 const lathe = (p, n = 56) => new T.LatheGeometry(p.map(q => new T.Vector2(...q)), n);
