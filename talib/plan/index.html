@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@500;600;700;800&display=swap">
-<script src="../kh.js?v=2"></script>
+<script src="../kh.js?v=3"></script>
 <link rel="stylesheet" href="../learn/learn.css?v=1">
 <style>
 .next{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(132px,1fr);gap:10px;overflow-x:auto;padding:2px 0 6px;margin-bottom:4px}
@@ -126,7 +126,7 @@ function setup(){
   if(G<5){hdr({h:'خطّتي',p:'خطّة الاستعداد تبدأ من الصف الخامس.'});$('app').innerHTML=`<div class="note">صفّك بلا امتحانات نهائية. <a href="${KH.BASE}play/">العب وتعلّم</a> بدلاً منها.</div>`;return;}
   hdr({h:'خطّتي'});
   try{
-    const [c,x]=await Promise.all([fetch(API,{method:'POST',headers:{'Content-Type':'application/json',apikey:ANON,Authorization:'Bearer '+ANON},body:JSON.stringify({action:'catalog',grade:G})}).then(r=>{if(!r.ok)throw 0;return r.json();}),fetch(KH.BASE+'exams/index.html').then(r=>r.text()).catch(()=>'')]);
+    const [c,x]=await Promise.all([fetch(API,{method:'POST',headers:{'Content-Type':'application/json',apikey:ANON,Authorization:'Bearer '+ANON},body:JSON.stringify({action:'catalog',grade:G})}).then(r=>{if(!r.ok)throw 0;return r.json();}).then(j=>{ls.set('talib_cat',JSON.stringify({g:G,s:j.subjects||{}}));return j;}).catch(e=>{const c=ls.j('talib_cat',{});if(c.g===G)return {subjects:c.s};throw e;}),fetch(KH.BASE+'exams/index.html').then(r=>r.text()).catch(()=>'')]);
     TREE=c.subjects||{};
     EX=[...new DOMParser().parseFromString(x,'text/html').querySelectorAll('a.ex')].map(a=>{const h=a.getAttribute('href'),m=/^g(\d+)-([a-z]+)-(\d+)-s(\d)/.exec(h);return m&&+m[1]===G&&{h,s:m[2],f:+m[4],t:'اختبار '+m[3]+'/'+(+m[3]+1)+(/-pm$/.test(h)?' (الفترة المسائية)':/-am$/.test(h)?' (الفترة الصباحية)':'')};}).filter(Boolean);
   }catch(_){$('app').innerHTML='<div class="note">تعذّر جلب دروس صفّك. تحقّق من الإنترنت.</div>';dock('<button class="btn" onclick="location.reload()">حاول مرة أخرى</button>');return;}

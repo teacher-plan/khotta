@@ -13,7 +13,7 @@ const get=k=>{try{return localStorage.getItem(k);}catch(_){return null;}},set=(k
 const key=n=>{const m=RX.find(r=>r[0].test(n||''));return m?m[1]:'love';};
 const art=(k,c)=>`<svg class="${c||'kart'}" viewBox="0 0 100 100" aria-hidden="true">${(ART[k]||ART.love)[1]}</svg>`;
 const color=k=>(ART[k]||ART.love)[0];
-const I={home:'M4 11l8-7 8 7v9H4z',exam:'M6 3h9l4 4v14H6zM9 12l2 2 4-4M9 18h6',ask:'M4 5h16v11h-8l-4 4v-4H4zM8 10.5h8',go:'M15 6l-6 6 6 6',back:'M9 6l6 6-6 6',moon:'M20 14A8 8 0 1 1 10 4a7 7 0 0 0 10 10z',sun:'M12 8a4 4 0 1 1 0 8a4 4 0 1 1 0-8M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5',play:'M16 5L5 12l11 7z',plan:'M4 6h16v14H4zM4 10.5h16M8.5 3.5v4M15.5 3.5v4M8.5 15l2.3 2.2 4.7-4.4',game:'M7.5 8h9a5 5 0 0 1 4.8 6.4l-.6 2a2.2 2.2 0 0 1-3.7.9L15 15.5H9l-2 1.8a2.2 2.2 0 0 1-3.7-.9l-.6-2A5 5 0 0 1 7.5 8zM8 10.5v3M6.5 12h3M16 11.9v.2',sum:'M6 3h12v18H6zM9 8h6M9 12h6M9 16h3.5',print:'M7 9V4h10v5M7 17H4V9h16v8h-3M7 14h10v6H7z',snd:'M4 10v4h4l5 4V6L8 10zM16.5 9.5a4 4 0 0 1 0 5',mute:'M4 10v4h4l5 4V6L8 10zM17 10l4 4M21 10l-4 4',cam:'M4 8h3l2-3h6l2 3h3v11H4zM12 10a3.5 3.5 0 1 1 0 7a3.5 3.5 0 1 1 0-7'};
+const I={home:'M4 11l8-7 8 7v9H4z',exam:'M6 3h9l4 4v14H6zM9 12l2 2 4-4M9 18h6',ask:'M4 5h16v11h-8l-4 4v-4H4zM8 10.5h8',go:'M15 6l-6 6 6 6',back:'M9 6l6 6-6 6',moon:'M20 14A8 8 0 1 1 10 4a7 7 0 0 0 10 10z',sun:'M12 8a4 4 0 1 1 0 8a4 4 0 1 1 0-8M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5',play:'M16 5L5 12l11 7z',plan:'M4 6h16v14H4zM4 10.5h16M8.5 3.5v4M15.5 3.5v4M8.5 15l2.3 2.2 4.7-4.4',game:'M7.5 8h9a5 5 0 0 1 4.8 6.4l-.6 2a2.2 2.2 0 0 1-3.7.9L15 15.5H9l-2 1.8a2.2 2.2 0 0 1-3.7-.9l-.6-2A5 5 0 0 1 7.5 8zM8 10.5v3M6.5 12h3M16 11.9v.2',sum:'M6 3h12v18H6zM9 8h6M9 12h6M9 16h3.5',print:'M7 9V4h10v5M7 17H4V9h16v8h-3M7 14h10v6H7z',snd:'M4 10v4h4l5 4V6L8 10zM16.5 9.5a4 4 0 0 1 0 5',mute:'M4 10v4h4l5 4V6L8 10zM17 10l4 4M21 10l-4 4',share:'M12 15V4M8 7.5L12 3.5l4 4M7 11H5v9.5h14V11h-2',plus:'M5 4h14v16H5zM12 8.5v7M8.5 12h7',dots:'M12 4.6a.7.7 0 1 0 .01 0M12 11.3a.7.7 0 1 0 .01 0M12 18a.7.7 0 1 0 .01 0',check:'M5 12.5l4.5 4.5L19 7.5',phone:'M7.5 3h9v18h-9zM11 18h2M12 7v6M9.7 11l2.3 2.3 2.3-2.3',save:'M12 4v10M8 10.5l4 4 4-4M5 19.5h14',cam:'M4 8h3l2-3h6l2 3h3v11H4zM12 10a3.5 3.5 0 1 1 0 7a3.5 3.5 0 1 1 0-7'};
 const ic=k=>`<svg class="ki" viewBox="0 0 24 24" aria-hidden="true"><path d="${I[k]}"/></svg>`;
 const LOGO='<svg class="klg" viewBox="0 0 64 64" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="18" fill="#12315C"/><path d="M12 48c8-4 13 4 21 0s11 1 19-3" stroke="#FFC53D" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M41 11l11 10-18 20-13 4 3-14z" fill="#fff"/><path d="M41 11l11 10-6 6.5-11-10z" fill="#FF7A2F"/></svg>';
 
@@ -63,6 +63,38 @@ function tabs(on){
   document.body.appendChild(n);return n;
 }
 
+/* ── التطبيق: أيقونة على الهاتف، وحفظ الصف كاملاً للعمل بلا إنترنت (sw.js) ── */
+let ask=null;const appCbs=[];
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;appCbs.forEach(f=>f());});
+addEventListener('appinstalled',()=>{ask=null;set('talib_app','done');appCbs.forEach(f=>f());});
+const h1=document.head;for(const [r,h] of [['manifest','manifest.json'],['apple-touch-icon','app/apple-180.png'],['icon','app/icon-192.png']])if(!h1.querySelector(`link[rel="${r}"]`)){const l=document.createElement('link');l.rel=r;l.href=BASE+h;h1.appendChild(l);}
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))addEventListener('load',()=>navigator.serviceWorker.register(BASE+'sw.js',{scope:BASE}).catch(()=>{}));
+const UA=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(UA)||(/Macintosh/.test(UA)&&navigator.maxTouchPoints>1);
+const isApp=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+async function install(){
+  if(ask){const a=ask;ask=null;a.prompt();const r=await a.userChoice.catch(()=>({}));if(r.outcome==='accepted')set('talib_app','done');appCbs.forEach(f=>f());return;}
+  const st=ios?[['share','اضغط زر المشاركة','في شريط متصفّح سفاري'],['plus','اختر «إضافة إلى الشاشة الرئيسية»','مرّر القائمة إلى أسفل إن لم تظهر'],['check','اضغط «إضافة»','ثم افتح الأيقونة واختر صفّك']]
+    :[['dots','افتح قائمة المتصفّح','النقاط الثلاث في أعلى الشاشة'],['plus','اختر «تثبيت التطبيق»','أو «إضافة إلى الشاشة الرئيسية»'],['check','أكّد التثبيت','وتظهر الأيقونة بين تطبيقاتك']];
+  const d=layer(`<div class="ktop"><img class="kapi" src="${BASE}app/icon-192.png" alt=""><h1>ثبّت خُطّة الطالب</h1><p>ثلاث خطوات فقط.</p></div><ol class="kst">${st.map(([i,a,b],n)=>`<li>${ic(i)}<span><b>${a}</b><small>${b}</small></span></li>`).join('')}</ol><p class="kno">فتحت الرابط من واتساب ولم تجد الخيار؟ افتحه في ${ios?'سفاري':'كروم'} أولاً.</p><div class="kact"><button type="button" class="kb1">فهمت</button></div>`,'خطوات التثبيت');
+  d.querySelector('button').onclick=()=>d.done();
+}
+// الحفظ يمرّ على sw.js: كل طلبٍ ناجح يُحفظ هناك، فالنجاح هنا يعني أنه محفوظ
+const jget=async u=>{const r=await fetch(BASE+u);if(!r.ok)throw 0;return r.json();};
+async function need(g){const [o,l]=await Promise.all([jget('offline.json'),jget('learn/index.json')]),e=o[g]||{b:0,f:[]},m=l.filter(x=>x.g===+g);
+  return {f:[...e.f,...m.map(x=>'learn/'+x.id+'.json')],b:e.b+m.length*6000,x:e.f.filter(x=>/\.html$/.test(x)).length,l:m.length};}
+async function saveGrade(g,tick){
+  if(!('serviceWorker' in navigator))throw 0;
+  await navigator.serviceWorker.ready;
+  if(!navigator.serviceWorker.controller)await new Promise((ok,no)=>{navigator.serviceWorker.addEventListener('controllerchange',ok,{once:true});setTimeout(no,8000);});
+  const N=await need(g),q=N.f.slice();let n=0,bad=0;
+  if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+  const go=async()=>{while(q.length&&bad<4){const u=q.shift();try{const r=await fetch(BASE+u);if(!r.ok)throw 0;await r.arrayBuffer();}catch(_){bad++;}tick(++n/N.f.length);}};
+  await Promise.all([go(),go(),go(),go(),go(),go()]);
+  if(bad)throw 0;
+  set('talib_saved',JSON.stringify({g:+g,n:N.f.length,at:Date.now()}));return N;
+}
+const app={isApp,ios,install,need,save:saveGrade,can:()=>!isApp()&&get('talib_app')!=='done',on:f=>appCbs.push(f)};
+
 const css=document.createElement('style');css.textContent=`:root{--c:#FFC53D;--kbg:#fff;--kink:#12315C;--kmu:#55688A;--kso:#F1F5FA;--kln:#DCE5F0;--ktop:#FFC53D;--ktt:#12315C}
 :root[data-theme=dark]{--kbg:#0E1B2E;--kink:#F1F5FA;--kmu:#A5B6CC;--kso:#1A2B43;--kln:#2C405C;--ktop:#1A2B43;--ktt:#FFC53D}
 .ki{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round;flex:none}
@@ -85,6 +117,13 @@ const css=document.createElement('style');css.textContent=`:root{--c:#FFC53D;--k
 .kr,.kr .kact{background:#D3C0FF;color:#12315C}.kr .kb2{background:#fff;color:#12315C;flex:1}
 .krest{margin:auto;text-align:center;padding:30px 28px;max-width:460px}.krest .kbud{height:min(38vh,320px);display:block;margin:0 auto 18px}.krest p{font-size:19px}
 .klay button:focus-visible,.ktab a:focus-visible{outline:3px solid #12315C;outline-offset:3px}
-[data-theme=dark] .ktab a:focus-visible{outline-color:#FFC53D}`;document.head.appendChild(css);
-window.KH={BASE,ART,EXK,BUD,LOGO,key,art,color,ic,theme,buddy,img,chooseBuddy,rest,tabs,ar,name:k=>(ART[k]||[])[2]||k};
+[data-theme=dark] .ktab a:focus-visible{outline-color:#FFC53D}
+
+.kapi{width:84px;height:84px;display:block;margin:0 auto 8px;border-radius:22px}
+.kst{list-style:none;margin:auto;padding:18px;width:100%;max-width:520px;box-sizing:border-box;display:grid;gap:12px}
+.kst li{display:flex;align-items:center;gap:14px;background:var(--kso);border-radius:24px;padding:14px 16px}
+.kst .ki{box-sizing:content-box;background:#FFC53D;color:#12315C;border-radius:16px;padding:11px}
+.kst b{display:block;font-size:18px;line-height:1.45}.kst small{font-size:15px;color:var(--kmu)}
+.klay .kno{padding:0 22px;text-align:center;color:var(--kmu);font-size:15px}`;document.head.appendChild(css);
+window.KH={BASE,ART,EXK,BUD,LOGO,key,art,color,ic,theme,buddy,img,chooseBuddy,app,rest,tabs,ar,name:k=>(ART[k]||[])[2]||k};
 })();
