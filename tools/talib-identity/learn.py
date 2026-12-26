@@ -9,11 +9,14 @@ UA={'User-Agent':'Mozilla/5.0 khotta-learn'}
 def api(b):
     q=urllib.request.Request(API,json.dumps(b).encode(),{**UA,'Content-Type':'application/json','apikey':KEY,'Authorization':'Bearer '+KEY,'Origin':'https://talib.khotati.com'})
     return json.load(urllib.request.urlopen(q,timeout=30))
+BASES=('https://files.khotati.com/library-files','https://mkdsnnfkkdwdkywnwnjh.supabase.co/storage/v1/object/public/library-files')   # المرآة تُزامَن أسبوعياً، فالجديد يُقرأ من المصدر
 def src_of(i,k):
-    try:d=json.load(urllib.request.urlopen(urllib.request.Request(f'https://files.khotati.com/library-files/lesson-src/{i}/{k}.json',headers=UA),timeout=20))
-    except urllib.error.HTTPError as e:
-        if e.code==404:return None
-        raise
+    d=None
+    for b in BASES:
+        try:d=json.load(urllib.request.urlopen(urllib.request.Request(f'{b}/lesson-src/{i}/{k}.json',headers=UA),timeout=20));break
+        except urllib.error.HTTPError as e:
+            if e.code not in (400,404):raise   # Supabase يعيد 400 للملف غير الموجود
+    if d is None:return None
     return d['data'] if d.get('model')=='claude-manual' else None   # اليدوي المدقَّق فقط
 def games(d,w):
     """يُسقط ما لا يصلح للعب ويبلّغ عنه."""
