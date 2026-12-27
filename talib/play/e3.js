@@ -1,15 +1,15 @@
 // عالم الألعاب ثلاثي الأبعاد: الإضاءة والمواد والشخصيات والمباني، مبنيّة كلها بالكود من ألوان الهوية
-const E3=(()=>{const T=THREE,INK='#12315C';
+const E3=(()=>{const T=THREE,INK='#12315C',GLOSS=window.GAME_STYLE==='gloss'; // gloss: بلاستيك لامع بلا خطوط
 const R=new T.WebGLRenderer({canvas:$('gl'),antialias:true,alpha:true,powerPreference:'high-performance'});R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;
 const bend={value:new T.Vector2(0,0)};
 const gm=new T.DataTexture(new Uint8Array([140,205,255]),3,1,T.RedFormat);gm.minFilter=gm.magFilter=T.NearestFilter;gm.needsUpdate=true;
 // الأفق المنحني: تهبط الأشياء البعيدة وتميل مع الطريق
 const curve=(m,o)=>{m.onBeforeCompile=s=>{s.uniforms.uB=bend;s.vertexShader='uniform vec2 uB;\n'+s.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n{float q=min(0.,mvPosition.z+9.);mvPosition.xy+=uB*q*q;gl_Position=projectionMatrix*mvPosition;}');if(o)s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','vec3 transformed=position+normal*'+o.toFixed(3)+';');};m.customProgramCacheKey=()=>'b'+(o||0);return m;};
-const toon=o=>curve(new T.MeshToonMaterial({gradientMap:gm,...o})),flat=o=>curve(new T.MeshBasicMaterial(o));
-const VC=toon({vertexColors:true}),line=w=>curve(new T.MeshBasicMaterial({color:INK,side:T.BackSide}),w),LN={};
+const toon=o=>curve(GLOSS?new T.MeshStandardMaterial({roughness:.36,metalness:0,...o}):new T.MeshToonMaterial({gradientMap:gm,...o})),flat=o=>curve(new T.MeshBasicMaterial(o));
+const VC=toon({vertexColors:true}),line=w=>GLOSS?new T.MeshBasicMaterial({visible:false}):curve(new T.MeshBasicMaterial({color:INK,side:T.BackSide}),w),LN={};
 // قطعة: [شكل، لون، موضع، دوران، تحجيم] ← تُدمج القطع في مجسّم واحد
 function kit(L){return T.mergeGeometries(L.map(([g,col,p,r,s])=>{g=g.index?g.toNonIndexed():g.clone();if(s)g.scale(...(Array.isArray(s)?s:[s,s,s]));if(r){g.rotateX(r[0]);g.rotateZ(r[2]);g.rotateY(r[1]);}if(p)g.translate(...p);g.deleteAttribute('uv');const k=new T.Color(col),n=g.attributes.position.count,a=new Float32Array(n*3);for(let i=0;i<n;i++)a.set([k.r,k.g,k.b],i*3);g.setAttribute('color',new T.BufferAttribute(a,3));return g;}));}
-function mesh(L,ol,sh=true){const g=Array.isArray(L)?kit(L):L,m=new T.Mesh(g,VC);m.castShadow=sh;m.receiveShadow=true;if(ol){const o=new T.Mesh(g,LN[ol]=LN[ol]||line(ol));m.add(o);}return m;}
+function mesh(L,ol,sh=true){const g=Array.isArray(L)?kit(L):L,m=new T.Mesh(g,VC);m.castShadow=sh;m.receiveShadow=true;if(ol&&!GLOSS){const o=new T.Mesh(g,LN[ol]=LN[ol]||line(ol));m.add(o);}return m;}
 const box=(w,h,d,r)=>r===0?new T.BoxGeometry(w,h,d):new T.RoundedBoxGeometry(w,h,d,2,r||Math.min(w,h,d)*.14),sph=(r,a,b)=>new T.SphereGeometry(r,a||20,b||14),cyl=(a,b,h,n)=>new T.CylinderGeometry(a,b,h,n||16),cap=(r,l)=>new T.CapsuleGeometry(r,l,4,10);
 const ctex=(w,h,d,rx,ry)=>{const c=document.createElement('canvas');c.width=w;c.height=h;d(c.getContext('2d'),w,h);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;if(rx)t.repeat.set(rx,ry);t.anisotropy=8;return t;};
 /* ── الرفاق ── */
@@ -69,7 +69,7 @@ const PROP={
 const proto={},make=(k,o)=>{if(!proto[k])proto[k]=mesh(PROP[k](),o||0);const m=proto[k].clone();return m;};
 function hills(r,n,h){const L=[];for(let i=0;i<n;i++){const a=i/n*6.283+Math.sin(i*7)*.05,q=h*(.6+.5*Math.abs(Math.sin(i*2.7)));L.push([new T.ConeGeometry(r*.24,q,5,1),i%2?'#B79AC9':'#A588BE',[Math.sin(a)*r,q/2-2,Math.cos(a)*r],[0,i,0]]);}return new T.Mesh(kit(L),new T.MeshBasicMaterial({vertexColors:true,fog:false}));}
 // إضاءةٌ وشمسٌ وظلال تتبع مركز اللعب
-function stage(){const s=new T.Scene(),hem=new T.HemisphereLight('#FFFFFF','#E9C48C',1.9),sun=new T.DirectionalLight('#FFF3D6',2.4);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);const c=sun.shadow.camera;c.left=c.bottom=-13;c.right=c.top=13;c.near=1;c.far=60;sun.shadow.normalBias=.04;s.add(hem,sun,sun.target);return {s,hem,sun,at:(x,y,z)=>{sun.position.set(x+9,y+17,z+9);sun.target.position.set(x,y,z);}};}
+function stage(){const s=new T.Scene(),hem=new T.HemisphereLight('#FFFFFF','#E9C48C',1.9),sun=new T.DirectionalLight('#FFF3D6',2.4);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);const c=sun.shadow.camera;c.left=c.bottom=-13;c.right=c.top=13;c.near=1;c.far=60;sun.shadow.normalBias=.04;s.add(hem,sun,sun.target);if(GLOSS){const pm=new T.PMREMGenerator(R);s.environment=pm.fromScene(new T.RoomEnvironment(),.04).texture;s.environmentIntensity=.3;hem.intensity=.8;hem.groundColor.set('#D9A05C');sun.intensity=2.35;sun.shadow.radius=5;}return {s,hem,sun,at:(x,y,z)=>{sun.position.set(x+9,y+17,z+9);sun.target.position.set(x,y,z);}};}
 const v=new T.Vector3(),proj=(cam,x,y,z)=>{v.set(x,y,z).applyMatrix4(cam.matrixWorldInverse);const q=Math.min(0,v.z+9);v.x+=bend.value.x*q*q;v.y+=bend.value.y*q*q;v.applyMatrix4(cam.projectionMatrix);return {x:(v.x+1)/2*innerWidth,y:(1-v.y)/2*innerHeight};};
 let dpr=Math.min(1.75,devicePixelRatio||1),ac=0,an=0;
 const fit=(cam,sh)=>{const W=innerWidth,H=innerHeight;R.setPixelRatio(dpr);R.setSize(W,H,false);cam.aspect=W/H;cam.setViewOffset(W,H,0,-H*(sh||0),W,H);cam.updateProjectionMatrix();};

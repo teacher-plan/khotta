@@ -80,7 +80,7 @@ const back=()=>'./#/'+D.id;
 const mic=()=>{$('mu').innerHTML=KH.ic(mute?'mute':'snd');$('mu').setAttribute('aria-pressed',!mute);};
 /* اللمس: سحبٌ في الاتجاهات أو نقرة */
 let t0=null;
-addEventListener('pointerdown',e=>{if(!S||!S.run||e.target.closest('.hud,.o,.over'))return;t0={x:e.clientX,y:e.clientY};});
+addEventListener('pointerdown',e=>{if(!S||!S.run||e.target.closest('.hud,.o,.over,.pad'))return;t0={x:e.clientX,y:e.clientY};});
 addEventListener('pointermove',e=>{if(!t0||!S||!S.run)return;const dx=e.clientX-t0.x,dy=e.clientY-t0.y;if(Math.max(Math.abs(dx),Math.abs(dy))<34)return;t0=null;game.input(Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy<0?'up':'down'));});
 addEventListener('pointerup',e=>{if(!t0||!S||!S.run)return;const t=t0;t0=null;game.input('tap',t.x,t.y);});addEventListener('pointercancel',()=>t0=null);
 addEventListener('keydown',e=>{if(!S||!S.run)return;const k={ArrowRight:'right',ArrowLeft:'left',ArrowUp:'up',' ':'tap',Enter:'tap'}[e.key];if(!k||(k==='tap'&&e.target.closest('button,a')))return;e.preventDefault();game.input(k,W/2,H/2);});
@@ -92,5 +92,5 @@ async function boot(id,k){
   $('mu').onclick=()=>{mute=!mute;ls.set('talib_mute',mute?'1':'0');mic();if(!mute)wake();};
   addEventListener('resize',size);size();intro();
 }
-const A={add:g=>G0[g.id]=g,cur:()=>game,boot,c,INK,COL,RM,snd,questions,mix,ramp,burst,pop,tip,ask,mark,on,answer,lives,coins,finish,f,G,W,H,S,buddy:()=>KH.BUD[KH.buddy()]?KH.buddy():'salem'};
+const A={prog,tone:(...a)=>{if(mute)return;wake();try{AC&&tone(...a);}catch(_){}},shuf,add:g=>G0[g.id]=g,cur:()=>game,boot,c,INK,COL,RM,snd,questions,mix,ramp,burst,pop,tip,ask,mark,on,answer,lives,coins,finish,f,G,W,H,S,buddy:()=>KH.BUD[KH.buddy()]?KH.buddy():'salem'};
 return A;})();
