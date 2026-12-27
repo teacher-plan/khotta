@@ -149,11 +149,12 @@ function render(){
   if(st.i>=Q.length)return renderEnd();
   const q=Q[st.i],n=st.i+1;
   $('#meta').textContent=`السؤال ${ar(n)} من ${ar(Q.length)}`;
-  app.innerHTML=`<section class="sheet" aria-live="polite"><div class="qno"><span>${q.m==1?'درجة واحدة':q.m==2?'درجتان':ar(q.m)+(q.m>2?' درجات':' درجة')}</span>${st.sub||st.end?'':`<button type="button" class="flg" id="flg" aria-pressed="${!!(st.fl||{})[st.i]}">${FLAG}<span>أرجع إليه</span></button>`}</div>
+  app.innerHTML=`<section class="sheet" aria-live="polite"><div class="qno"><span>${q.m==1?'درجة واحدة':q.m==2?'درجتان':ar(q.m)+(q.m>2?' درجات':' درجة')}</span><button type="button" class="flg mu" id="mu" aria-label="أصوات التصحيح" aria-pressed="${!muted()}">${KH.ic(muted()?'mute':'snd')}</button>${st.sub||st.end?'':`<button type="button" class="flg" id="flg" aria-pressed="${!!(st.fl||{})[st.i]}">${FLAG}<span>أرجع إليه</span></button>`}</div>
     ${upFig(st.i)}<div class="stem"${EN?' dir="ltr" lang="en"':''}>${q.t}</div>${q.f||''}<div id="ans"${EN?' dir="ltr" lang="en"':''}>${body(q)}</div><div class="fb" id="fb"></div></section>`;
   bind(q);
   if(st.checked[st.i])showFb(q);
   mathify($('#app'));fit();zoomable();
+  $('#mu').onclick=e=>{const m=!muted(),b=e.currentTarget;try{localStorage.setItem('talib_mute',m?'1':'0');}catch(_){}b.innerHTML=KH.ic(m?'mute':'snd');b.setAttribute('aria-pressed',!m);if(!m)sound('good',1);};
   if($('#flg'))$('#flg').onclick=e=>{const f=st.fl=st.fl||{};f[st.i]?delete f[st.i]:f[st.i]=1;save();e.currentTarget.setAttribute('aria-pressed',!!f[st.i]);};
   // «تخطَّ» (١٩ ديسمبر): لا يُجبَر الطالب على الإجابة قبل الانتقال (أسئلة الرسم مثلاً لا تُحلّ في الصفحة)؛ السؤال المتخطّى درجته صفر ويظهر في النتيجة.
   const last=st.i===Q.length-1;
@@ -266,6 +267,29 @@ function check(){
 }
 // ── تأثيرات الإجابة (٢٧ ديسمبر): تُعرض مرة واحدة لحظة «تحقّق» فقط، لا عند الرجوع إلى السؤال ولا في الامتحان التجريبي.
 // الصحّ: علامة تُرسم وقصاصات والرفيق يقفز. الخطأ: هزّة خفيفة ثم دائرة قلمٍ على الإجابة الصحيحة. تقف كلها مع «تقليل الحركة» في الجهاز.
+// الصوت: يُولَّد في المتصفّح بلا ملفات، وأزمنته هي أزمنة الحركة نفسها في exam.css (العلامة ٠٫١٢، رسمها ٠٫٣، القلم ٠٫٥–١٫٢٥).
+let AC=null;
+const muted=()=>{try{return localStorage.getItem('talib_mute')==='1';}catch(_){return false;}};   // مشترك مع «ألعابي»
+const wake=()=>{if(muted())return;try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state!=='running')AC.resume().catch(()=>{});}catch(_){}};
+document.addEventListener('click',wake,true);   // يصحو مع أول ضغطة، فلا يتأخّر صوت أول إجابة
+function score(ac,kind,n,t0){
+  const out=ac.createGain(),lim=ac.createDynamicsCompressor();out.gain.value=.55;out.connect(lim).connect(ac.destination);
+  // نقرة خشبية دافئة (ماريمبا): نغمة أساس ونغمة رابعة تخفت سريعاً
+  const note=(f,t,d,v)=>[[1,1,d],[3.93,.28,d*.3],[2,.12,d*.6]].forEach(([m,a,x])=>{const o=ac.createOscillator(),g=ac.createGain(),T=t0+t;o.frequency.value=f*m;g.gain.setValueAtTime(0,T);g.gain.linearRampToValueAtTime(v*a,T+.004);g.gain.exponentialRampToValueAtTime(.0001,T+x);o.connect(g).connect(out);o.start(T);o.stop(T+x+.02);});
+  const noise=(t,d,v,f,q,shape)=>{const L=Math.ceil(ac.sampleRate*d),b=ac.createBuffer(1,L,ac.sampleRate),c=b.getChannelData(0);for(let i=0;i<L;i++)c[i]=(Math.random()*2-1)*shape(i/L);const s=ac.createBufferSource(),bp=ac.createBiquadFilter(),g=ac.createGain();s.buffer=b;bp.type='bandpass';bp.frequency.value=f;bp.Q.value=q;g.gain.value=v;s.connect(bp).connect(g).connect(out);s.start(t0+t);};
+  const pop=v=>noise(0,.11,v,1500,.7,x=>Math.pow(1-x,5));
+  const S=[523.25,587.33,659.25,783.99,880];   // سلّم خماسي: كل إجابة متتالية ترفع النغمة درجة
+  const up=k=>S[k%5]*2**Math.floor(k/5);
+  if(kind==='good'){const k=Math.min(Math.max(n-1,0),7);pop(.5);note(up(k),.12,.4,.5);note(up(k+2),.3,.7,.55);
+    if(n>=3&&n%3===0)[4,5,7].forEach((j,i)=>note(up(k+j),.42+i*.09,.9,.42));}
+  else if(kind==='part'){note(523.25,.12,.4,.4);note(587.33,.3,.55,.35);}
+  else if(kind==='no'){note(196,.04,.22,.6);note(174.61,.2,.3,.5);
+    // حفيف القلم بطول رسم الدائرة، ثم نقرة لطيفة عند تمامها
+    if(n){noise(.5,.75,.3,3200,.9,x=>Math.sin(Math.PI*x)**.5*(.55+.45*Math.sin(x*34)));note(659.25,1.25,.5,.28);}}
+  else if(kind==='end'){pop(.7);[0,2,3,5].forEach((j,i)=>note(up(j),.05+i*.13,.8,.45));[5,7,8,10].forEach(j=>note(up(j),.62,1.5,.22));[10,12,11,13].forEach((j,i)=>note(up(j),.85+i*.12,.6,.1));}
+}
+window.__khsnd=score;
+function sound(kind,n){if(muted()||(AU&&!AU.paused))return;wake();if(AC)try{score(AC,kind,n,AC.currentTime+.015);}catch(_){}}
 const CALM=matchMedia('(prefers-reduced-motion:reduce)');
 function confetti(x,y,n,pow){
   if(CALM.matches)return;
@@ -294,10 +318,11 @@ function celebrate(q){
     const big=n>=3&&n%3===0,b=v.querySelector('i').getBoundingClientRect();
     if(n>=3)v.querySelector('b').insertAdjacentHTML('afterend',`<small>${ar(n)}${n<11?' إجابات صحيحة متتالية':' إجابة صحيحة متتالية'}</small>`);
     if(!CALM.matches){v.insertAdjacentHTML('beforeend',KH.img('cheer','jump',EXG));const im=v.querySelector('.jump');if(im)im.onanimationend=()=>im.remove();}
-    confetti(b.left+b.width/2,b.top,big?70:34,big?760:600);
+    sound('good',n);confetti(b.left+b.width/2,b.top,big?70:34,big?760:600);
   }else{
     document.querySelectorAll('#ans .bad').forEach(e=>e.classList.add('shk'));
-    const ok=[...document.querySelectorAll('#ans .opt.ok')];if(ok.length===1&&c==='no')penRing(ok[0]);
+    const ok=[...document.querySelectorAll('#ans .opt.ok')];const ring=ok.length===1&&c==='no';
+    sound(c==='no'?'no':'part',ring&&!CALM.matches?1:0);if(ring)penRing(ok[0]);
   }
 }
 // نتيجة السؤال (٢٦ ديسمبر): شريطٌ ثابت فوق الأزرار يقول صحّ أم خطأ وما الصحيح، فلا يفوت الطالبَ تصحيحُه
@@ -410,7 +435,7 @@ function renderEnd(){
   document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(+b.dataset.go));
   const cont=done<Q.length;
   // احتفال النتيجة مرة واحدة لكل محاولة
-  if(pct>=.75&&!cont&&!st.cel){st.cel=1;save();const r=$('.ring').getBoundingClientRect();confetti(r.left+r.width/2,r.top+r.height/2,90,640);}
+  if(pct>=.75&&!cont&&!st.cel){st.cel=1;save();const r=$('.ring').getBoundingClientRect();sound('end');confetti(r.left+r.width/2,r.top+r.height/2,90,640);}
   $('#dock').innerHTML=(lost.length?`<button class="btn" id="rvw">راجع أخطاءك</button>`:'')+(cont?`<button class="btn${lost.length?' sec':''}" id="cont">أكمل</button>`:'')+(lost.length&&cont?'':`<button class="btn${lost.length||cont?' sec':''}" id="rst">أعد الاختبار</button>`);
   if($('#rst'))$('#rst').onclick=resetAll;if($('#cont'))$('#cont').onclick=()=>go(firstOpen());
   if($('#rvw'))$('#rvw').onclick=()=>{RV=lost;go(lost[0]);};
