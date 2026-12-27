@@ -9,6 +9,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { shoot, dir, D, HALF, R } from './optics.js';
 import { make, materials, M, H, rnd } from './models.js';
 import { room } from './room.js';
+import { TH } from './theme.js';
 
 const $ = i => document.getElementById(i), ar = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
 const small = Math.min(innerWidth, innerHeight) < 600, Q = small ? 512 : 1024;
@@ -20,12 +21,12 @@ const GOALS = [
 const FREE = [['torch', -6, 2.7, -40], ['mirror', .3, -2.6, 0], ['dhow', 5.2, 2.6, 200]];
 
 const renderer = new T.WebGLRenderer({ canvas: $('gl'), antialias: false, powerPreference: 'high-performance' });
-renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12; renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
-const scene = new T.Scene(); scene.background = new T.Color(0x0a1118); scene.fog = new T.Fog(0x0a1118, 26, 60);
+renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1; renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
+const scene = new T.Scene(); scene.background = new T.Color(TH.bg); scene.fog = new T.Fog(TH.bg, 60, 170);
 const pm = new T.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), .04).texture;
-materials(); M.walnut2 = new T.MeshStandardMaterial({ color: 0x4a2c1a, roughness: .6 }); room(scene, false);
+materials(); M.walnut2 = new T.MeshStandardMaterial({ color: TH.trim, roughness: .6 }); const cull = room(scene, false);
 const cam = new T.PerspectiveCamera(38, 1, .05, 120), ctl = new OrbitControls(cam, $('gl')); Object.assign(ctl, { enableDamping: true, dampingFactor: .08, enablePan: false, minPolarAngle: .25, maxPolarAngle: 1.38, minDistance: 7 });
-const hemi = new T.HemisphereLight(0x9ebcff, 0x2a1a10, .5), moon = new T.DirectionalLight(0x9fc0ff, 1.1), lamp = new T.SpotLight(0xffd9a0, 0, 0, .85, .9, 0); scene.add(hemi, moon, moon.target, lamp, lamp.target);
+const hemi = new T.HemisphereLight(0xffffff, 0xb9b2a4, .5), moon = new T.DirectionalLight(0xfff6e6, 1.1), lamp = new T.SpotLight(0xffd9a0, 0, 0, .85, .9, 0); scene.add(hemi, moon, moon.target, lamp, lamp.target);
 moon.position.set(-8, 13, 1.5); moon.castShadow = true; moon.shadow.mapSize.setScalar(small ? 1024 : 2048); Object.assign(moon.shadow.camera, { left: -11, right: 11, top: 9, bottom: -9, near: 1, far: 34 }); moon.shadow.bias = -.0006; moon.shadow.normalBias = .02; moon.shadow.radius = 4; lamp.position.set(2, 15, 6);
 // بقعة الضوء الفعلية لكل مقطع: تبدأ من نقطة الانعكاس نفسها (لا من خلف المرآة، فلا تضيء ظهرها) واتساعها بقدر ما قطعه الشعاع
 const SP = Array.from({ length: 4 }, () => { const l = new T.SpotLight(0xffd596, 0, 0, .062, .75, 0); l.castShadow = true; l.shadow.mapSize.setScalar(512); l.shadow.bias = -.0015; l.shadow.camera.far = 60; scene.add(l, l.target); return l; });
@@ -73,7 +74,7 @@ function say() { const e = res.end, k = res.hits.length, q = k === 1 ? 'بعد �
 function win() { won = true; burst = performance.now(); $('card').classList.add('won'); if (mode === GOALS.length - 1) try { localStorage.setItem('khlab:light', 1); } catch { } $('ctitle').textContent = 'أحسنت! وصل الضوء إلى ' + NAME[GOALS[mode].goal]; $('next').hidden = false; $('next').textContent = mode < GOALS.length - 1 ? 'التحدّي التالي' : 'إلى التجربة الحرة';
   try { const A = new (window.AudioContext || window.webkitAudioContext)(); [523, 659, 784, 1047].forEach((f, i) => { const o = A.createOscillator(), g = A.createGain(); o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0, A.currentTime + i * .09); g.gain.linearRampToValueAtTime(.09, A.currentTime + i * .09 + .02); g.gain.exponentialRampToValueAtTime(.0004, A.currentTime + i * .09 + 1.1); o.connect(g).connect(A.destination); o.start(A.currentTime + i * .09); o.stop(A.currentTime + i * .09 + 1.2); }); } catch { } }
 function load(m) { leave(); mode = m; won = false; sel = null; on = true; [...items].forEach(drop); (m < 0 ? FREE : GOALS[m].set).forEach(q => add(...q)); document.body.classList.toggle('free', m < 0); $('card').classList.remove('won'); $('next').hidden = true; if (m >= 0) $('ctitle').textContent = GOALS[m].n; $('cnum').textContent = m >= 0 ? 'التحدّي ' + ar(m + 1) + ' من ' + ar(GOALS.length) : ''; [...$('modes').children].forEach((b, i) => b.setAttribute('aria-pressed', (i === 0) === (m < 0))); lampBtn(); update(); book(); home(); }
-function lampBtn() { $('torch').setAttribute('aria-pressed', on); $('lamp').setAttribute('aria-pressed', light); hemi.intensity = light ? 1.4 : .26; lamp.intensity = light ? 2.6 : 0; scene.environmentIntensity = light ? .7 : .2; moon.intensity = light ? .5 : 1.25; }
+function lampBtn() { $('torch').setAttribute('aria-pressed', on); $('lamp').setAttribute('aria-pressed', light); const [a, b, c, d, w] = light ? TH.on : TH.off; hemi.intensity = a; lamp.intensity = b; scene.environmentIntensity = c; moon.intensity = d; bloom.strength = light ? .1 : .42; bloom.threshold = light ? 1.6 : .95; cull.light(w); }
 
 /* ── الكاميرا ── */
 const fly = { on: 0 }; const home0 = () => { const p = cam.aspect < 1, d = p ? 30 / Math.min(1, cam.aspect * 1.9) : Math.max(16.5, 29.5 / cam.aspect); return p ? [new T.Vector3(.5 + d * .55, d * .83, 0), new T.Vector3(.5, 0, 0)] : [new T.Vector3(0, d * .5, d * .9), new T.Vector3(0, .35, .55)]; };
