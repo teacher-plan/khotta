@@ -127,10 +127,11 @@ function startTimer(){if(!st.t0){st.t0=Date.now();save();}if(!TI)TI=setInterval(
   h.append(t,document.querySelector('.bar'));h.insertAdjacentHTML('beforeend',KH.art(k,'hart'));document.body.prepend(h);})();
 
 // RV: أرقام الأسئلة التي نقصت درجتها، حين يضغط الطالب «راجع أخطاءك»
-let RV=null,ckT=0;
+let RV=null,ckT=0,liveF=null;
 const FLAG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4h11l-2.5 4L17 12H6"/></svg>';
 function render(){
   const app=$('#app'),dock=$('#dock');tick();
+  const k=document.querySelector('.klive');if(k)k.style.display=st.i<0?'':'none';if(liveF&&st.i===0&&document.body.dataset.v==='intro')setTimeout(liveF,0);
   document.body.dataset.v=st.i<0?'intro':st.i>=Q.length?'end':'q';
   $('#prog').style.width=(st.i<0?0:st.i>=Q.length?100:(st.i/Q.length*100))+'%';
   if(st.i<0){audFor(null);
@@ -443,5 +444,7 @@ function renderEnd(){
 // للاختبار الآلي
 window.__khx={get st(){return st},Q,TOTAL,submit};
 render();
+// يُحسب الطالب وهو داخل الأسئلة فقط، ويُعرض العدد في صفحة البداية لا أثناء الحل
+if(KH.live)liveF=KH.live(()=>st.i>=0&&st.i<Q.length,()=>st.i<0);
 if(window.khPV){window.khPV('talib-exam:'+EX.id);if(/[?&]s=1\b/.test(location.search))window.khPV('talib-go:from');}
 })();

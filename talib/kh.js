@@ -82,6 +82,30 @@ function visit(){
     headers:{'Content-Type':'application/json',apikey:K,Authorization:'Bearer '+K,Prefer:'return=minimal'},
     body:JSON.stringify({page:'talib-visit',ref:'v:'+v})}).catch(()=>{});}catch(_){}
 }
+/* ── كم طالباً يؤدّي اختباراً الآن (٢٧ ديسمبر) ──
+   doing() صحيحة والطالب داخل الأسئلة وقد لمس الصفحة خلال ٥ دقائق: عندها فقط يُحسب. غير ذلك قراءةٌ بلا عدّ.
+   العدد حقيقي دائماً: دون ٥ يُعرض عدد اليوم، ودونه لا يُعرض شيء. */
+let liveEl=null,touched=Date.now();
+addEventListener('pointerdown',()=>{touched=Date.now();},{passive:true});addEventListener('keydown',()=>{touched=Date.now();});
+const stu=n=>n%100>=3&&n%100<=10?'طلاب':n%100>=11?'طالباً':'طالب';
+function liveShow(d){
+  const [n,t]=d.now>=5?[d.now,'يؤدّون اختباراً الآن']:d.today>=5?[d.today,'أدّوا اختباراً اليوم']:[0];
+  if(!liveEl){liveEl=document.createElement('div');liveEl.className='klive';document.body.prepend(liveEl);}
+  liveEl.hidden=!n;if(n)liveEl.innerHTML=`${d.now>=5?'<i aria-hidden="true"></i>':''}<span><b>${ar(n)}</b> ${stu(n)} ${t}</span>`;
+}
+function live(doing,shown){
+  if(location.hostname!=='talib.khotati.com')return;
+  const f=async()=>{
+    if(document.hidden||navigator.onLine===false)return;
+    const on=doing&&doing()&&Date.now()-touched<3e5,see=!shown||shown();
+    if(!on&&!see)return;
+    let v=get('kh_vid');if(!v){v=Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);set('kh_vid',v);}
+    const K='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1rZHNubmZra2R3ZGt5d253bmpoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzkwMDk0MDgsImV4cCI6MjA5NDU4NTQwOH0.girscgcDBxUi2O1kWjD5Q_Uc-6bJZEtuAa_tpZlazQo';
+    try{const r=await fetch('https://mkdsnnfkkdwdkywnwnjh.supabase.co/rest/v1/rpc/talib_live_count',{method:'POST',headers:{'Content-Type':'application/json',apikey:K,Authorization:'Bearer '+K},body:JSON.stringify(on?{p_ref:v}:{})});
+      if(r.ok&&see)liveShow(await r.json());}catch(_){}
+  };
+  f();setInterval(f,60000);document.addEventListener('visibilitychange',f);return f;
+}
 visit();document.addEventListener('visibilitychange',visit);addEventListener('pointerdown',visit,{passive:true});
 
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))addEventListener('load',()=>navigator.serviceWorker.register(BASE+'sw.js?v=1',{scope:BASE}).catch(()=>{}));
@@ -140,6 +164,11 @@ const css=document.createElement('style');css.textContent=`:root{--c:#FFC53D;--k
 .kst li{display:flex;align-items:center;gap:14px;background:var(--kso);border-radius:24px;padding:14px 16px}
 .kst .ki{box-sizing:content-box;background:#FFC53D;color:#12315C;border-radius:16px;padding:11px}
 .kst b{display:block;font-size:18px;line-height:1.45}.kst small{font-size:15px;color:var(--kmu)}
-.klay .kno{padding:0 22px;text-align:center;color:var(--kmu);font-size:15px}`;document.head.appendChild(css);
-window.KH={BASE,ART,EXK,BUD,LOGO,key,art,color,ic,theme,buddy,img,chooseBuddy,app,rest,tabs,ar,name:k=>(ART[k]||[])[2]||k};
+.klay .kno{padding:0 22px;text-align:center;color:var(--kmu);font-size:15px}
+
+.klive{display:flex;align-items:center;justify-content:center;gap:9px;padding:calc(6px + env(safe-area-inset-top,0px)) 14px 6px;background:#12315C;color:#fff;font:600 15.5px/1.6 'Baloo Bhaijaan 2',system-ui,sans-serif}.klive[hidden]{display:none}
+.klive b{font-weight:800;font-size:17px;color:#FFC53D}.klive i{width:10px;height:10px;border-radius:50%;background:#5BE08F;animation:klive 1.8s ease-out infinite}
+@keyframes klive{from{box-shadow:0 0 0 0 rgba(91,224,143,.65)}to{box-shadow:0 0 0 9px rgba(91,224,143,0)}}
+@media (prefers-reduced-motion:reduce){.klive i{animation:none}}@media print{.klive{display:none}}`;document.head.appendChild(css);
+window.KH={BASE,ART,EXK,BUD,LOGO,key,art,color,ic,theme,buddy,img,chooseBuddy,app,rest,tabs,live,liveShow,ar,name:k=>(ART[k]||[])[2]||k};
 })();

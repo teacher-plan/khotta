@@ -82,6 +82,30 @@ function visit(){
     headers:{'Content-Type':'application/json',apikey:K,Authorization:'Bearer '+K,Prefer:'return=minimal'},
     body:JSON.stringify({page:'talib-visit',ref:'v:'+v})}).catch(()=>{});}catch(_){}
 }
+/* ── كم طالباً يؤدّي اختباراً الآن (٢٧ ديسمبر) ──
+   doing() صحيحة والطالب داخل الأسئلة وقد لمس الصفحة خلال ٥ دقائق: عندها فقط يُحسب. غير ذلك قراءةٌ بلا عدّ.
+   العدد حقيقي دائماً: دون ٥ يُعرض عدد اليوم، ودونه لا يُعرض شيء. */
+let liveEl=null,touched=Date.now();
+addEventListener('pointerdown',()=>{touched=Date.now();},{passive:true});addEventListener('keydown',()=>{touched=Date.now();});
+const stu=n=>n%100>=3&&n%100<=10?'طلاب':n%100>=11?'طالباً':'طالب';
+function liveShow(d){
+  const [n,t]=d.now>=5?[d.now,'يؤدّون اختباراً الآن']:d.today>=5?[d.today,'أدّوا اختباراً اليوم']:[0];
+  if(!liveEl){liveEl=document.createElement('div');liveEl.className='klive';document.body.prepend(liveEl);}
+  liveEl.hidden=!n;if(n)liveEl.innerHTML=`${d.now>=5?'<i aria-hidden="true"></i>':''}<span><b>${ar(n)}</b> ${stu(n)} ${t}</span>`;
+}
+function live(doing,shown){
+  if(location.hostname!=='talib.khotati.com')return;
+  const f=async()=>{
+    if(document.hidden||navigator.onLine===false)return;
+    const on=doing&&doing()&&Date.now()-touched<3e5,see=!shown||shown();
+    if(!on&&!see)return;
+    let v=get('kh_vid');if(!v){v=Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);set('kh_vid',v);}
+    const K='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1rZHNubmZra2R3ZGt5d253bmpoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzkwMDk0MDgsImV4cCI6MjA5NDU4NTQwOH0.girscgcDBxUi2O1kWjD5Q_Uc-6bJZEtuAa_tpZlazQo';
+    try{const r=await fetch('https://mkdsnnfkkdwdkywnwnjh.supabase.co/rest/v1/rpc/talib_live_count',{method:'POST',headers:{'Content-Type':'application/json',apikey:K,Authorization:'Bearer '+K},body:JSON.stringify(on?{p_ref:v}:{})});
+      if(r.ok&&see)liveShow(await r.json());}catch(_){}
+  };
+  f();setInterval(f,60000);document.addEventListener('visibilitychange',f);return f;
+}
 visit();document.addEventListener('visibilitychange',visit);addEventListener('pointerdown',visit,{passive:true});
 
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))addEventListener('load',()=>navigator.serviceWorker.register(BASE+'sw.js?v=1',{scope:BASE}).catch(()=>{}));
@@ -112,5 +136,5 @@ async function saveGrade(g,tick){
 const app={isApp,ios,install,need,save:saveGrade,can:()=>!isApp()&&get('talib_app')!=='done',on:f=>appCbs.push(f)};
 
 const css=document.createElement('style');css.textContent=`/*CSS*/`;document.head.appendChild(css);
-window.KH={BASE,ART,EXK,BUD,LOGO,key,art,color,ic,theme,buddy,img,chooseBuddy,app,rest,tabs,ar,name:k=>(ART[k]||[])[2]||k};
+window.KH={BASE,ART,EXK,BUD,LOGO,key,art,color,ic,theme,buddy,img,chooseBuddy,app,rest,tabs,live,liveShow,ar,name:k=>(ART[k]||[])[2]||k};
 })();
