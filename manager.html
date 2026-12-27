@@ -1277,6 +1277,8 @@ input,textarea,select{font-size:16px !important;}
 .tx-t{width:100%;border-collapse:collapse;font-size:14px}.tx-t th{font-size:12px;color:var(--mut);font-weight:800;padding:0 4px 8px;text-align:start}
 .tx-t td{padding:11px 4px;border-top:1px solid var(--line);vertical-align:middle;line-height:1.5}.tx-t td b{display:block;font-weight:900}.tx-t td small{color:var(--mut);font-weight:700;font-size:12.5px}
 .tx-t .q{text-align:center;font-weight:900;font-size:16px;font-variant-numeric:tabular-nums;width:74px}.tx-t th.q{font-size:12px}.tx-t .q.o{color:var(--mut);font-size:14px;font-weight:800}
+.ts #ts-q{height:46px;border:1px solid var(--line);border-radius:14px;padding:0 14px;font:700 15px inherit;font-family:inherit;background:#fff;color:var(--ink);width:min(100%,230px)}.ts .tx-g{height:150px;margin:6px 0 16px}.ts .tx-g[hidden]{display:none}.tx-t .x{text-align:left;width:64px}.tx-t .x button{border:0;background:none;color:#A03A25;font:800 13.5px inherit;font-family:inherit;min-height:44px;padding:0 8px;cursor:pointer}
+.tx-gm{display:flex;gap:28px}.tx-gm b{display:block;font-size:32px;font-weight:900;line-height:1.2;font-variant-numeric:tabular-nums}.tx-gm span{font-size:14px;font-weight:700;color:var(--mut)}
 .tx-f{font-size:12.5px;color:var(--mut);font-weight:700;line-height:1.8;margin:4px 6px 20px}
 .pa-prod{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .pa-prod div{background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px}
@@ -4497,7 +4499,7 @@ function txEx(x,g){   // g6c-24s2pm ← الفصل الثاني ٢٠٢٤/٢٠٢�
 function txPick(g){PA.txG=PA.txG===g?0:g;PA.txAll=PA.txM=false;txRender();const b=document.querySelector(`.tx-g [data-g="${g}"]`);if(b)b.focus({preventScroll:true});}
 function txRender(){
   const D=PA.tx,box=document.getElementById('pa-body'),per=PA.d===7?'في آخر ٧ أيام':`في آخر ${paN(PA.d)} يوماً`;
-  if(!D.students&&!D.opens){box.innerHTML='<div class="pa-card pa-load">لم يدخل أي طالب في هذه الفترة.</div>';return;}
+  if(!D.students&&!D.opens){box.innerHTML='<div class="tx"><div id="tx-st"></div><div class="pa-card pa-load">لم يدخل أي طالب في هذه الفترة.</div></div>';txStu();return;}
   const fd=x=>new Date(x).toLocaleDateString('ar-OM',{day:'numeric',month:'long',timeZone:'Asia/Muscat'}),fs=x=>fd(x+'T12:00:00+04:00');
   const dl=D.daily||[],ar=paArea(dl),top=dl.reduce((a,x)=>x.u>a.u?x:a,dl[0]),pc=(a,b)=>paN(b?Math.round(a/b*100):0)+'٪';
   const start=Date.now()-PA.d*864e5,late=x=>x&&+new Date(x)>start+864e5;
@@ -4532,14 +4534,37 @@ function txRender(){
       ${X.length>8?`<button class="pa-more" onclick="PA.txAll=!PA.txAll;txRender()">${PA.txAll?'عرض الأكثر فتحاً فقط':`عرض كل الاختبارات (${paN(X.length)})`}</button>`:''}</div></div>`;
   }
   // المشاركة والمتابعة: أزرار صفحة النتيجة في talib/exams/exam.js (talib-go:*)
+  h=h.replace('<div class="tx">','<div class="tx"><div id="tx-st"></div>');
+  h+=`<div class="pa-card"><h3>الألعاب «قريباً»</h3><p class="pa-sub">القسم مغلق في موقع الطالب، وهذا عدد من ضغطوا عليه ${per}.</p><div class="tx-gm" id="tx-gm">يجري التحميل</div></div>`;
   h+=`<div class="pa-card"><h3>المشاركة والمتابعة</h3><p class="pa-sub">أزرار صفحة نتيجة الاختبار، ${per}.</p><div class="tx-b" id="tx-go">يجري التحميل</div></div>`;
   // ٤) متى يدخلون
   const H=Array(24).fill(0);(D.hours||[]).forEach(x=>H[x.h]=x.u);const hm=Math.max(1,...H),bh=H.indexOf(Math.max(...H));
   const hl=x=>(x%12===0?'١٢':paN(x%12))+(x<12?' ص':' م');
   if(Math.max(...H))h+=`<div class="pa-card"><h3>متى يدخل الطلاب</h3><p class="pa-sub">أكثر وقت: من ${hl(bh)} إلى ${hl((bh+1)%24)} بتوقيت مسقط.</p>
     <div class="tx-g tx-h" role="img" aria-label="توزيع الدخول على ساعات اليوم، والأعلى الساعة ${hl(bh)}">${H.map((v,i)=>`<div class="${v===hm?'on':''}${v?'':' z'}" data-t="${hl(i)}: ${v?paN(v)+' دخول':'لا أحد'}"><i style="height:${v/hm*108}px"></i><span>${i%6===0?hl(i):''}</span></div>`).join('')}</div></div>`;
-  h+=`<p class="tx-f">«الطالب» هنا يعني جهازه، بلا اسم ولا بيانات شخصية: من يدخل من هاتفين يُعدّ طالبين، والإخوة على جهاز واحد يُعدّون طالباً واحداً. فتح الاختبار لا يعني إكماله.</p></div>`;
-  box.innerHTML=h;paTips();paAreaHover(ar);txGo();
+  h+=`<p class="tx-f">«الطالب» في هذه الأعداد يعني جهازه، ولا ترتبط بأسماء المسجّلين أعلاه: من يدخل من هاتفين يُعدّ طالبين، والإخوة على جهاز واحد يُعدّون طالباً واحداً. فتح الاختبار لا يعني إكماله.</p></div>`;
+  box.innerHTML=h;paTips();paAreaHover(ar);txGo();txStu();
+}
+// الطلاب المسجّلون: الاسم الأول والصف كما كتبهما الطالب أول دخوله (talib_students عبر admin_talib_students).
+// لا يرتبط الاسم بما يفتحه الطالب: رمز التسجيل غير رمز الزيارات.
+let TS={g:0,q:'',n:8,t:0,data:null};
+async function txStu(){
+  const run=++TS.t,{data,error}=await sb.rpc('admin_talib_students',{p_days:PA.d,p_grade:TS.g||null,p_q:TS.q||null,p_limit:TS.n}).then(r=>r,e=>({error:e}));
+  const el=document.getElementById('tx-st');if(!el||run!==TS.t)return;
+  const gm=document.getElementById('tx-gm');
+  if(error||!data){el.innerHTML='<div class="pa-card pa-load">تعذّر تحميل المسجّلين'+(error?': '+escHtml(error.message):'')+'</div>';if(gm)gm.textContent='تعذّر التحميل';return;}
+  TS.data=data;const G=data.grades||[],mx=Math.max(1,...G.map(x=>x.n)),rows=data.rows||[];
+  if(gm)gm.innerHTML=`<div><b>${paN(data.games.n)}</b><span>${data.games.n%100>=3&&data.games.n%100<=10?'ضغطات':'ضغطة'}</span></div><div><b>${paN(data.games.u)}</b><span>${data.games.u%100>=3&&data.games.u%100<=10?'طلاب ضغطوا':'طالباً ضغط'}</span></div>`;
+  if(!document.getElementById('ts-q'))el.innerHTML=`<div class="pa-card ts"><div class="tx-c"><div><h3>الطلاب المسجّلون</h3><p class="pa-sub" id="ts-sub"></p></div><input id="ts-q" type="search" placeholder="ابحث باسم" aria-label="ابحث باسم الطالب" value="${escHtml(TS.q)}" oninput="clearTimeout(TS.w);TS.w=setTimeout(()=>{TS.q=this.value.trim();TS.n=8;txStu();},350)"></div><div class="tx-g" id="ts-g"></div><div id="ts-l"></div></div>`;
+  document.getElementById('ts-sub').textContent=data.all?`${txSt(data.all)}، منهم ${paN(data.fresh)} ${PA.d===7?'في آخر ٧ أيام':`في آخر ${paN(PA.d)} يوماً`}. اضغط على صف لترى طلابه.`:'لم يسجّل أحد بعد. يظهر هنا كل طالب يكتب اسمه أول دخوله.';
+  document.getElementById('ts-g').innerHTML=data.all?Array.from({length:12},(_,i)=>i+1).map(g=>{const x=(G.find(y=>y.g===g)||{}).n||0;return x?`<button type="button" class="${!TS.g||TS.g===g?'on':''}" aria-pressed="${TS.g===g}" aria-label="الصف ${TX_GR[g]}: ${txSt(x)}" onclick="TS.g=TS.g===${g}?0:${g};TS.n=8;txStu()"><b>${paN(x)}</b><i style="height:${x/mx*96}px"></i>${paN(g)}</button>`:`<div class="z"><b>٠</b><i></i>${paN(g)}</div>`;}).join(''):'';
+  document.getElementById('ts-g').hidden=!data.all;
+  document.getElementById('ts-l').innerHTML=!data.all?'':rows.length?`<table class="tx-t"><thead><tr><th>الاسم</th><th class="q">الصف</th><th>سجّل</th><th></th></tr></thead><tbody>${rows.map(r=>`<tr><td><b>${escHtml(r.name)}</b></td><td class="q">${paN(r.grade)}</td><td><small>${paAgo(r.at)}</small></td><td class="x"><button type="button" onclick="txStuDel(${+r.id})" aria-label="احذف ${escHtml(r.name)}">حذف</button></td></tr>`).join('')}</tbody></table>${data.total>rows.length?`<button class="pa-more" onclick="TS.n+=50;txStu()">عرض المزيد (بقي ${paN(data.total-rows.length)})</button>`:''}`:'<p class="pa-sub">لا يوجد طالب بهذا الاسم أو الصف.</p>';
+}
+async function txStuDel(id){
+  const r=(TS.data.rows||[]).find(x=>x.id===id);if(!r||!confirm(`حذف «${r.name}» من قائمة المسجّلين؟`))return;
+  const{error}=await sb.rpc('admin_talib_student_delete',{p_id:id}).then(r=>r,e=>({error:e}));
+  if(error){alert('تعذّر الحذف: '+error.message);return;}txStu();
 }
 async function txGo(){
   const days=PA.d,K=[['share','ضغطوا «شارك الاختبار»'],['from','دخلوا من رابط زميل'],['ig','فتحوا إنستغرام'],['yt','فتحوا قناة يوتيوب']],t0=new Date(Date.now()-days*864e5).toISOString();
