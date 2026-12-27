@@ -56,7 +56,6 @@ function start(){
   P=[];tip('');$('ask').hidden=true;$('over').className='over on';
   S=A.S={qs:[],done:0,total:0,first:0,right:0,coins:0,miss:new Map(),run:false,lives:null,score:0};
   game.init(S);S.total=S.qs.length;lives();coins();prog();stop();last=performance.now();raf=requestAnimationFrame(frame);
-  if(game.free){$('over').className='over';$('over').innerHTML='';snd('go');S.run=true;beatOn=true;game.begin();return;} // لعبةٌ مفتوحة بلا عدٍّ ولا نهاية
   let n=3;const s=S,k=()=>{if(s!==S)return;if(!n){$('over').className='over';$('over').innerHTML='';snd('go');S.run=true;beatOn=true;game.begin&&game.begin();return;}$('over').innerHTML=`<div class="cnt">${ar(n--)}</div>`;snd('tick');setTimeout(k,650);};k();
 }
 function intro(){
@@ -81,7 +80,7 @@ const back=()=>'./#/'+D.id;
 const mic=()=>{$('mu').innerHTML=KH.ic(mute?'mute':'snd');$('mu').setAttribute('aria-pressed',!mute);};
 /* اللمس: سحبٌ في الاتجاهات أو نقرة */
 let t0=null;
-addEventListener('pointerdown',e=>{if(!S||!S.run||e.target.closest('.hud,.o,.over,.pad,#seed'))return;t0={x:e.clientX,y:e.clientY};});
+addEventListener('pointerdown',e=>{if(!S||!S.run||e.target.closest('.hud,.o,.over,.pad'))return;t0={x:e.clientX,y:e.clientY};});
 addEventListener('pointermove',e=>{if(!t0||!S||!S.run)return;const dx=e.clientX-t0.x,dy=e.clientY-t0.y;if(Math.max(Math.abs(dx),Math.abs(dy))<34)return;t0=null;game.input(Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy<0?'up':'down'));});
 addEventListener('pointerup',e=>{if(!t0||!S||!S.run)return;const t=t0;t0=null;game.input('tap',t.x,t.y);});addEventListener('pointercancel',()=>t0=null);
 addEventListener('keydown',e=>{if(!S||!S.run)return;const k={ArrowRight:'right',ArrowLeft:'left',ArrowUp:'up',' ':'tap',Enter:'tap'}[e.key];if(!k||(k==='tap'&&e.target.closest('button,a')))return;e.preventDefault();game.input(k,W/2,H/2);});
