@@ -173,7 +173,9 @@ const OPS_SPEC = `صيغة المخرَج: JSON فقط بهذا الشكل:
 لا Markdown ولا LaTeX ولا HTML.`;
 
 const OPS_T = new Set(["title", "text", "q", "math", "box", "note", "warn", "sep", "bar", "line"]);
-const s = (v: unknown, n = 400) => clip(String(v ?? "").replace(/<[^>]*>/g, ""), n);
+// يُعاد الحذف حتى لا يبقى وسم: «<<b>script>» يصير وسماً بعد المرّة الأولى (والواجهة تهرّب النصّ أيضاً)
+const untag = (t: string) => { let p: string; do { p = t; t = t.replace(/<[^>]*>/g, ""); } while (t !== p); return t; };
+const s = (v: unknown, n = 400) => clip(untag(String(v ?? "")), n);
 function cleanScript(raw: Any, maxSteps = 40): Any | null {
   const steps: Any[] = [];
   for (const st of Array.isArray(raw?.steps) ? raw.steps : []) {

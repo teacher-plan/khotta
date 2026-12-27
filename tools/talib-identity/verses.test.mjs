@@ -34,6 +34,7 @@ await call({action:'tts',id:5142,i:1});const vb=sent.find(x=>x[0].includes('voic
 const {QURAN_TEXT}=await import(R+'supabase/functions/_shared/quranText.ts');const dayn=QURAN_TEXT.split('\n').find(l=>l.startsWith('2|282|')).split('|')[2];
 model.out={title:'ط',steps:[{say:'س',ops:[{t:'text',text:'﴿'+dayn+'﴾'}]}]};a=await call({action:'ask',q:'x'});const lt=a.steps[0].ops[0].text;
 ok('الطويلة تُقصّ عند كلمة كاملة وتُغلق',lt.endsWith(' …﴾')&&dayn.startsWith(lt.slice(1,-3))&&dayn[lt.length-4]===' ',lt);
+model.out={title:'x',steps:[{say:'أ<<b>script>ب 3 < 5',ops:[]}]};a=await call({action:'ask',q:'x'});ok('الوسوم المتداخلة تُحذف وعلامة أصغر من تبقى',a.steps[0].say==='أب 3 < 5',a);
 // v2
 settings=[{key:'talib_v2',value:'all'}];for(const k in store)delete store[k];
 const ch=(q,c)=>({q,choices:c.map((t,i)=>({t,ok:i===0,fb:'f'}))});
