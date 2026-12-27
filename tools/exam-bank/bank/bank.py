@@ -35,6 +35,7 @@ def px(f,W=811.5,H=1148):
     e=load(f)
     for q in e['q']:
         if 'px' not in q: continue
+        if 'pw' in q: W,H=q.pop('pw')          # pw: [عرض، ارتفاع] صفحة هذه اللوحة، ولما بعدها
         p,a,b,c,d=q.pop('px'); ox=W*int((a+c)/2//W); oy=H*int((b+d)/2//H)
         q['fb']=[p]+[max(0,min(1000,round(v))) for v in ((a-ox)/W*1000,(b-oy)/H*1000,(c-ox)/W*1000,(d-oy)/H*1000)]
     open(f,'w',encoding='utf-8').write(dump(e))
@@ -49,6 +50,12 @@ def crop(f,pdf):
             if not q.get('fb'): continue
             p,a,b,c,d=q['fb']; im=Image.open(f'{t}/{p}.png').convert('RGB'); w,h=im.size
             im=im.crop((int(a*w/1000),int(b*h/1000),int(c*w/1000),int(d*h/1000)))
+            if e.get('wm'): im=im.point(lambda v:255 if v>195 else v)   # wm: ورقة عليها علامة مائية باهتة
+            if e.get('ph'):                                 # ph: صورة هاتف — تُقسم على الإضاءة فتبيضّ الخلفية ويسودّ الحبر
+                from PIL import ImageFilter,ImageMath
+                L=im.convert('L'); k=max(1,min(L.size)//40); bg=L.resize((max(1,L.width//k),max(1,L.height//k)),Image.BOX).filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.GaussianBlur(4)).resize(L.size)
+                n=ImageMath.lambda_eval(lambda a:a['convert'](a['min'](a['a']*255/(a['b']+1),255),'L'),a=L,b=bg)
+                im=n.point(lambda v:255 if v>222 else max(0,int((v-60)*1.35))).convert('RGB')
             for m in q.get('mk',[]):                       # mk: مستطيلات تُبيَّض (نصّ مجاور) بألف القصاصة
                 im.paste('white',(int(m[0]*im.width/1000),int(m[1]*im.height/1000),int(m[2]*im.width/1000),int(m[3]*im.height/1000)))
             g=im.convert('L').point(lambda v:1 if v<150 else 0); W0,H0=im.size
