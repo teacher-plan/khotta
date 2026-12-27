@@ -2,7 +2,7 @@
 """مخزن أسئلة الامتحانات النهائية — فحص وقصّ وتقرير.
   bank.py lessons 5                    يجلب دروس الصف (كل المواد والفصول) إلى lessons/g5.json
   bank.py crop  items/g5-math-s2/X.json ملف.pdf     يقصّ الرسوم (fb) إلى fig/
-  bank.py px    items/…/X.json          يحوّل px=[صفحة الملف، س١، ص١، س٢، ص٢] المقروءة من صورة sheet.py كما تُعرض (عرضها 1623، عمودان، صفحة A4 طولية) إلى fb
+  bank.py px    items/…/X.json          يحوّل px=[صفحة الملف، س١، ص١، س٢، ص٢] المقروءة من صورة sheet.py كما تُعرض إلى fb. اللوحة «2 900» افتراضاً، و«4 700» (ثماني صفحات) بإضافة 574 812
   bank.py check [g5-math-s2]           يفحص كل الامتحانات (يخرج برمز ١ عند خطأ)
   bank.py report g5-math-s2            عدد الأسئلة لكل درس
 صيغة ملف الامتحان: انظر README.md
@@ -31,6 +31,7 @@ def dump(e):
     h={k:v for k,v in e.items() if k!='q'}
     return json.dumps(h,ensure_ascii=False,separators=(',',':'))[:-1]+',"q":[\n'+',\n'.join(json.dumps(q,ensure_ascii=False) for q in e['q'])+'\n]}\n'
 def px(f,W=811.5,H=1148):
+    W,H=float(W),float(H)
     e=load(f)
     for q in e['q']:
         if 'px' not in q: continue
