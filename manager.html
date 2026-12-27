@@ -4531,13 +4531,23 @@ function txRender(){
       <table class="tx-t"><thead><tr><th>الاختبار</th><th class="q">الطلاب</th><th class="q">مرات الفتح</th></tr></thead><tbody>${X.slice(0,lim).map(x=>`<tr><td><b>${escHtml(TX_SUBJ[x.k]||x.k)}${g?'':`، الصف ${TX_GR[x.g]||paN(x.g)}`}</b><small>${escHtml(txEx(x.x,x.g))}</small></td><td class="q">${paN(x.u)}</td><td class="q o">${paN(x.n)}</td></tr>`).join('')}</tbody></table>
       ${X.length>8?`<button class="pa-more" onclick="PA.txAll=!PA.txAll;txRender()">${PA.txAll?'عرض الأكثر فتحاً فقط':`عرض كل الاختبارات (${paN(X.length)})`}</button>`:''}</div></div>`;
   }
+  // المشاركة والمتابعة: أزرار صفحة النتيجة في talib/exams/exam.js (talib-go:*)
+  h+=`<div class="pa-card"><h3>المشاركة والمتابعة</h3><p class="pa-sub">أزرار صفحة نتيجة الاختبار، ${per}.</p><div class="tx-b" id="tx-go">يجري التحميل</div></div>`;
   // ٤) متى يدخلون
   const H=Array(24).fill(0);(D.hours||[]).forEach(x=>H[x.h]=x.u);const hm=Math.max(1,...H),bh=H.indexOf(Math.max(...H));
   const hl=x=>(x%12===0?'١٢':paN(x%12))+(x<12?' ص':' م');
   if(Math.max(...H))h+=`<div class="pa-card"><h3>متى يدخل الطلاب</h3><p class="pa-sub">أكثر وقت: من ${hl(bh)} إلى ${hl((bh+1)%24)} بتوقيت مسقط.</p>
     <div class="tx-g tx-h" role="img" aria-label="توزيع الدخول على ساعات اليوم، والأعلى الساعة ${hl(bh)}">${H.map((v,i)=>`<div class="${v===hm?'on':''}${v?'':' z'}" data-t="${hl(i)}: ${v?paN(v)+' دخول':'لا أحد'}"><i style="height:${v/hm*108}px"></i><span>${i%6===0?hl(i):''}</span></div>`).join('')}</div></div>`;
   h+=`<p class="tx-f">«الطالب» هنا يعني جهازه، بلا اسم ولا بيانات شخصية: من يدخل من هاتفين يُعدّ طالبين، والإخوة على جهاز واحد يُعدّون طالباً واحداً. فتح الاختبار لا يعني إكماله.</p></div>`;
-  box.innerHTML=h;paTips();paAreaHover(ar);
+  box.innerHTML=h;paTips();paAreaHover(ar);txGo();
+}
+async function txGo(){
+  const days=PA.d,K=[['share','ضغطوا «شارك الاختبار»'],['from','دخلوا من رابط زميل'],['ig','فتحوا إنستغرام'],['yt','فتحوا قناة يوتيوب']],t0=new Date(Date.now()-days*864e5).toISOString();
+  const R=await Promise.all(K.map(([k])=>sb.from('page_views').select('id',{count:'exact',head:true}).eq('page','talib-go:'+k).gte('created_at',t0).then(r=>r,e=>({error:e}))));
+  const el=document.getElementById('tx-go');if(!el||days!==PA.d)return;
+  if(R.some(r=>r.error)){el.textContent='تعذّر التحميل';return;}
+  const m=Math.max(1,...R.map(r=>r.count||0));
+  el.innerHTML=K.map(([k,l],i)=>`<div><span>${l}</span><span class="v">${paN(R[i].count||0)}</span><span class="l"><i style="width:${(R[i].count||0)/m*100}%"></i></span></div>`).join('');
 }
 const PA_ST={a:['نشط','#3E8E4A'],w:['فاتر','#D4972A'],o:['غائب','#C0533A'],x:['انتهى اشتراكه','#8C7F6C'],n:['لم يدخل','#C9BDA8']};
 const PA_IC={plan:'M4 4h16v4H4zM4 10h10v10H4zM16 10h4v10h-4z',yawmi:'M7 2v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2V2h-2v2H9V2zm-2 8h14v10H5z',
