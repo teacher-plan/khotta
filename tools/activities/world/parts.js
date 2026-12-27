@@ -13,7 +13,7 @@ export const glassy = (c, op = .32) => mat(c, { transparent: true, opacity: op, 
 const put = (geo, m, p, x = 0, y = 0, z = 0) => { const o = new T.Mesh(geo, typeof m === 'string' ? mat(m) : m); o.position.set(x, y, z); o.castShadow = !o.material.transparent; o.receiveShadow = true; p.add(o); return o; };
 export const box = (p, w, h, d, m, x, y, z, r = .06) => put(memo(geos, `b${w},${h},${d},${r}`, () => new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2.02, h / 2.02, d / 2.02))), m, p, x, y, z);
 export const cyl = (p, a, b, h, m, x, y, z, n = 32) => put(memo(geos, `c${a},${b},${h},${n}`, () => new T.CylinderGeometry(a, b, h, n)), m, p, x, y, z);
-export const ball = (p, r, m, x, y, z, sx = 1, sy = 1, sz = 1) => { const o = put(memo(geos, 's' + r, () => new T.SphereGeometry(r, 28, 20)), m, p, x, y, z); o.scale.set(sx, sy, sz); return o; };
+export const ball = (p, r, m, x, y, z, sx = 1, sy = 1, sz = 1) => { const o = put(memo(geos, 's' + r, () => r < .1 ? new T.SphereGeometry(r, 16, 12) : new T.SphereGeometry(r, 28, 20)), m, p, x, y, z); o.scale.set(sx, sy, sz); return o; };
 export const cone = (p, r, h, m, x, y, z, n = 32) => put(memo(geos, `k${r},${h},${n}`, () => new T.ConeGeometry(r, h, n)), m, p, x, y, z);
 export const ring = (p, r, t, m, x, y, z, arc = PI * 2) => put(memo(geos, `t${r},${t},${arc}`, () => new T.TorusGeometry(r, t, 14, 48, arc)), m, p, x, y, z);
 export const pill = (p, r, l, m, x, y, z) => put(memo(geos, `p${r},${l}`, () => new T.CapsuleGeometry(r, l, 6, 16)), m, p, x, y, z);

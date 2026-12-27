@@ -39,6 +39,7 @@
 <body>
 <script src="look.js?v=2"></script>
 <script src="_kit.js?v=2"></script>
+<script src="_play.js?v=2"></script>
 <script>
 /* ═══════════════════════════════════════════════════════════════════
    النشاط ٥ — ماذا ستفعل؟
@@ -140,6 +141,34 @@ const CASES = [
 ];
 
 
+/* ── اللعب داخل المشهد: ثلاثة أبوابٍ لثلاثة خيارات. يمشي بطلنا في الطريق الذي اختاره الصف فيرى أثره، ثم نعيد الزمن ونجرّب غيره ── */
+let P, tried = []; const LT = ['أ', 'ب', 'ج'], THING = ['new', 'draw', 'read', 'pen', 'trash', 'secret', 'tap', 'cup'];
+function enter() {
+  P = P || Play(K); K.onLost = () => { K.say('نكمل بلا مشهد', 'info'); teams = null; done = Math.max(0, done - 1); next(); };
+  teams = K.Teams(null, home.teamCount()); K.valuesRow(teams, [[1, 'علّل اختياره'], [1, 'أصغى لرأيٍ مخالف'], [1, 'ذكر موقفاً من حياته']]); done = 0; P.w(A => A.setup()); story();
+}
+function story() {
+  done++; cur = bag.next(); tried = []; const v = P.view(cur.title), t = THING[CASES.indexOf(cur)]; P.w((A, w) => { A.scene(t); A.all(1.22); P.mid(w); }); K.SFX.play('reveal', .4); K.cap(v, cur.story); P.bar(v, P.btn('ماذا سنفعل؟', 'p big', vote));
+}
+function vote() {
+  const v = P.view(''); P.w((A, w) => { A.all(P.wide); P.side(w); }); const p = K.panel(v, `<span class="tag">الموقف ${Kit.AR(done)} من ${Kit.AR(TOTAL)}</span><h3>${Kit.esc(cur.title)}</h3>`);
+  P.choose(p, cur.opts.map((o, i) => ({ t: LT[i] + '. ' + o.t })), teams, { go: 'امشوا في الطريق', done: ch => { const n = [0, 0, 0]; ch.forEach(j => n[j]++); const m = Math.max(...n), tie = n.map((x, j) => x === m ? j : -1).filter(j => j >= 0); road(tie[Math.floor(Math.random() * tie.length)], tie.length > 1); } });
+}
+function road(j, tie, re) {
+  const o = cur.opts[j], v = P.view(''); tried.push(j); K.cap(v, (tie ? 'تساوت الأصوات، فاختارت القرعة ' : re ? 'عاد الزمن! نجرّب الباب ' : 'اخترنا الباب ') + (tie ? 'الباب ' : '') + LT[j]);
+  P.w((A, w) => { A.all(1.1); P.mid(w); A.walk(j, !!o.best, e => { if (!P.live(v)) return; if (e === 'door') K.SFX.play('creak', .5); if (e === 'good') K.SFX.play('chime', .8); if (e === 'weak') K.SFX.play('groan', .4); }, () => P.live(v) && after(j)); });
+}
+function after(j) {
+  const o = cur.opts[j], v = P.view(''), left = [0, 1, 2].filter(q => !tried.includes(q)); P.w((A, w) => { A.all(P.wide); P.side(w); });
+  const p = K.panel(v, `<h3>ماذا حدث؟</h3><div class="why"><div>${LT[j]}. ${Kit.esc(o.t)}</div><div>${Kit.esc(o.out)}</div>${o.best ? `<div>القيمة: <b>${Kit.esc(cur.value)}</b>. ${Kit.esc(cur.ask)}</div>` : ''}</div>`), r = K.el('div', 'row'); p.appendChild(r);
+  const back = q => { const s = P.view('نعيد الزمن…'); K.SFX.play('spin', .4); P.w((A, w) => { A.all(1.1); P.mid(w); A.rewind(() => { if (P.live(s)) { A.scene(THING[CASES.indexOf(cur)]); road(q, false, true); } }); }); };
+  if (o.best) r.appendChild(P.btn(done < TOTAL ? 'ازرعوا شجرتنا' : 'ازرعوا آخر شجرة', 'p big', plant)); else { r.appendChild(K.el('p', '', 'ماذا لو عاد بنا الزمن؟')); left.forEach(q => r.appendChild(P.btn('الباب ' + LT[q], 'p', () => back(q)))); }
+}
+function plant() {
+  const v = P.view(''); P.w((A, w) => { A.all(1.1); P.mid(w); A.grow(done - 1); if (done >= TOTAL) A.party(); }); K.SFX.play('pop', .7); K.cap(v, done < TOTAL ? 'قرارٌ شجاع يزرع شجرةً في حديقة صفّنا' : 'خمسة قرارات، وحديقةٌ كاملة من اللطف والمسؤولية!');
+  P.bar(v, P.btn(done < TOTAL ? 'الموقف التالي' : 'إلى التأمّل', 'p big', () => done < TOTAL ? story() : P.reflect('اللطف والمسؤولية', ['أيّ موقفٍ شعرتم أنه حدث معكم فعلاً؟', 'ما القرار الذي كنتم ستُغيّرونه لو عاد بكم الوقت؟', 'ما القيمة الواحدة التي سنُطبّقها في المدرسة غداً؟'], home)));
+}
+
 let K, teams, bag, done = 0, cur = null, answered = false;
 const TOTAL = 5;
 
@@ -152,14 +181,7 @@ K = Kit.build({
     goal: 'تنمية اتخاذ القرار والتعاطف: يوازن الطالب بين خيارات ويتوقّع نتيجة كلٍّ منها قبل أن يحكم.',
     tools: 'الشاشة فقط. ويُفضَّل ترك مساحةٍ للنقاش بين الخيار والنتيجة.',
     groups: 'يصلح جماعياً بالصف كلّه، أو بفرقٍ تتناوب على المواقف. الأفضل: يُصوّت الصف برفع اليد قبل الضغط.',
-    steps: [
-      'اقرئي الموقف بصوتٍ واضح أو اطلبي من طالبةٍ قراءته.',
-      'قبل الضغط: اطلبي تصويتاً برفع اليد على الخيارات الثلاثة.',
-      'اسألي فريقاً: «لماذا اخترتم هذا؟» — التعليل أهمّ من الاختيار.',
-      'اضغطي الخيار الذي اختاره أغلب الصف، واقرئي النتيجة.',
-      'ناقشي: هل توقّعنا هذه النتيجة؟',
-      'اضغطي «الموقف التالي».',
-    ],
+    steps: ['اقرئي الموقف بصوتٍ واضح أو اطلبي من طالبةٍ قراءته.', 'يتشاور كل فريقٍ ويلمس دائرته بجانب اختياره. اسألي: «لماذا اخترتم هذا؟»', 'يمشي بطلنا إلى الباب الذي اختاره أغلب الصف، فيظهر الأثر على صديقه: غيمةٌ أو شمس.', 'إن كان الطريق ضعيفاً نعيد الزمن ونجرّب باباً آخر، ونقارن.', 'مع القرار الأفضل نزرع شجرةً في حديقة الصف، ثم الموقف التالي.'],
     time: '١٥ إلى ٢٠ دقيقة لخمسة مواقف مع النقاش.',
     script: 'سنقف اليوم أمام مواقف حقيقيّة قد تحدث لأيٍّ منّا. لكل موقف ثلاثة طرق… وكل طريقٍ يقودنا إلى نتيجةٍ مختلفة. لنرَ إلى أين نصل.',
     tips: 'لا تُسرعي إلى النتيجة — الوقت بين الاختيار والنتيجة هو موضع التعلّم. ولا تُوبّخي من اختار الخيار الأضعف؛ اسأليه: «ماذا سيحدث برأيك؟» ودعيه يكتشف.',
@@ -195,7 +217,7 @@ function home() {
   s.appendChild(opts);
   const go = K.el('div', 'go');
   const b1 = K.el('button', 'btn p big', 'ابدأ النشاط');
-  b1.onclick = () => { K.SFX.ok(); next(); };
+  b1.onclick = () => { K.SFX.ok(); K.has3d ? enter() : next(); };
   const b2 = K.el('button', 'btn big', 'تعليمات المعلّمة');
   b2.onclick = () => K.teacher.open();
   go.append(b1, b2); s.appendChild(go);

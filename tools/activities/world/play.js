@@ -1,10 +1,34 @@
-// العوالم التي تُلعب من الداخل: غرف المحقّقين، ومختبر الجسور، ورحلة المريخ.
+// العوالم التي تُلعب من الداخل: غرف المحقّقين، ومختبر الجسور، ورحلة المريخ، وإنقاذ المدرسة، وتحدّي التقدير، والحارس الرقمي.
 // واجهة النشاط تبقى مشهدها الأصلي، ويُبنى عالم اللعب عند أول حاجةٍ إليه.
 import { T, PI, rnd, grp } from './parts.js';
 import { rooms } from './play-rooms.js';
 import { bridge } from './play-bridge.js';
 import { mars } from './play-mars.js';
-const MAKE = { a07: rooms, a09: bridge, b07: mars };
+import { school } from './play-school.js';
+import { estimate } from './play-estimate.js';
+import { guard } from './play-guard.js';
+import { budget } from './play-budget.js';
+import { souq } from './play-souq.js';
+import { debate } from './play-debate.js';
+import { news } from './play-news.js';
+import { inlab } from './play-lab.js';
+import { gym } from './play-gym.js';
+import { chest } from './play-chest.js';
+import { gates } from './play-gates.js';
+import { rocket } from './play-rocket.js';
+import { circle } from './play-circle.js';
+import { paths } from './play-paths.js';
+import { fair } from './play-fair.js';
+import { story } from './play-story.js';
+import { studio } from './play-studio.js';
+import { academy } from './play-academy.js';
+import { city } from './play-city.js';
+import { gallery } from './play-gallery.js';
+import { sound } from './play-sound.js';
+import { train } from './play-train.js';
+import { easel } from './play-easel.js';
+import { post } from './play-post.js';
+const MAKE = { a07: rooms, a09: bridge, b07: mars, a18: school, b09: estimate, b08: guard, b05: budget, b04: souq, b06: debate, b02: news, b10: inlab, b11: gym, a01: chest, a02: gates, a03: rocket, a04: circle, a05: paths, a10: fair, a11: story, a12: studio, a16: academy, a17: city, a13: gallery, a14: sound, a19: train, a20: easel, a21: post };
 export const io = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 
 export function withPlay(key, home) {

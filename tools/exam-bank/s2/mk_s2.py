@@ -13,9 +13,9 @@ def build(f):
     src=open(os.path.join(H,f+'.js'),encoding='utf8').read()
     M=json.loads(re.search(r'//\s*META\s*(\{.*\})',src).group(1))
     s,g,y=M['subj'],M['g'],M['year']; yy=f"{ar(y)}/{ar(y+1)}"; nm=SUBJ[s]
-    per={'am':'الفترة الصباحية','pm':'الفترة المسائية','one':'الدور الأول'}[M.get('per','am')]
+    per={'am':'الفترة الصباحية','pm':'الفترة المسائية','one':'الدور الأول','r2':'الدور الثاني'}[M.get('per','am')]
     body=re.sub(r'^//\s*META.*\n','',src)
-    ex={'id':M['id'],'h1':f"امتحان <em>{nm}</em><br>للصف {GR[g]}",'sub':(f"الفصل الدراسي الثاني · الدور الأول ({per})<br>" if per!='الدور الأول' else "الفصل الدراسي الثاني · الدور الأول<br>")+f"العام الدراسي {ar(y)} / {ar(y+1)}",'mins':M.get('mins',120)}
+    ex={'id':M['id'],'h1':f"امتحان <em>{nm}</em><br>للصف {GR[g]}",'sub':(f"الفصل الدراسي الثاني · الدور الأول ({per})<br>" if not per.startswith('الدور') else f"الفصل الدراسي الثاني · {per}<br>")+f"العام الدراسي {ar(y)} / {ar(y+1)}",'mins':M.get('mins',120)}
     if M.get('note'): ex['note']=M['note']
     exs=json.dumps(ex,ensure_ascii=False)[:-1]+',Q}'
     pv=("الأسئلة والصور منقولة" if M.get('img') else "الأسئلة منقولة")+" من امتحان وزارة التربية والتعليم، والدرجات وفق نموذج الإجابة الرسمي."
@@ -27,16 +27,17 @@ def build(f):
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>اختبار {nm} · {GR[g]} · {yy} · الفصل الثاني</title>
-<meta name="description" content="امتحان {nm} للصف {GR[g]}، الفصل الدراسي الثاني {yy} {'' if per=='الدور الأول' else '('+per.replace('الفترة ','')+')'} بصيغة تفاعلية تُصحَّح فوراً.">
+<meta name="description" content="امتحان {nm} للصف {GR[g]}، الفصل الدراسي الثاني {yy} {'' if per=='الدور الأول' else '('+per+')' if per=='الدور الثاني' else '('+per.replace('الفترة ','')+')'} بصيغة تفاعلية تُصحَّح فوراً.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@500;600;700;800&family=Harmattan:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="exam.css">
+<script src="../kh.js"></script>
+<link rel="stylesheet" href="exam.css?v=3">
 </head>
 <body>
 <div class="wrap">
   <header>
-    <a class="brand" href="/" aria-label="خُطّة الطالب"><span class="lg">خ</span>خُطّة الطالب</a>
+    <a class="brand" href="./" aria-label="رجوع إلى الاختبارات"></a>
     <span class="pill" id="meta"></span>
   </header>
   <div class="bar" aria-hidden="true"><i id="prog"></i></div>
@@ -53,7 +54,7 @@ const MDL='(تقبل الإجابة بما تفيد المعنى)';
 window.EXAM={exs};
 </script>
 <script src="pv.js"></script>
-<script src="exam.js"></script>
+<script src="exam.js?v=3"></script>
 </body>
 </html>
 '''
@@ -63,8 +64,8 @@ window.EXAM={exs};
     extra=' · '.join(x for x in [M.get('tag','')] if x)
     a=f'    <a class="ex" href="{f}"><span class="g">{ar(g)}</span><div><b>{nm} · الصف {GR[g]}</b><span>الفصل الثاني · {yy} · {per}{" · "+extra if extra else ""} · {ar(n)} مفردة · {ar(tot)} درجة</span></div><span class="go" aria-hidden="true">←</span></a>\n'
     ip=os.path.join(EX,'index.html'); I=open(ip,encoding='utf8').read()
-    I=re.sub(rf'    <a class="ex" href="{re.escape(f)}">.*\n','',I)
-    I=I.replace('  </nav>',a+'  </nav>',1)
+    pat=rf'    <a class="ex" href="{re.escape(f)}">.*\n'
+    I=re.sub(pat,lambda _:a,I,count=1) if re.search(pat,I) else I.replace('  </nav>',a+'  </nav>',1)
     open(ip,'w',encoding='utf8').write(I)
     print(f,n,'items')
 for f in sys.argv[1:]: build(f)

@@ -8,7 +8,7 @@
 // الأسرار: OPENROUTER_API_KEY
 // ════════════════════════════════════════════════════════════════
 import { gmSpellFix } from "./spellfix.ts";
-import { withSubject, NO_SOURCE } from "../_shared/subjectProfile.ts";
+import { withSubject, NO_SOURCE, curriculumName } from "../_shared/subjectProfile.ts";
 import { guardVerses, guardItems } from "../_shared/quran.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { takeQuota, refundQuota, logAiCost } from "../_shared/quota.ts";
@@ -151,7 +151,7 @@ Deno.serve(async (req) => {
     };
 
     const system = [
-      "أنت معلم خبير في سلطنة عُمان (منهج كامبردج) تعدّ محتوى لعبة صفية تعليمية ممتعة.",
+      `أنت معلم خبير في سلطنة عُمان (${curriculumName(subject)}) تعدّ محتوى لعبة صفية تعليمية ممتعة.`,
       age ? `أعمار الطلاب: ${age} سنوات تقريباً (الصف ${grade}) — لغة وأمثلة تناسب هذا العمر تماماً.` : "",
       bookContext
         ? `مستخلص هذا الدرس من كتاب الطالب وكتاب النشاط ودليل المعلم المعتمدة — ابنِ المحتوى منه حصراً (لا من معرفة عامة):\n${bookContext}`
@@ -183,7 +183,7 @@ Deno.serve(async (req) => {
         body: JSON.stringify({
           model,
           messages: [
-            { role: "system", content: withSubject(system, subject, "game", grade) },
+            { role: "system", content: withSubject(system, subject, "game", grade, lessonNames.length === 1 ? lessonNames[0] : "") },
             { role: "user", content: withImages ? userContent : userMsg },
           ],
           response_format: { type: "json_object" },

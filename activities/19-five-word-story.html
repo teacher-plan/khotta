@@ -40,6 +40,7 @@ body.present .w{padding-inline-start:clamp(15px,2.2vw,28px)}
 <body>
 <script src="look.js?v=2"></script>
 <script src="_kit.js?v=2"></script>
+<script src="_play.js?v=2"></script>
 <script>
 /* ═══════════════════════════════════════════════════════════════════
    النشاط ١٩ — قصة من خمس كلمات
@@ -82,6 +83,34 @@ const CRITERIA = [
 ];
 
 
+/* ── اللعب داخل المشهد: يصل القطار بخمس كلمات، وتضيء العربة حين تُسمع كلمتها في القصة ── */
+let P; const tall = t => innerHeight > innerWidth ? words.join('، ') : t; // على الهاتف تُكتب الكلمات في الشريط أيضاً لصغر العربات
+function enter() {
+  P = P || Play(K); K.onLost = () => { K.say('نكمل بلا مشهد', 'info'); teams = null; round = Math.max(0, round - 1); play(); }; teams = K.Teams(null, home.teamCount()); K.valuesRow(teams, [[1, 'شارك كل أفراد الفريق'], [1, 'فكرةٌ مبتكرة'], [1, 'أصغى لفريقٍ آخر']]); round = 0; P.w(A => A.setup(teams.list.length)); arrive();
+}
+function arrive(again) {
+  if (!again) round++; words = draw(); const v = P.view('القطار ' + Kit.AR(round) + ' من ' + Kit.AR(TOTAL)); K.SFX.play('whistle', .45); K.cap(v, 'وصل قطار القصة بخمس كلمات…'); let ready = false;
+  P.w((A, w) => { A.all(1.02); P.mid(w); w.onPick = p => { if (!ready || !P.live(v) || p[0] !== 'w') return; const i = +p[1]; swapOne(i); K.SFX.play('flip', .5); A.word(i, words[i]); const q = v.querySelector('.cap span'); q.textContent = tall(q.textContent); }; A.arrive(words, () => { if (!P.live(v)) return; ready = true; K.SFX.play('ding', .5); v.querySelector('.cap span').textContent = tall('اقرؤوا الكلمات. من أراد تبديل كلمةٍ فليلمس عربتها'); P.bar(v, P.btn('كلماتٌ جديدة', '', () => arrive(true)), P.btn('ابدؤوا الكتابة', 'p big', write19)); }); });
+}
+function write19() {
+  const v = P.view(''); K.SFX.play('whistle', .5); K.cap(v, tall('قصةٌ واحدة فيها الكلمات الخمس: بدايةٌ ووسطٌ ونهاية')); P.w((A, w) => { A.all(1.02); P.mid(w); A.ride(true); }); timer = P.clock(v, mins * 60, () => { K.SFX.play('timeup', .5); v.querySelector('.cap span').textContent = 'انتهى الوقت، لنستمع إلى القصص!'; }); const c = timer; c.start();
+  P.bar(v, P.btn('دقيقةٌ إضافية', '', () => { c.add(60); c.start(); }), P.btn('نستمع إلى القصص', 'p big', () => { c.pause(); tell(0); }));
+}
+function tell(i) {
+  const T = teams.list[i], v = P.view(T.name); K.SFX.play('drop', .5); K.cap(v, tall('كلّما سمعتم كلمةً المسوا عربتها')); const cp = v.querySelector('.cap span');
+  P.w((A, w) => { A.all(1.02); P.mid(w); A.teller(i); w.onPick = p => { if (!P.live(v) || p[0] !== 'w') return; const on = A.light(+p[1]), n = A.lit; K.SFX.play(on ? 'ding' : 'tock', .6); cp.textContent = n === 5 ? 'أضاءت العربات الخمس!' : n ? 'سمعنا ' + P.cnt(n, 'كلمةً واحدة', 'كلمتين', 'كلمات') + ' من ٥' : 'كلّما سمعتم كلمةً المسوا عربتها'; if (n === 5) K.SFX.win(); }; });
+  P.bar(v, P.btn('انتهت القصة', 'p big', () => P.w(A => judge(i, A.lit === 5))));
+}
+function judge(i, five) {
+  const T = teams.list[i], v = P.view(''), on = CRITERIA.map((c, j) => j === 0 && five); P.w((A, w) => { A.all(P.wide * .9); P.side(w); }); const p = K.panel(v, `<h3>ما الذي تحقّق في قصة ${P.nm(T)}؟</h3>`), box = K.el('div', 'pk'), last = i >= teams.list.length - 1;
+  CRITERIA.forEach((c, j) => { const b = K.el('button', 'btn'); const paint = () => { b.textContent = (on[j] ? '✓ ' : '') + c; b.classList.toggle('p', on[j]); b.setAttribute('aria-pressed', on[j]); }; paint(); b.onclick = () => { on[j] = !on[j]; K.SFX.play('tock', .5); paint(); }; box.append(b); });
+  p.append(box, P.btn(last ? 'ينطلق القطار' : 'القصة التالية', 'p big', () => { const n = on.filter(x => x).length; P.add(teams, i, n); if (n) K.SFX.win(); last ? depart(i) : tell(i + 1); }));
+}
+function depart(i) {
+  const v = P.view(''), end = round >= TOTAL; K.SFX.play('whistle', .6); K.cap(v, end ? 'وصلت كل القصص إلى محطّتها، شكراً لكل راوٍ' : 'انطلقت قصصكم! هل ننتظر قطاراً آخر؟'); P.w((A, w) => { A.all(1.02); P.mid(w); end ? A.party() : A.go(i); });
+  const fin = () => P.reflect('الإبداع والتعاون', ['أيّ كلمةٍ كانت الأصعب؟ كيف حللتم المشكلة؟', 'ما أجمل فكرةٍ سمعتموها من فريقٍ آخر؟', 'هل تغيّرت قصّتكم عن فكرتكم الأولى؟ لماذا؟'], home); end ? P.bar(v, P.btn('إلى التأمّل', 'p big', fin)) : P.bar(v, P.btn('إلى التأمّل', '', fin), P.btn('القطار التالي', 'p big', () => arrive()));
+}
+
 let K, teams, timer, level = 'متوسط', mins = 5, words = [], round = 0;
 const TOTAL = 3;
 
@@ -94,15 +123,7 @@ K = Kit.build({
     goal: 'الإبداع اللغوي: ربط كلماتٍ متباعدة في قصّةٍ متماسكة لها بداية ووسط ونهاية.',
     tools: 'الشاشة. وأوراقٌ وأقلام إن أردتِ أن يكتب كل فريق قصّته بنفسه.',
     groups: 'فرقٌ من ٣ إلى ٥. وزّعي الأدوار: راوٍ، كاتب، مراقب وقت، متحدّث يعرض القصة.',
-    steps: [
-      'اختاري المستوى ومدّة الكتابة ثم «ابدأ النشاط».',
-      'تظهر خمس كلمات — اقرئيها بصوتٍ عالٍ مرّتين.',
-      'إن رأيتِ كلمةً صعبةً على الصف، اضغطي الدائرة الصفراء فوقها لتبديلها.',
-      'شغّلي المؤقّت واتركي الفرق تكتب.',
-      'عند انتهاء الوقت: يقرأ كل فريق قصّته بصوتٍ عالٍ.',
-      'استعملي «معايير التقييم» أثناء الاستماع — اضغطي المعيار المتحقّق.',
-      'اضغطي «كلماتٌ جديدة» لجولةٍ أخرى.',
-    ],
+    steps: ['اختاري المستوى ومدّة الكتابة ثم «ابدأ النشاط»، فيصل القطار بخمس كلمات.', 'اقرئي الكلمات بصوتٍ عالٍ مرّتين، والمسي أي عربةٍ لتبديل كلمتها إن كانت صعبة.', '«ابدؤوا الكتابة»: يسير القطار والفرق تكتب على أوراقها، ويمكن إضافة دقيقة.', 'تحكي الفرق قصصها واحداً بعد الآخر، وكلّما سُمعت كلمةٌ يلمس طالبٌ عربتها فتضيء.', 'بعد كل قصة: المسوا المعايير التي تحقّقت، ولكلٍّ نقطة.', 'ينطلق القطار، ثم قطارٌ آخر أو إلى التأمّل.'],
     time: '١٥ إلى ٢٠ دقيقة لثلاث جولات.',
     script: 'أمامكم خمس كلمات لا علاقة بينها… مهمّتكم أن تصنعوا منها قصّةً واحدة! الكلمات الخمس كلّها يجب أن تكون في القصّة. ابدأوا حين يبدأ المؤقّت.',
     tips: 'لا تُصحّحي الإملاء أثناء الكتابة — التصحيح يقتل التدفّق. صحّحي بعد القراءة إن لزم. وامدحي الفكرة الغريبة؛ فهي دليل خيالٍ لا خطأ.',
@@ -150,7 +171,7 @@ function home() {
   s.appendChild(opts);
   const go = K.el('div', 'go');
   const b1 = K.el('button', 'btn p big', 'ابدأ النشاط');
-  b1.onclick = () => { K.SFX.ok(); play(); };
+  b1.onclick = () => { K.SFX.ok(); K.has3d ? enter() : play(); };
   const b2 = K.el('button', 'btn big', 'تعليمات المعلّمة');
   b2.onclick = () => K.teacher.open();
   go.append(b1, b2); s.appendChild(go);
