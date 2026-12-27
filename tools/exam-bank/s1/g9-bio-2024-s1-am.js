@@ -1,5 +1,5 @@
 // META {"id":"g9b-24s1am","subj":"bio","g":9,"year":2024,"mins":90,"per":"am","img":1,"note":"أسئلة «ظلّل» و«اكتب رمز…» اختيار من متعدد، وجدول المقارنة (١) يُكتب صفاً صفاً ولكل صف درجة كما في نموذج الإجابة. أسئلة التعريف والشرح والتفسير يقيّمها الطالب بنفسه بمقارنة إجابته بالنموذج."}
-const N=x=>'<bdi dir="ltr"'+(x.replace(/<[^>]+>/g,'').length<27?' style="white-space:nowrap"':'')+'>'+x+'</bdi>';
+const N=x=>'<bdi dir="ltr"'+(x.split(/<[^>]+>/).reduce((n,t)=>n+t.length,0)<27?' style="white-space:nowrap"':'')+'>'+x+'</bdi>';
 const TB=r=>'<table class="tbl"'+(r[0].length>4?' style="font-size:.7em"':'')+'>'+r.map((c,i)=>'<tr>'+c.map((x,j)=>i&&j?'<td>'+x+'</td>':'<th>'+x+'</th>').join('')+'</tr>').join('')+'</table>';
 const CA=IMG('cells','خلايا نباتية مرسومة فوق مسطرة بالسنتيمتر: الخلية X تمتد من 0 إلى 4 cm',560);
 const Q=[

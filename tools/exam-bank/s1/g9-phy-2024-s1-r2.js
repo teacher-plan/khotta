@@ -1,5 +1,5 @@
 // META {"id":"g9p-24s1r2","subj":"phy","g":9,"year":2024,"mins":90,"per":"r2","img":1,"note":"استخدم g = 10 N/kg. أسئلة «ظلّل» وتحديد الرموز اختيار من متعدد، وتحديد درجة الغليان على الشكل (٧-أ) ورسم الجسيمات (٧-ج) صارا اختياراً، ولكل رسم درجة كما في نموذج الإجابة. المسائل الحسابية تُصحَّح آلياً بخطواتها، وأسئلة التعليل يقيّمها الطالب بنفسه."}
-const N=x=>'<bdi dir="ltr"'+(x.replace(/<[^>]+>/g,'').length<27?' style="white-space:nowrap"':'')+'>'+x+'</bdi>';
+const N=x=>'<bdi dir="ltr"'+(x.split(/<[^>]+>/).reduce((n,t)=>n+t.length,0)<27?' style="white-space:nowrap"':'')+'>'+x+'</bdi>';
 const TB=r=>'<table class="tbl"'+(r[0].length>4?' style="font-size:.7em"':'')+'>'+r.map((c,i)=>'<tr>'+c.map((x,j)=>i&&j?'<td>'+x+'</td>':'<th>'+x+'</th>').join('')+'</tr>').join('')+'</table>';
 const GG='<b>استخدم '+N('g = 10 N/kg')+'</b><br>';
 const PB=(cs,alt)=>`<svg viewBox="0 0 160 100" width="100%" style="max-width:190px;background:#fff;border-radius:6px" role="img" aria-label="${alt}"><rect x="3" y="3" width="154" height="94" fill="none" stroke="#111" stroke-width="2.4"/>`+cs.map(c=>`<circle cx="${c[0]}" cy="${c[1]}" r="8.5" fill="#2EB872" stroke="#12553a" stroke-width="1.6"/>`).join('')+'</svg>';

@@ -1,5 +1,5 @@
 // META {"id":"g9p-24s1am","subj":"phy","g":9,"year":2024,"mins":90,"per":"am","img":1,"note":"استخدم g = 10 N/kg. أسئلة «ظلّل» وتحديد الرموز اختيار من متعدد، والمسائل الحسابية تُصحَّح آلياً بخطواتها وفق توزيع درجات نموذج الإجابة. أسئلة التعليل والتوضيح يقيّمها الطالب بنفسه."}
-const N=x=>'<bdi dir="ltr"'+(x.replace(/<[^>]+>/g,'').length<27?' style="white-space:nowrap"':'')+'>'+x+'</bdi>';
+const N=x=>'<bdi dir="ltr"'+(x.split(/<[^>]+>/).reduce((n,t)=>n+t.length,0)<27?' style="white-space:nowrap"':'')+'>'+x+'</bdi>';
 const TB=r=>'<table class="tbl"'+(r[0].length>4?' style="font-size:.7em"':'')+'>'+r.map((c,i)=>'<tr>'+c.map((x,j)=>i&&j?'<td>'+x+'</td>':'<th>'+x+'</th>').join('')+'</tr>').join('')+'</table>';
 const GG='<b>استخدم '+N('g = 10 N/kg')+'</b><br>';
 const Q=[

@@ -1,6 +1,6 @@
 // META {"id":"g9c-24s1am","subj":"chem","g":9,"year":2024,"mins":90,"per":"am","img":1,"note":"ملحق الجدول الدوري في أول الامتحان. أسئلة «ظلّل» وتحديد الرموز اختيار من متعدد، والسؤالان (١١ و٢٠) بدرجة واحدة اختيار واحد يجمع الإجابة وتفسيرها. الأسئلة المقالية يقيّمها الطالب بنفسه وفق توزيع درجات نموذج الإجابة."}
 const PT='<details><summary><b>الجدول الدوري للعناصر</b> (اضغط لعرضه)</summary>'+IMG('pt','الجدول الدوري للعناصر كما في ملحق الورقة: العدد الذري فوق الرمز والكتلة الذرية النسبية تحته',1000)+'</details>';
-const N=x=>'<bdi dir="ltr"'+(x.replace(/<[^>]+>/g,'').length<27?' style="white-space:nowrap"':'')+'>'+x+'</bdi>';
+const N=x=>'<bdi dir="ltr"'+(x.split(/<[^>]+>/).reduce((n,t)=>n+t.length,0)<27?' style="white-space:nowrap"':'')+'>'+x+'</bdi>';
 const ISO=(a,z,s)=>N('<span style="display:inline-block;text-align:right;line-height:1.05;font-size:.68em;vertical-align:middle">'+a+'<br>'+z+'</span><b>'+s+'</b>');
 const TB=r=>'<table class="tbl"'+(r[0].length>4?' style="font-size:.7em"':'')+'>'+r.map((c,i)=>'<tr>'+c.map((x,j)=>i&&j?'<td>'+x+'</td>':'<th>'+x+'</th>').join('')+'</tr>').join('')+'</table>';
 const Q=[
