@@ -97,7 +97,7 @@ def check(only=None):
                 if q.get('t')=='mcq' and not q.get('pt'):
                     if len(q.get('c',[]))<3: w('بدائل ناقصة')
                     elif norm(q['an']) not in [norm(x) for x in q['c']] and not q.get('ci'): w('الإجابة ليست من البدائل')
-                if q.get('fb') and not os.path.exists(R('fig',k,f"{e['id']}-{n}.webp")): w('الرسم لم يُقصّ')
+                if (q.get('fb') or q.get('fi')) and not os.path.exists(R('fig',k,f"{e['id']}-{n}.webp")): w('الرسم لم يُقصّ')
                 if re.search('الشكل|الرسم|الجدول|المجاور|الصورة|المخطط|picture|graph',str(q.get('s',''))) and not (q.get('fb') or q.get('f') or q.get('tb') or q.get('nf')): w('يذكر شكلاً بلا fb/f/tb')
                 z=norm(q.get('s','')+''.join(map(str,q.get('pt',[])))+''.join(map(str,q.get('c',[]))))
                 if len(z)>25 and not q.get('fb') and z in seen and seen[z]!=e['id'] : print(f"  مكرّر: {e['id']} س{n} = {seen[z]}")
