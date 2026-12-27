@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@400;500;600;700;800&family=Harmattan:wght@400;500;600;700&display=swap">
-<script src="kh.js?v=8"></script>
+<script src="kh.js?v=9"></script>
 <style>
 /* خُطّة الطالب — الإصدار الثاني «المعلّم الخاص» (١٧ ديسمبر)
    الدرس يُشرح لطالبٍ واحد كما يشرحه معلّم خاص: مراحل تربوية (تهيئة ← تذكّر ← أهداف ← تعلّم ← أشاهد الحل
@@ -402,7 +402,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 .inv img{height:58px;width:46px;object-fit:cover;object-position:top;flex:none}
 .dyb{background:#FFA45C;color:#12315C}.dyb .ki:first-child{fill:#FFD75E;stroke-width:1.8}.dyb small{color:#12315C}.dyn{flex:none;background:#fff;color:#12315C;border-radius:99px;padding:5px 13px;font-weight:800;font-size:15px}
 .exb{background:#12315C;color:#fff}.exb small{color:#C9D8EC}[data-theme=dark] .exb{background:#FFC53D;color:#12315C}[data-theme=dark] .exb small{color:#12315C}
-.more{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:10px}.more a{display:grid;align-content:start;gap:1px;border-radius:24px;background:var(--m);color:#12315C;padding:12px 12px 13px;text-decoration:none;min-height:112px}.more .ki{width:30px;height:30px;margin-bottom:5px}.more b{font-size:17px;line-height:1.35}.more small{font-size:14px;font-weight:600;line-height:1.4}.more a:focus-visible{outline:3px solid var(--kink);outline-offset:3px}
+.more{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:10px}.more a{display:grid;align-content:start;gap:1px;border-radius:24px;background:var(--m);color:#12315C;padding:12px 12px 13px;text-decoration:none;min-height:112px}.more .soon{position:relative;display:grid;align-content:start;gap:1px;border:2px dashed var(--kmu);border-radius:24px;background:var(--kso);color:var(--kmu);padding:10px 10px 11px;min-height:112px;font:inherit;text-align:start;cursor:not-allowed}.more .soon .ki{opacity:.55}.more .soon i{position:absolute;inset-block-start:10px;inset-inline-end:10px;font-style:normal;font-size:13.5px;font-weight:800;line-height:1;padding:6px 10px;border-radius:99px;background:var(--kink);color:var(--kbg)}.more .ki{width:30px;height:30px;margin-bottom:5px}.more b{font-size:17px;line-height:1.35}.more small{font-size:14px;font-weight:600;line-height:1.4}.more a:focus-visible{outline:3px solid var(--kink);outline-offset:3px}
 .grades{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .grades button{min-height:58px;border:0;border-radius:18px;background:var(--kso);color:var(--kink);font-weight:800;font-size:22px;cursor:pointer;line-height:1.1}
 .grades button[aria-pressed=true]{background:#12315C;color:#fff}[data-theme=dark] .grades button[aria-pressed=true]{background:#FFC53D;color:#12315C}
@@ -477,6 +477,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 .scard small.k,.scard .sub{color:var(--kmu)}.scard h2{color:var(--kink)}.scard .meta span,.scard .path li{background:var(--kso);color:var(--kink)}.scard .meta .ic{color:inherit}
 .scard input{background:var(--kso);border-color:transparent;color:var(--kink)}
 @media(min-width:760px){.board{inset:0 16px}.stop .hin{min-height:190px}.hgr{min-height:150px}.hbud{width:140px}}
+.men{width:100%;box-sizing:border-box;height:56px;border:2px solid var(--kln);border-radius:20px;padding:0 16px;font:700 19px 'Baloo Bhaijaan 2',sans-serif;background:var(--kso);color:var(--kink)}.menn{display:block;font-size:14px;line-height:1.6;color:var(--kmu);margin:6px 4px 0}
 </style>
 </head>
 <body>
@@ -616,6 +617,8 @@ async function loadCat(){
   try{LOCAL=(await (await fetch('lessons/index.json',{cache:'no-cache'})).json()).lessons||[];}catch(_){LOCAL=[];}
   gSel=+ls.get('talib_grade')||null;mSel=ls.get('talib_sem');
   renderHome();
+  // التسجيل مرة واحدة، وفي الرئيسية فقط: من فتح رابط درسٍ أو سؤالٍ لا يُقطع عليه
+  if(ls.get('talib_me')==null&&!/^#\/./.test(location.hash))KH.join(g=>{S.name=KH.nick();if(g!==gSel)pickGrade(g);else renderHome();});
   try{GRADES=(await api({action:'catalog'})).grades||{};}catch(e){GRADES={};}
   renderHome();
   if(gSel)loadGrade(gSel);
@@ -631,8 +634,7 @@ function renderHome(){
   $('h-sub').textContent=senior()?'ماذا نراجع اليوم؟':'ماذا نتعلّم اليوم؟';
   $('h-bud').innerHTML=KH.img('wave');
   $('g-w').classList.toggle('hidden',!!gSel);if(!gSel)$('grades').innerHTML=gradeBtns();
-  // من كان يستعمل المنصّة قبل الرفاق يُدعى إلى الاختيار مرة واحدة من غير أن يقطع عليه شيء
-  $('invite').innerHTML=gSel&&KH.buddy()==null?`<button type="button" class="card inv" onclick="KH.chooseBuddy(renderHome)"><img src="chars/salem${senior()?'T':''}-wave.svg" alt=""><span class="ct"><b>اختر رفيقك</b><small>سالم أو مريم أو حمد أو نورة</small></span>${KH.ic('go')}</button>`:'';
+  $('invite').innerHTML='';
   $('exb').innerHTML=gSel>=5?dayCard()+`<a class="card exb" href="exams/#${gSel}">${KH.ic('exam')}<span class="ct"><b>اختبارات الوزارة</b><small id="exb-n">تُصحَّح فوراً مع الإجابة النموذجية</small></span>${KH.ic('go')}</a>`:'';
   $('home').classList.toggle('sr10',senior());
   if(gSel>=5&&EXL)exCount();
@@ -649,14 +651,15 @@ function renderMore(){
   const n=LX?LX.filter(x=>x.g===gSel).length:0,c=[];let pl={};
   if(gSel>=5){pl=lsJ('talib_plan_'+gSel,{});const d=new Date(),t=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),l=pl.day&&pl.day.d===t?pl.day.i.filter(x=>!(pl.done||{})[x.id]).length:-1;
     c.push(['plan/','plan','خطّتي',!pl.s?'استعدّ لامتحاناتك':l===0?'أنجزت مهام اليوم':l>0?'بقي اليوم '+(l===1?'مهمّة واحدة':l===2?'مهمّتان':ar(l)+(l<11?' مهام':' مهمّة')):'مهام اليوم جاهزة','#DDCFFF']);}
-  if(n)c.push(['play/','game','ألعب وأتعلّم','ألعاب '+cnt(n),'#BDEFD0'],['sums/','sum','ملخّصات','للقراءة والطباعة','#FFC4B4']);
-  $('more').innerHTML=c.map(([h,i,t,x,k])=>`<a href="${h}" style="--m:${k}">${KH.ic(i)}<b>${t}</b><small>${x}</small></a>`).join('');
+  if(n)c.push(['sums/','sum','ملخّصات','للقراءة والطباعة','#FFC4B4']);
+  const go=KH.games();if(go&&n)c.push(['play/','game','ألعب وأتعلّم','ألعاب '+cnt(n),'#BDEFD0']);
+  $('more').innerHTML=c.map(([h,i,t,x,k])=>`<a href="${h}" style="--m:${k}">${KH.ic(i)}<b>${t}</b><small>${x}</small></a>`).join('')+(go?'':`<button type="button" class="soon" aria-disabled="true" onclick="KH.gameSoon()"><i>قريباً</i>${KH.ic('game')}<b>الألعاب</b><small>نجهّزها لك</small></button>`);
 }
 fetch('learn/index.json',{cache:'no-cache'}).then(r=>r.json()).then(x=>{LX=x;renderMore();}).catch(()=>{});
 /* بطاقة تثبيت التطبيق: تظهر بعد اختيار الصف، وتختفي بعد التثبيت أو الإغلاق (ويبقى الخيار في الإعدادات) */
 function renderApp(){
   const on=gSel&&KH.app&&KH.app.can()&&!ls.get('talib_app');
-  $('appc').innerHTML=OFFL?'<div class="offn">أنت بلا إنترنت. تعمل الألعاب والملخّصات والاختبارات المحفوظة.</div>':on?`<div class="card apc"><img src="app/icon-192.png?v=2" alt=""><span class="ct"><b>خُطّة على هاتفك</b><small>تعمل بلا إنترنت أيضاً</small></span><button type="button" class="apb" onclick="KH.app.install()">ثبّت</button><button type="button" class="apx" aria-label="إخفاء" onclick="ls.set('talib_app','x');renderApp()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`:'';
+  $('appc').innerHTML=OFFL?'<div class="offn">أنت بلا إنترنت. تعمل الملخّصات والاختبارات المحفوظة.</div>':on?`<div class="card apc"><img src="app/icon-192.png?v=2" alt=""><span class="ct"><b>خُطّة على هاتفك</b><small>تعمل بلا إنترنت أيضاً</small></span><button type="button" class="apb" onclick="KH.app.install()">ثبّت</button><button type="button" class="apx" aria-label="إخفاء" onclick="ls.set('talib_app','x');renderApp()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`:'';
 }
 if(KH.app)KH.app.on(()=>renderApp());
 const mb=b=>ar((b/1e6).toFixed(1)).replace('.','٫')+' ميغابايت';
@@ -674,19 +677,20 @@ async function savePane(d){
 function pickGrade(g){
   const first=!gSel;gSel=g;ls.set('talib_grade',g);closeSheet();TREE=null;renderHome();retab();
   if(location.hash.startsWith('#/s/'))location.hash='';
-  loadGrade(g);if(first&&KH.buddy()==null)KH.chooseBuddy(renderHome);
+  loadGrade(g);KH.sync();if(first&&KH.buddy()==null)KH.chooseBuddy(renderHome);
 }
 /* إعدادات الطالب: الصف والرفيق والوضع الليلي في مكانٍ واحد */
 function openMe(){
   closeSheet();const d=document.createElement('div');d.className='sheet';d.id='sheet';
   const b=KH.BUD[KH.buddy()];
-  d.innerHTML=`<div class="set me" role="dialog" aria-label="صفّي ورفيقي"><h3>صفّي</h3><div class="grades">${gradeBtns()}</div>
-    <h3>رفيقي</h3><button type="button" class="card inv" id="me-b">${b?KH.img('wave'):''}<span class="ct"><b>${b?b[0]:'بدون رفيق'}</b><small>اضغط للتغيير</small></span>${KH.ic('go')}</button>
+  d.innerHTML=`<div class="set me" role="dialog" aria-label="حسابي"><h3>اسمي</h3><input id="me-n" class="men" maxlength="20" value="${esc(S.name)}" placeholder="اسمك الأول" autocomplete="given-name" aria-describedby="me-nn"><small id="me-nn" class="menn">يصل اسمك وصفّك إلى إدارة خُطّة فقط. امسح الاسم ليُحذف من عندنا.</small><h3>صفّي</h3><div class="grades">${gradeBtns()}</div>
+    <h3>شخصيتي</h3><button type="button" class="card inv" id="me-b">${b?KH.img('wave'):''}<span class="ct"><b>${b?b[0]:'بدون شخصية'}</b><small>اضغط للتغيير</small></span>${KH.ic('go')}</button>
     <h3>المظهر</h3><div class="seg" role="group" aria-label="المظهر">${[['light','sun','نهاري'],['dark','moon','ليلي']].map(([v,i,t])=>`<button type="button" data-th="${v}" aria-pressed="${KH.theme()===v}">${KH.ic(i)}${t}</button>`).join('')}</div>
     <h3>التطبيق</h3>${KH.app&&KH.app.can()?`<button type="button" class="card inv" onclick="closeSheet();KH.app.install()">${KH.ic('phone')}<span class="ct"><b>ثبّت على الهاتف</b><small>أيقونة على شاشتك الرئيسية</small></span>${KH.ic('go')}</button>`:''}
     ${gSel&&KH.app?`<button type="button" class="card inv" id="me-s" disabled>${KH.ic('save')}<span class="ct"><b>احفظ صفّي بلا إنترنت</b><small id="me-st">…</small><i class="pc hidden" id="me-p"></i></span></button>`:''}
     <button class="btn" type="button" onclick="closeSheet()">تم</button></div>`;
   d.onclick=ev=>{if(ev.target===d)closeSheet();};
+  d.querySelector('#me-n').onchange=e=>{const v=KH.tidy(e.target.value);if(v&&!KH.NRX.test(v)){e.target.value=S.name;$('me-nn').textContent='اكتب الاسم بالحروف فقط.';return;}S.name=v;saveS();ls.set('talib_me',v?'1':'0');KH.sync();renderHome();};
   d.querySelector('#me-b').onclick=()=>{closeSheet();KH.chooseBuddy(renderHome);};
   d.querySelectorAll('[data-th]').forEach(x=>x.onclick=()=>{KH.theme(x.dataset.th);applyS();d.querySelectorAll('[data-th]').forEach(y=>y.setAttribute('aria-pressed',y===x));});
   document.body.appendChild(d);savePane(d);d.querySelector('[aria-pressed=true]').focus({preventScroll:true});
@@ -806,7 +810,7 @@ function openSettings(){
     const k=b.dataset.k;let v=b.dataset.v;if(k==='rate')v=+v;if(k==='cap')v=v==='true';
     S[k]=v;saveS();b.parentElement.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));
   });
-  d.querySelector('#set-name').oninput=e=>{S.name=e.target.value.trim().slice(0,20);saveS();};
+  d.querySelector('#set-name').oninput=e=>{S.name=e.target.value.trim().slice(0,20);saveS();clearTimeout(window._ns);window._ns=setTimeout(KH.sync,2500);};
   document.body.appendChild(d);
 }
 
@@ -889,7 +893,7 @@ function showStart(){
     ${pr&&pr.step>0&&!pr.done&&pr.step<L.steps.length?`<button class="btn ghost resume" id="resume-btn" type="button">${icon('replay')}أكمل من حيث توقّفت</button>`:''}
     <small class="sub">شغّل الصوت. ويمكنك تغيير سرعة الكتابة وشكل السبورة من زرّ الإعدادات.</small></div>`;
   st.classList.remove('hidden');
-  const nm=$('st-name');if(nm)nm.oninput=e=>{S.name=e.target.value.trim().slice(0,20);saveS();};
+  const nm=$('st-name');if(nm)nm.oninput=e=>{S.name=e.target.value.trim().slice(0,20);saveS();clearTimeout(window._ns);window._ns=setTimeout(KH.sync,2500);};
   $('start-btn').onclick=()=>{unlockAudio();play(0);};
   const rb=$('resume-btn');if(rb)rb.onclick=()=>{unlockAudio();play(pr.step);};
 }

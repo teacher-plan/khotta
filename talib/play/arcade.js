@@ -92,5 +92,5 @@ async function boot(id,k){
   $('mu').onclick=()=>{mute=!mute;ls.set('talib_mute',mute?'1':'0');mic();if(!mute)wake();};
   addEventListener('resize',size);size();intro();
 }
-const A={add:g=>G0[g.id]=g,boot,c,INK,COL,RM,snd,questions,mix,ramp,burst,pop,tip,ask,mark,on,answer,lives,coins,finish,f,G,W,H,S,buddy:()=>['salem','hamad','maryam','noura'].includes(KH.buddy&&KH.buddy())?KH.buddy():ls.get('talib_buddy')in{salem:1,hamad:1,maryam:1,noura:1}?ls.get('talib_buddy'):'salem'};
+const A={add:g=>G0[g.id]=g,boot,c,INK,COL,RM,snd,questions,mix,ramp,burst,pop,tip,ask,mark,on,answer,lives,coins,finish,f,G,W,H,S,buddy:()=>KH.BUD[KH.buddy()]?KH.buddy():'salem'};
 return A;})();
