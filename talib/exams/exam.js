@@ -346,16 +346,31 @@ function firstOpen(){if(sim()){const k=Q.findIndex((q,i)=>!has(i));return k<0?Q.
 function go(i){st.i=Math.max(-1,Math.min(Q.length,i));save();render();window.scrollTo({top:0,behavior:'smooth'});}
 function resetAll(){const d=Object.keys(st.checked).length,last=d?Q.reduce((s,q,i)=>s+(st.score[i]||0),0):st.last;st={i:-1,ans:{},score:{},checked:{},mode:''};if(last)st.last=last;save();render();}
 if(st.t0&&!st.end)startTimer();
+// بعد النتيجة (٢٧ ديسمبر): مشاركة الاختبار مع زميل، وبطاقة متابعة واحدة تختفي نهائياً بعد إغلاقها أو فتحها.
+// يوتيوب لرياضيات السابع فقط (شروح القناة لها)، وإنستغرام للصفوف ٨–١٢ (شرط العمر ١٣). لا شيء مشروط بالمتابعة.
+const YT='https://www.youtube.com/@T.ISSA_harthy',IG='https://www.instagram.com/khottah.om/',XID=/g(\d+)-([a-z]+)-/.exec(location.pathname.split('/').pop())||[];
+const FOL=XID[1]==='7'&&XID[2]==='math'?{k:'yt',u:YT,h:'شروح رياضيات السابع',p:'فيديو قصير لكل درس على يوتيوب.',b:'شاهد الشروح',i:'<rect x="2" y="5" width="20" height="14" rx="4.5"/><path d="M10 9l5 3-5 3z"/>'}
+  :+XID[1]>=8?{k:'ig',u:IG,h:'تابع خُطّة',p:'جديد خُطّة وما نضيفه للطلاب، على إنستغرام.',b:'افتح إنستغرام',i:'<rect x="3" y="3" width="18" height="18" rx="5.5"/><circle cx="12" cy="12" r="4.2"/><path d="M17.2 6.8v.01"/>'}:null;
+const seenF=()=>{try{return localStorage.getItem('talib_fol_'+FOL.k);}catch(_){return '1';}},markF=()=>{try{localStorage.setItem('talib_fol_'+FOL.k,'1');}catch(_){}};
+const folCard=()=>FOL&&!seenF()?`<aside class="fol" aria-label="${FOL.h}"><svg viewBox="0 0 24 24" aria-hidden="true">${FOL.i}</svg><div><b>${FOL.h}</b><p>${FOL.p}</p><a href="${FOL.u}" target="_blank" rel="noopener">${FOL.b}</a></div><button type="button" aria-label="إغلاق">×</button></aside>`:'';
+async function shareExam(tot,pct){
+  const n=KH.name(KH.EXK[XID[2]]||XID[2]),t=(pct>=.5?`حصلت على ${fmt(tot)} من ${ar(TOTAL)} في اختبار ${n}`:`اختبار ${n}`)+(XID[1]?` للصف ${ar(XID[1])}`:'')+(pct>=.5?'. جرّب أنت:':'، تعال نحلّه:'),u='https://talib.khotati.com'+location.pathname+'?s=1';
+  if(window.khPV)window.khPV('talib-go:share');
+  if(navigator.share)try{await navigator.share({text:t,url:u});return;}catch(e){if(e.name==='AbortError')return;}
+  window.open('https://wa.me/?text='+encodeURIComponent(t+'\n'+u),'_blank','noopener');
+}
 function renderEnd(){
   if(st.t0&&!st.end){st.end=Math.min(Date.now(),st.t0+LIM);save();}tick();
   $('#meta').textContent='النتيجة';
   const tot=Q.reduce((s,q,i)=>s+(st.score[i]||0),0),done=Object.keys(st.checked).length,pct=tot/TOTAL;
   const lost=Q.map((q,i)=>i).filter(i=>st.checked[i]&&(st.score[i]||0)<Q[i].m),wait=lost.filter(pending);RV=null;
   const msg=pct>=.95?'ممتاز، أتقنت هذا الاختبار':pct>=.75?'أحسنت، أنت قريب من الدرجة الكاملة':pct>=.5?'عمل جيد، ومراجعة أخطائك ترفع درجتك':'بداية تتعلّم منها، راجع الحلول ثم أعد المحاولة',b=KH.img(pct>=.5?'cheer':'show','rbud',EXG);
-  $('#app').innerHTML=`<section class="score"><div class="scw"><div class="ring"><svg viewBox="0 0 220 150" aria-hidden="true"><path d="M30 84C22 34 78 10 128 16s78 38 66 78-64 48-110 40S28 104 40 62"/></svg><div class="big">${fmt(tot)}</div><small>من ${ar(TOTAL)}</small></div>${b}</div><h1>${msg}</h1></section>
+  $('#app').innerHTML=`<section class="score"><div class="scw"><div class="ring"><svg viewBox="0 0 220 150" aria-hidden="true"><path d="M30 84C22 34 78 10 128 16s78 38 66 78-64 48-110 40S28 104 40 62"/></svg><div class="big">${fmt(tot)}</div><small>من ${ar(TOTAL)}</small></div>${b}</div><h1>${msg}</h1><button type="button" class="shr" id="shr">${KH.ic('share')}شارك الاختبار مع زميلك</button></section>
     <section class="sheet"><h2>أسئلتك</h2>${wait.length?`<p class="wt"><b>درجتك لم تكتمل:</b> ${cnt(wait.length)} من الأسئلة المقالية. قارن إجابتك بالنموذجية لتُحسب.</p>`:''}${done<Q.length?`<p>بقي ${cnt(Q.length-done)} بلا إجابة.</p>`:''}
     <div class="rv">${Q.map((q,i)=>{const s=st.score[i],c=!st.checked[i]?'':pending(i)?'w':s>=q.m?'g':s>0?'p':'n';return `<button class="${c}" data-go="${i}" aria-label="السؤال ${ar(i+1)}، ${!c?'لم يُجب':fmt(s)+' من '+ar(q.m)}">${ar(i+1)}<small>${c==='w'?'؟':c?fmt(s)+'/'+ar(q.m):'—'}</small></button>`}).join('')}</div>
-    <div class="lgd"><span class="g">صحيح</span><span class="p">بعض الدرجة</span><span class="n">يحتاج مراجعة</span></div></section>`;
+    <div class="lgd"><span class="g">صحيح</span><span class="p">بعض الدرجة</span><span class="n">يحتاج مراجعة</span></div></section>${folCard()}`;
+  $('#shr').onclick=()=>shareExam(tot,pct);
+  const F=$('.fol');if(F){F.querySelector('button').onclick=()=>{markF();F.remove();};F.querySelector('a').onclick=()=>{markF();if(window.khPV)window.khPV('talib-go:'+FOL.k);};}
   document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(+b.dataset.go));
   const cont=done<Q.length;
   $('#dock').innerHTML=(lost.length?`<button class="btn" id="rvw">راجع أخطاءك</button>`:'')+(cont?`<button class="btn${lost.length?' sec':''}" id="cont">أكمل</button>`:'')+(lost.length&&cont?'':`<button class="btn${lost.length||cont?' sec':''}" id="rst">أعد الاختبار</button>`);
@@ -365,5 +380,5 @@ function renderEnd(){
 // للاختبار الآلي
 window.__khx={get st(){return st},Q,TOTAL,submit};
 render();
-if(window.khPV)window.khPV('talib-exam:'+EX.id);
+if(window.khPV){window.khPV('talib-exam:'+EX.id);if(/[?&]s=1\b/.test(location.search))window.khPV('talib-go:from');}
 })();
