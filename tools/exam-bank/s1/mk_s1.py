@@ -31,8 +31,8 @@ def build(f):
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@500;600;700;800&family=Harmattan:wght@500;600;700&display=swap">
-<script src="../kh.js"></script>
-<link rel="stylesheet" href="exam.css?v=3">
+<script src="../kh.js?v=9"></script>
+<link rel="stylesheet" href="exam.css?v=9">
 </head>
 <body>
 <div class="wrap">
@@ -54,7 +54,7 @@ const MDL='(تقبل الإجابة بما تفيد المعنى)';
 window.EXAM={exs};
 </script>
 <script src="pv.js"></script>
-<script src="exam.js?v=3"></script>
+<script src="exam.js?v=10"></script>
 </body>
 </html>
 '''
