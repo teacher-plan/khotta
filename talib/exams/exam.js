@@ -56,7 +56,8 @@ function mathify(root){
   const list=[];while(w.nextNode())list.push(w.currentNode);
   list.forEach(n=>{const sp=document.createElement('span');sp.innerHTML=mathFmt(esc(n.nodeValue));n.replaceWith(...sp.childNodes);});
 }
-const EN=EX.lang==='en';if(EN)document.documentElement.classList.add('en-ex');
+// EX.day (daily.html): تحدّي اليوم، خمسة أسئلة من مواد مختلفة؛ q.en سؤال إنجليزي وq.sj رمز مادته
+const DY=EX.day||null;let EN=EX.lang==='en';if(EN)document.documentElement.classList.add('en-ex');
 const wc=t=>(String(t||'').match(/[A-Za-z\u0621-\u064A0-9']+/g)||[]).length;
 // ═════ مشغّل الاستماع (٢٢ ديسمبر): ثابتٌ خارج بطاقة السؤال فلا ينقطع الصوت عند الانتقال بين مفردات القسم ═════
 let AU=null,auEnd=null;
@@ -78,6 +79,7 @@ if(EX.tts&&SS){const w=document.createElement('div');w.className='aud';w.hidden=
 function audFor(q){if(TT){const on=!!(q&&q.say);TT.hidden=!on;if(!on)SS.cancel();}
   if(!AU)return;const w=AU.parentNode,on=!!(q&&q.au);w.hidden=!on;if(!on&&!AU.paused)AU.pause();}
 const Q=EX.Q,TOTAL=Q.reduce((s,q)=>s+q.m,0),KEY='khx-'+EX.id;
+const sjk=x=>KH.EXK[x]||x;
 // ═════ صورة السؤال مع كل أجزائه (٢٦ ديسمبر): الجزء (ب، ج…) الذي لا صورة فيه تُعرض فوقه صورة الجزء السابق من السؤال نفسه ═════
 // q.up يغلب التعرّف الآلي: رقم المفردة التي تُؤخذ صورتها (من ١)، أو [أرقام]، أو 0 لإلغائها.
 const plain=h=>String(h||'').replace(/<(svg|style|table)[\s\S]*?<\/\1>/g,' ').replace(/<[^>]+>/g,' ').replace(/&nbsp;/g,' ').replace(/[٠-٩]/g,d=>AR.indexOf(d)).replace(/\s+/g,' ').trim();
@@ -99,7 +101,7 @@ const has=i=>!!(st.ans[i]&&answered(Q[i],st.ans[i]));
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st));}catch(_){}};
 
 // ═════ مؤقّت الوقت الحقيقي للامتحان (يبدأ عند «ابدأ الاختبار» ويُحفظ مع الحل) ═════
-const EXG=(/g(\d+)-/.exec(location.pathname)||[])[1];
+const EXG=DY?String(DY.g):(/g(\d+)-/.exec(location.pathname)||[])[1];
 const LIM=(EX.mins||90)*60000;let TI=null;
 const left=()=>st.t0?Math.max(0,LIM-(Date.now()-st.t0)):LIM;
 const clock=ms=>{const t=Math.ceil(ms/1000),h=Math.floor(t/3600),m=Math.floor(t%3600/60),x=t%60;return ar((h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0'));};
@@ -120,11 +122,11 @@ function startTimer(){if(!st.t0){st.t0=Date.now();save();}if(!TI)TI=setInterval(
 (function(){const t=document.createElement('div');t.id='timer';t.className='timer';t.hidden=true;t.setAttribute('role','timer');t.setAttribute('aria-live','off');
   t.innerHTML='<span class="ic" aria-hidden="true">⏱</span><b></b><span class="tl">من '+ar(EX.mins||90)+' دقيقة</span><i></i>';
   // رأس الصفحة بلون المادة ورسمتها (هوية «حيوي»، ٢٥ ديسمبر): رجوع، ورقم السؤال، والوقت، وشريط التقدّم
-  const h=document.querySelector('header'),m=/g(\d+)-([a-z]+)-/.exec(location.pathname.split('/').pop())||[,'','math'],k=KH.EXK[m[2]]||m[2],br=h.querySelector('.brand');
-  document.documentElement.style.setProperty('--c',KH.color(k));
-  br.className='back';br.href='./#'+(/-s2(-|\.|$)/.test(location.pathname)?'f2/':'')+m[1]+'/'+m[2];br.innerHTML=KH.ic('back');
-  const tt=document.createElement('button'),sm=document.createElement('small');tt.type='button';tt.className='htt';tt.onclick=openMap;sm.textContent=KH.name(k)+(m[1]?' · الصف '+ar(m[1]):'');tt.append(sm,h.querySelector('#meta'));br.after(tt);
-  h.append(t,document.querySelector('.bar'));h.insertAdjacentHTML('beforeend',KH.art(k,'hart'));document.body.prepend(h);})();
+  const h=document.querySelector('header'),m=DY?[,EXG,'']:/g(\d+)-([a-z]+)-/.exec(location.pathname.split('/').pop())||[,'','math'],k=KH.EXK[m[2]]||m[2],br=h.querySelector('.brand');
+  document.documentElement.style.setProperty('--c',DY?'#FFA45C':KH.color(k));
+  br.className='back';br.href=DY?'../':'./#'+(/-s2(-|\.|$)/.test(location.pathname)?'f2/':'')+m[1]+'/'+m[2];br.innerHTML=KH.ic('back');
+  const tt=document.createElement('button'),sm=document.createElement('small');tt.type='button';tt.className='htt';tt.onclick=openMap;sm.textContent=(DY?'تحدّي اليوم':KH.name(k))+(m[1]?' · الصف '+ar(m[1]):'');tt.append(sm,h.querySelector('#meta'));br.after(tt);
+  h.append(t,document.querySelector('.bar'));h.insertAdjacentHTML('beforeend',DY?'<div class="hart dfl">'+KH.ic('fire')+'</div>':KH.art(k,'hart'));document.body.prepend(h);})();
 
 // RV: أرقام الأسئلة التي نقصت درجتها، حين يضغط الطالب «راجع أخطاءك»
 let RV=null,ckT=0,liveF=null;
@@ -134,6 +136,7 @@ function render(){
   const k=document.querySelector('.klive:not(.khi)');if(k)k.style.display=st.i<0?'':'none';if(liveF&&st.i===0&&document.body.dataset.v==='intro')setTimeout(liveF,0);
   document.body.dataset.v=st.i<0?'intro':st.i>=Q.length?'end':'q';
   $('#prog').style.width=(st.i<0?0:st.i>=Q.length?100:(st.i/Q.length*100))+'%';
+  if(st.i<0&&DY)return dayIntro(app,dock);
   if(st.i<0){audFor(null);
     $('#meta').textContent='اختبار الوزارة';
     const any=st.t0||Object.keys(st.checked).length,M=st.mode==='sim'?'sim':'';
@@ -148,9 +151,9 @@ function render(){
     return;}
   audFor(st.i>=0&&st.i<Q.length?Q[st.i]:null);
   if(st.i>=Q.length)return renderEnd();
-  const q=Q[st.i],n=st.i+1;
+  const q=Q[st.i],n=st.i+1;if(DY){EN=!!q.en;document.documentElement.classList.toggle('en-ex',EN);}
   $('#meta').textContent=`السؤال ${ar(n)} من ${ar(Q.length)}`;
-  app.innerHTML=`<section class="sheet" aria-live="polite"><div class="qno"><span>${q.m==1?'درجة واحدة':q.m==2?'درجتان':ar(q.m)+(q.m>2?' درجات':' درجة')}</span><button type="button" class="flg mu" id="mu" aria-label="أصوات التصحيح" aria-pressed="${!muted()}">${KH.ic(muted()?'mute':'snd')}</button>${st.sub||st.end?'':`<button type="button" class="flg" id="flg" aria-pressed="${!!(st.fl||{})[st.i]}">${FLAG}<span>أرجع إليه</span></button>`}</div>
+  app.innerHTML=`<section class="sheet" aria-live="polite"><div class="qno"><span${DY?` class="sjt" style="--k:${KH.color(sjk(q.sj))}"`:''}>${DY?KH.name(sjk(q.sj)):q.m==1?'درجة واحدة':q.m==2?'درجتان':ar(q.m)+(q.m>2?' درجات':' درجة')}</span><button type="button" class="flg mu" id="mu" aria-label="أصوات التصحيح" aria-pressed="${!muted()}">${KH.ic(muted()?'mute':'snd')}</button>${DY||st.sub||st.end?'':`<button type="button" class="flg" id="flg" aria-pressed="${!!(st.fl||{})[st.i]}">${FLAG}<span>أرجع إليه</span></button>`}</div>
     ${upFig(st.i)}<div class="stem"${EN?' dir="ltr" lang="en"':''}>${q.t}</div>${q.f||''}<div id="ans"${EN?' dir="ltr" lang="en"':''}>${body(q)}</div><div class="fb" id="fb"></div></section>`;
   bind(q);
   if(st.checked[st.i])showFb(q);
@@ -159,12 +162,12 @@ function render(){
   if($('#flg'))$('#flg').onclick=e=>{const f=st.fl=st.fl||{};f[st.i]?delete f[st.i]:f[st.i]=1;save();e.currentTarget.setAttribute('aria-pressed',!!f[st.i]);};
   // «تخطَّ» (١٩ ديسمبر): لا يُجبَر الطالب على الإجابة قبل الانتقال (أسئلة الرسم مثلاً لا تُحلّ في الصفحة)؛ السؤال المتخطّى درجته صفر ويظهر في النتيجة.
   const last=st.i===Q.length-1;
-  dock.innerHTML=`<button class="btn sec" id="prev">السابق</button>`+(sim()?`<button class="btn" id="nx">${last?'راجع وسلّم':'التالي'}</button>`:st.checked[st.i]?`<button class="btn" id="next">${RV?(RV.some(x=>x>st.i)?'الخطأ التالي':'النتيجة'):st.i==Q.length-1?'النتيجة':'التالي'}</button>`:`<button class="btn sec" id="skip">${st.i==Q.length-1?'النتيجة':'تخطَّ'}</button><button class="btn" id="chk">تحقّق</button>`);
+  dock.innerHTML=`<button class="btn sec" id="prev">السابق</button>`+(sim()?`<button class="btn" id="nx">${last?'راجع وسلّم':'التالي'}</button>`:st.checked[st.i]?`<button class="btn" id="next">${RV?(RV.some(x=>x>st.i)?'الخطأ التالي':'النتيجة'):st.i==Q.length-1?'النتيجة':'التالي'}</button>`:`<button class="btn sec" id="skip">${DY?'لا أعرف':st.i==Q.length-1?'النتيجة':'تخطَّ'}</button><button class="btn" id="chk">تحقّق</button>`);
   $('#prev').onclick=()=>go(st.i-1);
   if($('#next'))$('#next').onclick=()=>Date.now()-ckT<900||go(RV?RV.find(x=>x>st.i)??Q.length:st.i+1);
   // من أجاب ثم ضغط «تخطَّ» يرى التصحيح أولاً (٢٦ ديسمبر)
-  if($('#skip'))$('#skip').onclick=()=>q.k!=='order'&&answered(q,st.ans[st.i]||{})?check():go(st.i+1);
-  if($('#chk'))$('#chk').onclick=check;
+  if($('#skip'))$('#skip').onclick=()=>DY?check(1):q.k!=='order'&&answered(q,st.ans[st.i]||{})?check():go(st.i+1);
+  if($('#chk'))$('#chk').onclick=()=>check();
   if($('#nx'))$('#nx').onclick=()=>last?openMap():go(st.i+1);
   if(st.checked[st.i])verdict(q);
 }
@@ -261,9 +264,9 @@ function fit(){
   document.querySelectorAll('.opts:not(.one)').forEach(o=>{if([...o.children].some(b=>b.scrollWidth>b.clientWidth+1))o.classList.add('one');});
   document.querySelectorAll('#app .math').forEach(m=>{if(m.getBoundingClientRect().width>$('#app').clientWidth)m.style.whiteSpace='normal';});
 }
-function check(){
+function check(dunno){
   const q=Q[st.i],a=st.ans[st.i]||{};
-  if(!answered(q,a)){const b=$('#chk');b.textContent='أجب أولاً';setTimeout(()=>{if($('#chk'))$('#chk').textContent='تحقّق'},1300);return;}
+  if(!dunno&&!answered(q,a)){const b=$('#chk');b.textContent='أجب أولاً';setTimeout(()=>{if($('#chk'))$('#chk').textContent='تحقّق'},1300);return;}
   st.checked[st.i]=1;st.score[st.i]=grade(q,a)[0];ckT=Date.now();save();render();showRes();celebrate(q);
 }
 // ── تأثيرات الإجابة (٢٧ ديسمبر): تُعرض مرة واحدة لحظة «تحقّق» فقط، لا عند الرجوع إلى السؤال ولا في الامتحان التجريبي.
@@ -326,13 +329,15 @@ function celebrate(q){
     sound(c==='no'?'no':'part',ring&&!CALM.matches?1:0);if(ring)penRing(ok[0]);
   }
 }
+// «لا أعرف» في تحدّي اليوم: يُعرض الحل بلا كلمة «خاطئة»
+const dunno=q=>DY&&!answered(q,st.ans[st.i]||{});
 // نتيجة السؤال (٢٦ ديسمبر): شريطٌ ثابت فوق الأزرار يقول صحّ أم خطأ وما الصحيح، فلا يفوت الطالبَ تصحيحُه
 const res=q=>{const a=st.ans[st.i]||{},[sc,d]=grade(q,a),pend=(q.k==='txt'&&d.tx.includes(null))||(q.k==='wr'&&!d.wr);return pend?'w':sc>=q.m?'good':sc>0?'part':'no';};
 const optTx=h=>/<(img|svg|table|div|br|p)\b/.test(h)||plain(h).length>60?'':h;
 function verdict(q){
   const c=res(q),tx=q.k==='mc'?optTx(String(q.o[q.a])):'',v=document.createElement('div');v.className='vd '+c;v.setAttribute('role','status');
   const more=c==='good'?'':c==='w'?'قارن إجابتك بالإجابة النموذجية أعلاه':tx?`الإجابة الصحيحة: <bdi>${tx}</bdi>`:q.k==='mc'||q.k==='sels'||q.k==='yn'?'الإجابة الصحيحة بالأخضر':'اقرأ الإجابة الصحيحة في الحل أعلاه';
-  v.innerHTML=`<i aria-hidden="true">${c==='good'?'<svg viewBox="0 0 24 24"><path pathLength="100" d="M5 12.5l4.5 4.5L19 7.5"/></svg>':c==='no'?'✗':c==='w'?'؟':'½'}</i><span><b>${{good:'إجابة صحيحة',no:'إجابة خاطئة',part:'صحيحة جزئياً',w:'قيّم إجابتك'}[c]}</b>${more?`<small>${more}</small>`:''}</span>`;
+  v.innerHTML=`<i aria-hidden="true">${c==='good'?'<svg viewBox="0 0 24 24"><path pathLength="100" d="M5 12.5l4.5 4.5L19 7.5"/></svg>':c==='no'?'✗':c==='w'?'؟':'½'}</i><span><b>${{good:'إجابة صحيحة',no:dunno(q)?'تعلّمها الآن':'إجابة خاطئة',part:'صحيحة جزئياً',w:'قيّم إجابتك'}[c]}</b>${more?`<small>${more}</small>`:''}</span>`;
   mathify(v);$('#dock').prepend(v);
 }
 // بعد «تحقّق» تتحرّك الصفحة حتى يظهر الحل، وتبقى الخيارات الملوّنة ظاهرة ما أمكن
@@ -351,7 +356,7 @@ function showFb(q){
   if(d.cells)document.querySelectorAll('.cells [data-sh]').forEach(b=>{const v=+b.dataset.sh;if(q.ok.includes(v)&&!(a.sh||[]).includes(v))b.classList.add('can');else if((a.sh||[]).includes(v))b.classList.add(q.ok.includes(v)?'ok':'bad');});
   if(d.ord)document.querySelectorAll('.order li').forEach((li,i)=>li.classList.add(d.ord[i]?'ok':'bad'));
   const pend=(q.k==='txt'&&d.tx.includes(null))||(q.k==='wr'&&!d.wr);
-  const cls=pend?'part':sc>=q.m?'good':sc>0?'part':'no',title=pend?(q.k==='wr'?'قيّم كتابتك بسلّم التصحيح أدناه':'قارن إجابتك بالإجابة النموذجية وقيّمها'):sc>=q.m?'إجابة صحيحة':sc>0?'إجابة صحيحة جزئياً':'إجابة خاطئة';
+  const cls=pend?'part':sc>=q.m?'good':sc>0?'part':'no',title=pend?(q.k==='wr'?'قيّم كتابتك بسلّم التصحيح أدناه':'قارن إجابتك بالإجابة النموذجية وقيّمها'):sc>=q.m?'إجابة صحيحة':sc>0?'إجابة صحيحة جزئياً':dunno(q)?'هذا هو الحل':'إجابة خاطئة';
   let extra='';
   if(q.k==='sets')extra=`<p style="margin:0 0 4px">${q.p.map((p,j)=>`${p.l}: ${d.sets[j]?'✓':'✗'}`).join(' · ')}</p>`;
   if(q.k==='order')extra=`<p style="margin:0 0 4px">الترتيب الصحيح:</p><ol>${q.items.map(t=>`<li>${t}</li>`).join('')}</ol>`;
@@ -363,7 +368,7 @@ function showFb(q){
   if(q.tr)extra+=`<details class="trs"${q.k==='yn'||q.k==='mc'?' open':''}><summary>نص الاستماع</summary><div dir="ltr" lang="en">${q.tr}</div></details>`;
   fb.className='fb show '+cls;
   // الرفيق يظهر بعد التحقّق فقط، وحين تنقص الدرجة
-  fb.innerHTML=`${!pend&&cls!=='good'?KH.img('think','',EXG):''}<h4>${title}</h4><small>درجتك: ${fmt(sc)} من ${ar(q.m)}</small>${extra}${q.s&&q.s.length?`<b>${q.k==='txt'?'ملاحظات التصحيح':'خطوات الحل'}:</b><ol>${q.s.map(x=>`<li${EN?' dir="auto"':''}>${x}</li>`).join('')}</ol>`:''}${q.per?`<p style="margin:6px 0 0;font-size:16px;color:var(--ink2)">توزيع الدرجة: ${q.per}</p>`:''}`;
+  fb.innerHTML=`${!pend&&cls!=='good'&&!(DY&&EN)?KH.img('think','',EXG):''}<h4>${title}</h4>${DY?'':`<small>درجتك: ${fmt(sc)} من ${ar(q.m)}</small>`}${extra}${q.s&&q.s.length?`<b>${q.k==='txt'?'ملاحظات التصحيح':'خطوات الحل'}:</b><ol>${q.s.map(x=>`<li${EN?' dir="auto"':''}>${x}</li>`).join('')}</ol>`:''}${q.per?`<p style="margin:6px 0 0;font-size:16px;color:var(--ink2)">توزيع الدرجة: ${q.per}</p>`:''}`;
   fb.querySelectorAll('[data-band]').forEach(b=>b.onclick=()=>{const A2=st.ans[st.i]=st.ans[st.i]||{};A2.band=+b.dataset.band;st.score[st.i]=grade(q,A2)[0];save();render();});
   fb.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{const A2=st.ans[st.i]=st.ans[st.i]||{};A2['g'+b.dataset.g]=+b.dataset.v;st.score[st.i]=grade(q,A2)[0];save();render();});
 }
@@ -410,29 +415,67 @@ function resetAll(){const d=Object.keys(st.checked).length,last=d?Q.reduce((s,q,
 if(st.t0&&!st.end)startTimer();
 // بعد النتيجة (٢٧ ديسمبر): مشاركة الاختبار مع زميل، وبطاقة متابعة واحدة تختفي نهائياً بعد إغلاقها أو فتحها.
 // يوتيوب لرياضيات السابع فقط (شروح القناة لها)، وإنستغرام للصفوف ٨–١٢ (شرط العمر ١٣). لا شيء مشروط بالمتابعة.
-const YT='https://www.youtube.com/@T.ISSA_harthy',IG='https://www.instagram.com/khottah.om/',XID=/g(\d+)-([a-z]+)-/.exec(location.pathname.split('/').pop())||[];
+const YT='https://www.youtube.com/@T.ISSA_harthy',IG='https://www.instagram.com/khottah.om/',XID=DY?[,EXG,'']:/g(\d+)-([a-z]+)-/.exec(location.pathname.split('/').pop())||[];
 const FOL=XID[1]==='7'&&XID[2]==='math'?{k:'yt',u:YT,h:'شروح رياضيات السابع',p:'فيديو قصير لكل درس على يوتيوب.',b:'شاهد الشروح',i:'<rect x="2" y="5" width="20" height="14" rx="4.5"/><path d="M10 9l5 3-5 3z"/>'}
   :+XID[1]>=8?{k:'ig',u:IG,h:'تابع خُطّة',p:'جديد خُطّة وما نضيفه للطلاب، على إنستغرام.',b:'افتح إنستغرام',i:'<rect x="3" y="3" width="18" height="18" rx="5.5"/><circle cx="12" cy="12" r="4.2"/><path d="M17.2 6.8v.01"/>'}:null;
 const seenF=()=>{try{return localStorage.getItem('talib_fol_'+FOL.k);}catch(_){return '1';}},markF=()=>{try{localStorage.setItem('talib_fol_'+FOL.k,'1');}catch(_){}};
 const folCard=()=>FOL&&!seenF()?`<aside class="fol" aria-label="${FOL.h}"><svg viewBox="0 0 24 24" aria-hidden="true">${FOL.i}</svg><div><b>${FOL.h}</b><p>${FOL.p}</p><a href="${FOL.u}" target="_blank" rel="noopener">${FOL.b}</a></div><button type="button" aria-label="إغلاق">×</button></aside>`:'';
-async function shareExam(tot,pct){
-  const n=KH.name(KH.EXK[XID[2]]||XID[2]),t=(pct>=.5?`حصلت على ${fmt(tot)} من ${ar(TOTAL)} في اختبار ${n}`:`اختبار ${n}`)+(XID[1]?` للصف ${ar(XID[1])}`:'')+(pct>=.5?'. جرّب أنت:':'، تعال نحلّه:'),u='https://talib.khotati.com'+location.pathname+'?s=1';
+// ═════ تحدّي اليوم ═════
+const WD=['ح','ن','ث','ر','خ','ج','س'];
+const weekRow=d=>`<ol class="dwk" aria-label="آخر سبعة أيام">${d.week.map(([k,v],i)=>`<li class="${v!=null?'on':''}${i===6?' now':''}"><span>${WD[new Date(k+'T00:00:00Z').getUTCDay()]}</span><i>${v!=null?KH.ic('fire'):''}</i></li>`).join('')}</ol>`;
+function dayIntro(app,dock){
+  audFor(null);$('#meta').textContent='٥ أسئلة، ٣ دقائق';
+  const d=KH.daily(),any=Object.keys(st.checked).length,fin=d.today!=null;
+  app.innerHTML=`<section class="sheet intro"><h1>${fin?'أنجزت تحدّي اليوم':d.streak?'حافظ على سلسلتك':'ابدأ سلسلتك اليوم'}</h1>
+    <p>${fin?`أصبت ${ar(d.today)} من ${ar(Q.length)}. تحدٍّ جديد ينتظرك غداً.`:'خمسة أسئلة من امتحانات الوزارة لصفّك، تتجدّد كل يوم.'}</p>
+    <div class="dst"><b>${KH.ic('fire')}${d.streak?KH.days(d.streak):'لم تبدأ بعد'}</b>${weekRow(d)}</div>
+    ${any||fin?'':`<h2 class="dsh">مواد التحدّي</h2><p>ألغِ المادة التي لا تدرسها.</p><div class="dsj" role="group" aria-label="مواد التحدّي">${DY.all.map(x=>`<button type="button" data-sj="${x}" aria-pressed="${DY.subs.includes(x)}" style="--k:${KH.color(sjk(x))}">${KH.name(sjk(x))}</button>`).join('')}</div>`}</section>`;
+  dock.innerHTML=fin&&any?'<button class="btn" id="go0">شاهد النتيجة</button>':fin?'<a class="btn" href="../">الرئيسية</a>':`<button class="btn" id="go0">${any?'أكمل التحدّي':'ابدأ التحدّي'}</button>`;
+  if($('#go0'))$('#go0').onclick=()=>go(any?firstOpen():0);
+  document.querySelectorAll('[data-sj]').forEach(b=>b.onclick=()=>{const on=b.getAttribute('aria-pressed')==='true',n=on?DY.subs.filter(x=>x!==b.dataset.sj):DY.all.filter(x=>x===b.dataset.sj||DY.subs.includes(x));if(!n.length)return;DY.pick(n);});
+}
+function dayEnd(){
+  const ok=Q.filter((q,i)=>st.checked[i]&&st.score[i]>=q.m).length,left=Q.length-Object.keys(st.checked).length;
+  if(left){st.i=firstOpen();save();return render();}
+  const first=!st.cel,d=KH.dailyDone(ok);RV=null;$('#meta').textContent='النتيجة';document.documentElement.classList.remove('en-ex');EN=false;
+  const msg=ok===Q.length?'علامة كاملة!':ok>=3?'أحسنت، عمل جيد':'تعلّمت شيئاً جديداً اليوم';
+  $('#app').innerHTML=`<section class="score"><div class="scw"><div class="ring"><svg viewBox="0 0 220 150" aria-hidden="true"><path d="M30 84C22 34 78 10 128 16s78 38 66 78-64 48-110 40S28 104 40 62"/></svg><div class="big">${ar(ok)}</div><small>من ${ar(Q.length)}</small></div>${KH.img(ok>=3?'cheer':'show','rbud',EXG)}</div><h1>${msg}</h1><button type="button" class="shr" id="shr">${KH.ic('share')}شارك بطاقتك</button></section>
+    <section class="sheet"><div class="dst${first?' new':''}"><b>${KH.ic('fire')}${KH.days(d.streak)}</b>${weekRow(d)}<p>ارجع غداً لتكبر سلسلتك.</p></div>
+    <h2>أسئلتك</h2><div class="dls">${Q.map((q,i)=>`<button type="button" class="${st.score[i]>=q.m?'g':'n'}" data-go="${i}"><i aria-hidden="true">${st.score[i]>=q.m?'✓':'✗'}</i><b>${KH.name(sjk(q.sj))}</b><small>${st.score[i]>=q.m?'صحيحة':'راجع الحل'}</small></button>`).join('')}</div></section>${folCard()}`;
+  $('#shr').onclick=()=>shareCard({day:1,score:ok,total:Q.length,pct:ok/Q.length,streak:d.streak});bindFol();
+  document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(+b.dataset.go));
+  $('#dock').innerHTML='<a class="btn" href="../">الرئيسية</a>';
+  if(first){st.cel=1;save();if(window.khPV)window.khPV('talib-go:daily-done');const r=$('.ring').getBoundingClientRect();if(ok>=3){sound('end');confetti(r.left+r.width/2,r.top+r.height/2,ok===Q.length?110:60,640);}}
+}
+function bindFol(){const F=$('.fol');if(F){F.querySelector('button').onclick=()=>{markF();F.remove();};F.querySelector('a').onclick=()=>{markF();if(window.khPV)window.khPV('talib-go:'+FOL.k);};}}
+// بطاقة النتيجة صورةً (card.js)، والرابط وحده بديلٌ عنها
+function shareCard(o){
+  const k=DY?'':sjk(XID[2]),g=EXG;
+  const tx=DY?(o.pct>=.5?`أصبت ${ar(o.score)} من ${ar(o.total)} في تحدّي اليوم على خُطّة الطالب. جرّب أنت:`:'أنهيت تحدّي اليوم على خُطّة الطالب. جرّب أنت:'):'',u='https://talib.khotati.com/exams/daily?g='+g+'&s=1';
+  const link=()=>DY?sendLink(tx,u):shareExam(o.tot,o.pct);
+  KH.card({day:!!DY,g,name:DY?'تحدّي اليوم':KH.name(k),sub:DY?`الصف ${ar(g)}`:`الصف ${ar(g)} · ${plain(EX.sub).replace(/\d/g,d=>AR[d]).match(/الفصل الدراسي \S+/)?.[0]||'اختبار الوزارة'}`,color:DY?'#FFA45C':KH.color(k),art:DY?'':KH.art(k),score:DY?ar(o.score):fmt(o.tot),total:ar(DY?o.total:TOTAL),show:o.pct>=.5,streak:o.streak,days:o.streak?KH.days(o.streak):'',buddy:KH.buddy(),ig:+g>=8,
+    text:DY?tx:shareText(o.tot,o.pct),url:DY?u:shareUrl(),link,sent:()=>{if(window.khPV)window.khPV('talib-go:card');}}).catch(link);
+}
+async function sendLink(t,u){
   if(window.khPV)window.khPV('talib-go:share');
   if(navigator.share)try{await navigator.share({text:t,url:u});return;}catch(e){if(e.name==='AbortError')return;}
   window.open('https://wa.me/?text='+encodeURIComponent(t+'\n'+u),'_blank','noopener');
 }
+const shareUrl=()=>'https://talib.khotati.com'+location.pathname+'?s=1';
+const shareText=(tot,pct)=>{const n=KH.name(sjk(XID[2]));return (pct>=.5?`حصلت على ${fmt(tot)} من ${ar(TOTAL)} في اختبار ${n}`:`اختبار ${n}`)+(XID[1]?` للصف ${ar(XID[1])}`:'')+(pct>=.5?'. جرّب أنت:':'، تعال نحلّه:');};
+const shareExam=(tot,pct)=>sendLink(shareText(tot,pct),shareUrl());
 function renderEnd(){
+  if(DY)return dayEnd();
   if(st.t0&&!st.end){st.end=Math.min(Date.now(),st.t0+LIM);save();}tick();
   $('#meta').textContent='النتيجة';
   const tot=Q.reduce((s,q,i)=>s+(st.score[i]||0),0),done=Object.keys(st.checked).length,pct=tot/TOTAL;
   const lost=Q.map((q,i)=>i).filter(i=>st.checked[i]&&(st.score[i]||0)<Q[i].m),wait=lost.filter(pending);RV=null;
   const msg=pct>=.95?'ممتاز، أتقنت هذا الاختبار':pct>=.75?'أحسنت، أنت قريب من الدرجة الكاملة':pct>=.5?'عمل جيد، ومراجعة أخطائك ترفع درجتك':'بداية تتعلّم منها، راجع الحلول ثم أعد المحاولة',b=KH.img(pct>=.5?'cheer':'show','rbud',EXG);
-  $('#app').innerHTML=`<section class="score"><div class="scw"><div class="ring"><svg viewBox="0 0 220 150" aria-hidden="true"><path d="M30 84C22 34 78 10 128 16s78 38 66 78-64 48-110 40S28 104 40 62"/></svg><div class="big">${fmt(tot)}</div><small>من ${ar(TOTAL)}</small></div>${b}</div><h1>${msg}</h1><button type="button" class="shr" id="shr">${KH.ic('share')}شارك الاختبار مع زميلك</button></section>
+  $('#app').innerHTML=`<section class="score"><div class="scw"><div class="ring"><svg viewBox="0 0 220 150" aria-hidden="true"><path d="M30 84C22 34 78 10 128 16s78 38 66 78-64 48-110 40S28 104 40 62"/></svg><div class="big">${fmt(tot)}</div><small>من ${ar(TOTAL)}</small></div>${b}</div><h1>${msg}</h1><button type="button" class="shr" id="shr">${KH.ic('share')}شارك بطاقة نتيجتك</button></section>
     <section class="sheet"><h2>أسئلتك</h2>${wait.length?`<p class="wt"><b>درجتك لم تكتمل:</b> ${cnt(wait.length)} من الأسئلة المقالية. قارن إجابتك بالنموذجية لتُحسب.</p>`:''}${done<Q.length?`<p>بقي ${cnt(Q.length-done)} بلا إجابة.</p>`:''}
     <div class="rv">${Q.map((q,i)=>{const s=st.score[i],c=!st.checked[i]?'':pending(i)?'w':s>=q.m?'g':s>0?'p':'n';return `<button class="${c}" data-go="${i}" aria-label="السؤال ${ar(i+1)}، ${!c?'لم يُجب':fmt(s)+' من '+ar(q.m)}">${ar(i+1)}<small>${c==='w'?'؟':c?fmt(s)+'/'+ar(q.m):'—'}</small></button>`}).join('')}</div>
     <div class="lgd"><span class="g">صحيح</span><span class="p">بعض الدرجة</span><span class="n">يحتاج مراجعة</span></div></section>${folCard()}`;
-  $('#shr').onclick=()=>shareExam(tot,pct);
-  const F=$('.fol');if(F){F.querySelector('button').onclick=()=>{markF();F.remove();};F.querySelector('a').onclick=()=>{markF();if(window.khPV)window.khPV('talib-go:'+FOL.k);};}
+  $('#shr').onclick=()=>shareCard({tot,pct});bindFol();
   document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(+b.dataset.go));
   const cont=done<Q.length;
   // احتفال النتيجة مرة واحدة لكل محاولة
@@ -445,6 +488,6 @@ function renderEnd(){
 window.__khx={get st(){return st},Q,TOTAL,submit};
 render();
 // يُحسب الطالب وهو داخل الأسئلة فقط، ويُعرض العدد في صفحة البداية لا أثناء الحل
-if(KH.live)liveF=KH.live(()=>st.i>=0&&st.i<Q.length,()=>st.i<0);
-if(window.khPV){window.khPV('talib-exam:'+EX.id);if(/[?&]s=1\b/.test(location.search))window.khPV('talib-go:from');}
+if(KH.live&&!DY)liveF=KH.live(()=>st.i>=0&&st.i<Q.length,()=>st.i<0);
+if(window.khPV){window.khPV(DY?'talib-go:daily':'talib-exam:'+EX.id);if(/[?&]s=1\b/.test(location.search))window.khPV('talib-go:from');}
 })();
