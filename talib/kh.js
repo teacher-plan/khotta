@@ -13,7 +13,7 @@ const get=k=>{try{return localStorage.getItem(k);}catch(_){return null;}},set=(k
 const key=n=>{const m=RX.find(r=>r[0].test(n||''));return m?m[1]:'love';};
 const art=(k,c)=>`<svg class="${c||'kart'}" viewBox="0 0 100 100" aria-hidden="true">${(ART[k]||ART.love)[1]}</svg>`;
 const color=k=>(ART[k]||ART.love)[0];
-const I={home:'M4 11l8-7 8 7v9H4z',exam:'M6 3h9l4 4v14H6zM9 12l2 2 4-4M9 18h6',ask:'M4 5h16v11h-8l-4 4v-4H4zM8 10.5h8',go:'M15 6l-6 6 6 6',back:'M9 6l6 6-6 6',moon:'M20 14A8 8 0 1 1 10 4a7 7 0 0 0 10 10z',sun:'M12 8a4 4 0 1 1 0 8a4 4 0 1 1 0-8M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5',play:'M16 5L5 12l11 7z',plan:'M4 6h16v14H4zM4 10.5h16M8.5 3.5v4M15.5 3.5v4M8.5 15l2.3 2.2 4.7-4.4',game:'M7.5 8h9a5 5 0 0 1 4.8 6.4l-.6 2a2.2 2.2 0 0 1-3.7.9L15 15.5H9l-2 1.8a2.2 2.2 0 0 1-3.7-.9l-.6-2A5 5 0 0 1 7.5 8zM8 10.5v3M6.5 12h3M16 11.9v.2',sum:'M6 3h12v18H6zM9 8h6M9 12h6M9 16h3.5',print:'M7 9V4h10v5M7 17H4V9h16v8h-3M7 14h10v6H7z',snd:'M4 10v4h4l5 4V6L8 10zM16.5 9.5a4 4 0 0 1 0 5',mute:'M4 10v4h4l5 4V6L8 10zM17 10l4 4M21 10l-4 4',share:'M12 15V4M8 7.5L12 3.5l4 4M7 11H5v9.5h14V11h-2',plus:'M5 4h14v16H5zM12 8.5v7M8.5 12h7',dots:'M12 4.6a.7.7 0 1 0 .01 0M12 11.3a.7.7 0 1 0 .01 0M12 18a.7.7 0 1 0 .01 0',check:'M5 12.5l4.5 4.5L19 7.5',phone:'M7.5 3h9v18h-9zM11 18h2M12 7v6M9.7 11l2.3 2.3 2.3-2.3',save:'M12 4v10M8 10.5l4 4 4-4M5 19.5h14',cam:'M4 8h3l2-3h6l2 3h3v11H4zM12 10a3.5 3.5 0 1 1 0 7a3.5 3.5 0 1 1 0-7'};
+const I={fire:'M12 3c1 4 5.5 5.5 5.5 11a5.5 5.5 0 0 1-11 0c0-2.4 1.2-3.8 2.3-5 .3 1.6 1 2.3 1.8 2.6C10.2 8.5 10.5 5.5 12 3z',home:'M4 11l8-7 8 7v9H4z',exam:'M6 3h9l4 4v14H6zM9 12l2 2 4-4M9 18h6',ask:'M4 5h16v11h-8l-4 4v-4H4zM8 10.5h8',go:'M15 6l-6 6 6 6',back:'M9 6l6 6-6 6',moon:'M20 14A8 8 0 1 1 10 4a7 7 0 0 0 10 10z',sun:'M12 8a4 4 0 1 1 0 8a4 4 0 1 1 0-8M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5',play:'M16 5L5 12l11 7z',plan:'M4 6h16v14H4zM4 10.5h16M8.5 3.5v4M15.5 3.5v4M8.5 15l2.3 2.2 4.7-4.4',game:'M7.5 8h9a5 5 0 0 1 4.8 6.4l-.6 2a2.2 2.2 0 0 1-3.7.9L15 15.5H9l-2 1.8a2.2 2.2 0 0 1-3.7-.9l-.6-2A5 5 0 0 1 7.5 8zM8 10.5v3M6.5 12h3M16 11.9v.2',sum:'M6 3h12v18H6zM9 8h6M9 12h6M9 16h3.5',print:'M7 9V4h10v5M7 17H4V9h16v8h-3M7 14h10v6H7z',snd:'M4 10v4h4l5 4V6L8 10zM16.5 9.5a4 4 0 0 1 0 5',mute:'M4 10v4h4l5 4V6L8 10zM17 10l4 4M21 10l-4 4',share:'M12 15V4M8 7.5L12 3.5l4 4M7 11H5v9.5h14V11h-2',plus:'M5 4h14v16H5zM12 8.5v7M8.5 12h7',dots:'M12 4.6a.7.7 0 1 0 .01 0M12 11.3a.7.7 0 1 0 .01 0M12 18a.7.7 0 1 0 .01 0',check:'M5 12.5l4.5 4.5L19 7.5',phone:'M7.5 3h9v18h-9zM11 18h2M12 7v6M9.7 11l2.3 2.3 2.3-2.3',save:'M12 4v10M8 10.5l4 4 4-4M5 19.5h14',cam:'M4 8h3l2-3h6l2 3h3v11H4zM12 10a3.5 3.5 0 1 1 0 7a3.5 3.5 0 1 1 0-7'};
 const ic=k=>`<svg class="ki" viewBox="0 0 24 24" aria-hidden="true"><path d="${I[k]}"/></svg>`;
 const LOGO='<svg class="klg" viewBox="0 0 64 64" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="18" fill="#12315C"/><path d="M12 48c8-4 13 4 21 0s11 1 19-3" stroke="#FFC53D" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M41 11l11 10-18 20-13 4 3-14z" fill="#fff"/><path d="M41 11l11 10-6 6.5-11-10z" fill="#FF7A2F"/></svg>';
 
@@ -115,6 +115,14 @@ function live(doing,shown){
   };
   f();setInterval(f,60000);document.addEventListener('visibilitychange',f);return f;
 }
+/* ── تحدّي اليوم (٢٧ ديسمبر): نتيجة كل يوم في الجهاز {التاريخ: عدد الصحيح}، والسلسلة تُحسب منها فلا تُحفظ وحدها. اليوم بتوقيت مسقط ── */
+const dkey=n=>new Date(Date.now()+144e5-(n||0)*864e5).toISOString().slice(0,10);
+const dlog=()=>{try{return JSON.parse(get('talib_daily')||'{}')||{};}catch(_){return {};}};
+function daily(){const d=dlog();let n=0,i=d[dkey()]!=null?0:1;while(d[dkey(i)]!=null){n++;i++;}return {today:d[dkey()],streak:n,week:[6,5,4,3,2,1,0].map(k=>[dkey(k),d[dkey(k)]])};}
+function dailyDone(sc){const d=dlog();if(d[dkey()]==null)d[dkey()]=sc;const k=Object.keys(d).sort().slice(-400);set('talib_daily',JSON.stringify(Object.fromEntries(k.map(x=>[x,d[x]]))));return daily();}
+const days=n=>n===1?'يوم واحد':n===2?'يومان متتاليان':ar(n)+(n<11?' أيام متتالية':' يوماً متتالياً');
+/* ── بطاقة النتيجة للمشاركة: card.js يُحمَّل عند الطلب فقط ── */
+let cjs;const card=o=>{cjs=cjs||new Promise((ok,no)=>{const c=document.createElement('script');c.src=BASE+'card.js?v=1';c.onload=ok;c.onerror=()=>{cjs=null;no();};document.head.append(c);});return cjs.then(()=>window.KHCard(o));};
 visit();document.addEventListener('visibilitychange',visit);addEventListener('pointerdown',visit,{passive:true});
 
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))addEventListener('load',()=>navigator.serviceWorker.register(BASE+'sw.js?v=1',{scope:BASE}).catch(()=>{}));
@@ -130,7 +138,7 @@ async function install(){
 // الحفظ يمرّ على sw.js: كل طلبٍ ناجح يُحفظ هناك، فالنجاح هنا يعني أنه محفوظ
 const jget=async u=>{const r=await fetch(BASE+u);if(!r.ok)throw 0;return r.json();};
 async function need(g){const [o,l]=await Promise.all([jget('offline.json?v=1'),jget('learn/index.json')]),e=o[g]||{b:0,f:[]},m=l.filter(x=>x.g===+g);
-  return {f:[...e.f,...m.map(x=>'learn/'+x.id+'.json')],b:e.b+m.length*6000,x:e.f.filter(x=>/\.html$/.test(x)).length,l:m.length};}
+  return {f:[...e.f,...(+g>=5?['exams/daily.html','exams/daily/'+g+'-1.json','exams/daily/'+g+'-2.json','card.js?v=1']:[]),...m.map(x=>'learn/'+x.id+'.json')],b:e.b+m.length*6000,x:e.f.filter(x=>/\.html$/.test(x)).length,l:m.length};}
 async function saveGrade(g,tick){
   if(!('serviceWorker' in navigator))throw 0;
   await navigator.serviceWorker.ready;
@@ -188,6 +196,10 @@ const css=document.createElement('style');css.textContent=`:root{--c:#FFC53D;--k
 @keyframes khi{0%{transform:translateY(-115%);animation-timing-function:cubic-bezier(.2,.9,.3,1)}11%,88%{transform:none;animation-timing-function:ease-in}100%{transform:translateY(-115%)}}
 @keyframes klive{from{box-shadow:0 0 0 0 rgba(91,224,143,.65)}to{box-shadow:0 0 0 9px rgba(91,224,143,0)}}
 @media (max-width:359px){.kpl img:nth-child(3){display:none}}
-@media (prefers-reduced-motion:reduce){.klive,.klive *{animation:none!important}}@media print{.klive{display:none}}`;document.head.appendChild(css);
-window.KH={BASE,ART,EXK,BUD,LOGO,key,art,color,ic,theme,buddy,img,chooseBuddy,app,rest,tabs,live,liveShow,liveHi,ar,name:k=>(ART[k]||[])[2]||k};
+@media (prefers-reduced-motion:reduce){.klive,.klive *{animation:none!important}}@media print{.klive{display:none}}
+
+.kcd{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:calc(18px + env(safe-area-inset-top,0px)) 18px 8px}.kcd img{width:auto;max-width:100%;max-height:min(66vh,620px);border-radius:26px;box-shadow:0 14px 40px rgba(18,49,92,.28);animation:kcin .5s cubic-bezier(.3,1.4,.5,1) both}
+.kcd p{color:var(--kmu);text-align:center;margin:0}.klay .klk{border:0;background:none;color:inherit;font:700 16px 'Baloo Bhaijaan 2',sans-serif;text-decoration:underline;min-height:44px;cursor:pointer}
+@keyframes kcin{from{transform:scale(.8) rotate(-4deg);opacity:0}}@media (prefers-reduced-motion:reduce){.kcd img{animation:none}}`;document.head.appendChild(css);
+window.KH={BASE,ART,EXK,BUD,LOGO,key,art,color,ic,theme,buddy,img,chooseBuddy,app,rest,tabs,live,liveShow,liveHi,daily,dailyDone,dkey,days,card,layer,ar,name:k=>(ART[k]||[])[2]||k};
 })();

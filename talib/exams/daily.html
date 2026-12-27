@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>تحدّي اليوم · خُطّة الطالب</title>
+<meta name="description" content="خمسة أسئلة قصيرة كل يوم من امتحانات الوزارة لصفّك، تُصحَّح فوراً.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@500;600;700;800&family=Harmattan:wght@500;600;700&display=swap">
+<script src="../kh.js?v=8"></script>
+<link rel="stylesheet" href="exam.css?v=9">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="brand" href="../" aria-label="رجوع إلى الرئيسية"></a>
+    <span class="pill" id="meta"></span>
+  </header>
+  <div class="bar" aria-hidden="true"><i id="prog"></i></div>
+  <main id="app"></main>
+  <p class="note">الأسئلة منقولة من امتحانات وزارة التربية والتعليم.</p>
+  <p class="by">إعداد: أ. عيسى الحارثي</p>
+</div>
+<div class="dock"><div class="in2" id="dock"></div></div>
+<script src="pv.js"></script>
+<script>
+// تحدّي اليوم: خمسة أسئلة من daily/<الصف>-<الفصل>.json (يبنيها tools/talib-daily/build.mjs).
+// الاختيار محسوب من التاريخ: كل طلاب الصف يرون الأسئلة نفسها، ولا يتكرّر سؤال حتى تنتهي أسئلة مادته.
+(async()=>{
+  const get=k=>{try{return localStorage.getItem(k);}catch(_){return null;}},set=(k,v)=>{try{localStorage.setItem(k,v);}catch(_){}};
+  const P=new URLSearchParams(location.search),g=+(get('talib_grade')||P.get('g'));
+  if(!(g>=5&&g<=12)){location.replace('../');return;}
+  if(!get('talib_grade'))set('talib_grade',String(g));
+  const day=KH.dkey(),mo=+day.slice(5,7),term=mo>=2&&mo<=8?2:1,N=Math.floor(Date.parse(day)/864e5);
+  let B;try{const r=await fetch('daily/'+g+'-'+term+'.json');if(!r.ok)throw 0;B=await r.json();}
+  catch(_){document.getElementById('app').innerHTML='<section class="sheet"><h1>تعذّر تحميل التحدّي</h1><p>تحقّق من الإنترنت ثم أعد المحاولة.</p></section>';document.getElementById('dock').innerHTML='<button class="btn" onclick="location.reload()">حاول مرة أخرى</button>';return;}
+  const all=Object.keys(B);let subs=(get('talib_dsub_'+g)||'').split(',').filter(x=>all.includes(x));if(!subs.length)subs=all;
+  const id='day-'+day+'-'+g;
+  // تحدّيات الأيام الماضية لا حاجة إليها (النتيجة وحدها في talib_daily)
+  try{Object.keys(localStorage).forEach(k=>{if(k.startsWith('khx-day-')&&k!=='khx-'+id)localStorage.removeItem(k);});}catch(_){}
+  const Q=[0,1,2,3,4].map(i=>{const t=N*5+i,s=subs[t%subs.length],L=B[s];return {...L[Math.floor(t/subs.length)%L.length],sj:s};});
+  window.EXAM={id,h1:'تحدّي اليوم',sub:'',Q,day:{g,all,subs,pick(n){set('talib_dsub_'+g,n.join(','));location.reload();}}};
+  const s=document.createElement('script');s.src='exam.js?v=10';document.body.append(s);
+})();
+</script>
+</body>
+</html>
