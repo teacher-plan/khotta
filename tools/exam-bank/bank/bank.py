@@ -2,6 +2,7 @@
 """مخزن أسئلة الامتحانات النهائية — فحص وقصّ وتقرير.
   bank.py lessons 5                    يجلب دروس الصف (كل المواد والفصول) إلى lessons/g5.json
   bank.py crop  items/g5-math-s2/X.json ملف.pdf     يقصّ الرسوم (fb) إلى fig/
+  bank.py px    items/…/X.json          يحوّل px=[صفحة الملف، س١، ص١، س٢، ص٢] المقروءة من صورة sheet.py كما تُعرض (عرضها 1623، عمودان، صفحة A4 طولية) إلى fb
   bank.py check [g5-math-s2]           يفحص كل الامتحانات (يخرج برمز ١ عند خطأ)
   bank.py report g5-math-s2            عدد الأسئلة لكل درس
 صيغة ملف الامتحان: انظر README.md
@@ -25,6 +26,17 @@ def lessons(g):
 def lmap(key):
     g,s,sem=key.split('-'); d=load(R('lessons',g+'.json'))['subjects']; name=load(R('subjects.json')).get(s) or SUBJ[s]
     return {l['id']:(u['unit'],l['lesson']) for u in d[name][SEM[sem]] for l in u['lessons']}
+
+def dump(e):
+    h={k:v for k,v in e.items() if k!='q'}
+    return json.dumps(h,ensure_ascii=False,separators=(',',':'))[:-1]+',"q":[\n'+',\n'.join(json.dumps(q,ensure_ascii=False) for q in e['q'])+'\n]}\n'
+def px(f,W=811.5,H=1148):
+    e=load(f)
+    for q in e['q']:
+        if 'px' not in q: continue
+        p,a,b,c,d=q.pop('px'); ox=W*int((a+c)/2//W); oy=H*int((b+d)/2//H)
+        q['fb']=[p]+[max(0,min(1000,round(v))) for v in ((a-ox)/W*1000,(b-oy)/H*1000,(c-ox)/W*1000,(d-oy)/H*1000)]
+    open(f,'w',encoding='utf-8').write(dump(e))
 
 def crop(f,pdf):
     from PIL import Image,ImageChops
