@@ -67,7 +67,7 @@ function tabs(on){
 let ask=null;const appCbs=[];
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;appCbs.forEach(f=>f());});
 addEventListener('appinstalled',()=>{ask=null;set('talib_app','done');appCbs.forEach(f=>f());});
-const h1=document.head;for(const [r,h] of [['manifest','manifest.json?v=1'],['apple-touch-icon','app/apple-180.png?v=1'],['icon','app/icon-192.png?v=1']])if(!h1.querySelector(`link[rel="${r}"]`)){const l=document.createElement('link');l.rel=r;l.href=BASE+h;h1.appendChild(l);}
+const h1=document.head;for(const [r,h] of [['manifest','manifest.json?v=2'],['apple-touch-icon','app/apple-180.png?v=2'],['icon','app/icon-192.png?v=2']])if(!h1.querySelector(`link[rel="${r}"]`)){const l=document.createElement('link');l.rel=r;l.href=BASE+h;h1.appendChild(l);}
 /* ── عدّاد الدخول (٢٦ ديسمبر): صفٌّ في page_views لكل دخولٍ إلى الموقع من أي صفحة، بلا اسم ولا بيانات شخصية.
    الدخول الجديد = أول فتح، أو عودةٌ بعد ٣٠ دقيقة من آخر استعمال. kh_vid رمز الجهاز العشوائي نفسه في pv.js ── */
 function visit(){
@@ -124,7 +124,7 @@ async function install(){
   if(ask){const a=ask;ask=null;a.prompt();const r=await a.userChoice.catch(()=>({}));if(r.outcome==='accepted')set('talib_app','done');appCbs.forEach(f=>f());return;}
   const st=ios?[['share','اضغط زر المشاركة','في شريط متصفّح سفاري'],['plus','اختر «إضافة إلى الشاشة الرئيسية»','مرّر القائمة إلى أسفل إن لم تظهر'],['check','اضغط «إضافة»','ثم افتح الأيقونة واختر صفّك']]
     :[['dots','افتح قائمة المتصفّح','النقاط الثلاث في أعلى الشاشة'],['plus','اختر «تثبيت التطبيق»','أو «إضافة إلى الشاشة الرئيسية»'],['check','أكّد التثبيت','وتظهر الأيقونة بين تطبيقاتك']];
-  const d=layer(`<div class="ktop"><img class="kapi" src="${BASE}app/icon-192.png?v=1" alt=""><h1>ثبّت خُطّة الطالب</h1><p>ثلاث خطوات فقط.</p></div><ol class="kst">${st.map(([i,a,b],n)=>`<li>${ic(i)}<span><b>${a}</b><small>${b}</small></span></li>`).join('')}</ol><p class="kno">فتحت الرابط من واتساب ولم تجد الخيار؟ افتحه في ${ios?'سفاري':'كروم'} أولاً.</p><div class="kact"><button type="button" class="kb1">فهمت</button></div>`,'خطوات التثبيت');
+  const d=layer(`<div class="ktop"><img class="kapi" src="${BASE}app/icon-192.png?v=2" alt=""><h1>ثبّت خُطّة الطالب</h1><p>ثلاث خطوات فقط.</p></div><ol class="kst">${st.map(([i,a,b],n)=>`<li>${ic(i)}<span><b>${a}</b><small>${b}</small></span></li>`).join('')}</ol><p class="kno">فتحت الرابط من واتساب ولم تجد الخيار؟ افتحه في ${ios?'سفاري':'كروم'} أولاً.</p><div class="kact"><button type="button" class="kb1">فهمت</button></div>`,'خطوات التثبيت');
   d.querySelector('button').onclick=()=>d.done();
 }
 // الحفظ يمرّ على sw.js: كل طلبٍ ناجح يُحفظ هناك، فالنجاح هنا يعني أنه محفوظ
