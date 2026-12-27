@@ -82,6 +82,39 @@ function visit(){
     headers:{'Content-Type':'application/json',apikey:K,Authorization:'Bearer '+K,Prefer:'return=minimal'},
     body:JSON.stringify({page:'talib-visit',ref:'v:'+v})}).catch(()=>{});}catch(_){}
 }
+/* ── كم طالباً يؤدّي اختباراً الآن (٢٧ ديسمبر) ──
+   doing() صحيحة والطالب داخل الأسئلة وقد لمس الصفحة خلال ٥ دقائق: عندها فقط يُحسب. غير ذلك قراءةٌ بلا عدّ.
+   العدد حقيقي دائماً: دون ٥ يُعرض عدد اليوم، ودونه لا يُعرض شيء. */
+let liveEl=null,touched=Date.now();
+addEventListener('pointerdown',()=>{touched=Date.now();},{passive:true});addEventListener('keydown',()=>{touched=Date.now();});
+const stu=n=>n%100>=3&&n%100<=10?'طلاب':n%100>=11?'طالباً':'طالب';
+// «لست وحدك»: ثلاثة من أصدقاء خُطّة يطلّون من أسفل الشريط، ورفيق الطالب أوّلهم
+let liveD=null;
+const pals=()=>{const g=get('talib_grade'),me=buddy()||'salem';return [me,...['maryam','salem','noura','hamad'].filter(b=>b!==me)].slice(0,3).map((b,i)=>`<img src="${src(b,i===1?'cheer':'wave',g)}" alt="" style="--i:${i}">`).join('');};
+const liveTx=d=>d.now>=5?`<i aria-hidden="true"></i><b>${ar(d.now)}</b> ${stu(d.now)} يؤدّون اختباراً الآن`:`<b>${ar(d.today)}</b> ${stu(d.today)} أدّوا اختباراً اليوم`;
+const liveBox=(d,c)=>{const e=document.createElement('div');e.className='klive '+(c||'');e.innerHTML=`<div class="kin"><div class="ktx"><strong>لست وحدك!</strong><span>${liveTx(d)}</span></div><div class="kpl" aria-hidden="true">${pals()}</div></div>`;return e;};
+function liveShow(d){
+  liveD=d.now>=5||d.today>=5?d:null;
+  if(!liveD){if(liveEl)liveEl.hidden=true;return;}
+  if(!liveEl){liveEl=liveBox(d);document.body.prepend(liveEl);}
+  else liveEl.querySelector('.ktx span').innerHTML=liveTx(d);
+  liveEl.hidden=false;
+}
+// تحيّة قصيرة لحظة بدء الاختبار: تنزل من الأعلى وتختفي وحدها، ولا تمنع اللمس
+function liveHi(){if(!liveD||liveD.now<5)return;const e=liveBox(liveD,'khi');e.querySelector('strong').textContent='بالتوفيق، لست وحدك!';document.body.append(e);setTimeout(()=>e.remove(),3400);}
+function live(doing,shown){
+  if(location.hostname!=='talib.khotati.com')return;
+  const f=async()=>{
+    if(document.hidden||navigator.onLine===false)return;
+    const on=doing&&doing()&&Date.now()-touched<3e5,see=!shown||shown();
+    if(!on&&!see)return;
+    let v=get('kh_vid');if(!v){v=Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);set('kh_vid',v);}
+    const K='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1rZHNubmZra2R3ZGt5d253bmpoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzkwMDk0MDgsImV4cCI6MjA5NDU4NTQwOH0.girscgcDBxUi2O1kWjD5Q_Uc-6bJZEtuAa_tpZlazQo';
+    try{const r=await fetch('https://mkdsnnfkkdwdkywnwnjh.supabase.co/rest/v1/rpc/talib_live_count',{method:'POST',headers:{'Content-Type':'application/json',apikey:K,Authorization:'Bearer '+K},body:JSON.stringify(on?{p_ref:v}:{})});
+      if(r.ok&&see)liveShow(await r.json());}catch(_){}
+  };
+  f();setInterval(f,60000);document.addEventListener('visibilitychange',f);return f;
+}
 visit();document.addEventListener('visibilitychange',visit);addEventListener('pointerdown',visit,{passive:true});
 
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))addEventListener('load',()=>navigator.serviceWorker.register(BASE+'sw.js?v=1',{scope:BASE}).catch(()=>{}));
@@ -112,5 +145,5 @@ async function saveGrade(g,tick){
 const app={isApp,ios,install,need,save:saveGrade,can:()=>!isApp()&&get('talib_app')!=='done',on:f=>appCbs.push(f)};
 
 const css=document.createElement('style');css.textContent=`/*CSS*/`;document.head.appendChild(css);
-window.KH={BASE,ART,EXK,BUD,LOGO,key,art,color,ic,theme,buddy,img,chooseBuddy,app,rest,tabs,ar,name:k=>(ART[k]||[])[2]||k};
+window.KH={BASE,ART,EXK,BUD,LOGO,key,art,color,ic,theme,buddy,img,chooseBuddy,app,rest,tabs,live,liveShow,liveHi,ar,name:k=>(ART[k]||[])[2]||k};
 })();
