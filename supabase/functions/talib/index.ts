@@ -173,7 +173,7 @@ const OPS_SPEC = `صيغة المخرَج: JSON فقط بهذا الشكل:
 لا Markdown ولا LaTeX ولا HTML.`;
 
 const OPS_T = new Set(["title", "text", "q", "math", "box", "note", "warn", "sep", "bar", "line"]);
-// يُعاد الحذف حتى لا يبقى وسم: «<<b>script>» يصير وسماً بعد المرّة الأولى (والواجهة تهرّب النصّ أيضاً)
+// الحذف حتى الثبات صيغةٌ يطلبها فحص CodeQL. والحماية الفعلية تهريب النصّ في الواجهة (esc)؛ ولا تُحذف «<» وحدها لأنها علامة رياضية
 const untag = (t: string) => { let p: string; do { p = t; t = t.replace(/<[^>]*>/g, ""); } while (t !== p); return t; };
 const s = (v: unknown, n = 400) => clip(untag(String(v ?? "")), n);
 function cleanScript(raw: Any, maxSteps = 40): Any | null {
