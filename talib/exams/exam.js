@@ -262,7 +262,43 @@ function fit(){
 function check(){
   const q=Q[st.i],a=st.ans[st.i]||{};
   if(!answered(q,a)){const b=$('#chk');b.textContent='أجب أولاً';setTimeout(()=>{if($('#chk'))$('#chk').textContent='تحقّق'},1300);return;}
-  st.checked[st.i]=1;st.score[st.i]=grade(q,a)[0];ckT=Date.now();save();render();showRes();
+  st.checked[st.i]=1;st.score[st.i]=grade(q,a)[0];ckT=Date.now();save();render();showRes();celebrate(q);
+}
+// ── تأثيرات الإجابة (٢٧ ديسمبر): تُعرض مرة واحدة لحظة «تحقّق» فقط، لا عند الرجوع إلى السؤال ولا في الامتحان التجريبي.
+// الصحّ: علامة تُرسم وقصاصات والرفيق يقفز. الخطأ: هزّة خفيفة ثم دائرة قلمٍ على الإجابة الصحيحة. تقف كلها مع «تقليل الحركة» في الجهاز.
+const CALM=matchMedia('(prefers-reduced-motion:reduce)');
+function confetti(x,y,n,pow){
+  if(CALM.matches)return;
+  const box=document.createElement('div'),C=['#FFC53D','#FF7A2F','#1F8A5B','#2F7FD0','#8A5CD1','#FF9DB0'];box.className='cfx';box.setAttribute('aria-hidden','true');document.body.append(box);
+  let last;
+  for(let i=0;i<n;i++){
+    const e=document.createElement('i'),a=-Math.PI/2+(Math.random()-.5)*2.3,v=(.55+Math.random()*.75)*pow,sp=(Math.random()-.5)*1100,w=7+Math.random()*7,T=1+Math.random()*.7,K=[];
+    e.style.cssText=`left:${x}px;top:${y}px;width:${w}px;height:${i%3?w*.55:w}px;background:${C[i%6]};border-radius:${i%3?2:9}px`;
+    for(let k=0;k<=12;k++){const t=k/12*T;K.push({transform:`translate(${Math.cos(a)*v*t*(1-t*.22)}px,${Math.sin(a)*v*t+560*t*t}px) rotate(${sp*t}deg) scaleY(${k%2&&i%3?.35:1})`,opacity:k<9?1:(12-k)/3});}
+    box.append(e);const an=e.animate(K,{duration:T*1000,fill:'both',easing:'linear'});if(!last||T>last[1])last=[an,T];
+  }
+  last[0].onfinish=()=>box.remove();
+}
+// دائرة القلم حول الخيار الصحيح، بأسلوب دائرة الدرجة في صفحة النتيجة
+function penRing(o){
+  const w=o.offsetWidth+14,h=o.offsetHeight+14,g=document.createElementNS('http://www.w3.org/2000/svg','svg');g.setAttribute('viewBox',`0 0 ${w} ${h}`);g.setAttribute('class','pen');g.setAttribute('aria-hidden','true');
+  const x=v=>(v*w).toFixed(1),y=v=>(v*h).toFixed(1);
+  g.innerHTML=`<path pathLength="100" d="M${x(.9)} ${y(.1)}C${x(.6)} ${y(-.02)} ${x(.1)} ${y(.0)} ${x(.02)} ${y(.45)}S${x(.3)} ${y(1)} ${x(.6)} ${y(.97)} ${x(1.01)} ${y(.8)} ${x(.98)} ${y(.42)} ${x(.8)} ${y(.05)} ${x(.62)} ${y(.04)}"/>`;
+  o.classList.add('penned');o.append(g);
+}
+function celebrate(q){
+  const c=res(q),v=$('.vd');if(c==='w'||!v)return;
+  v.classList.add('fx');
+  if(c==='good'){
+    let n=0;for(let j=st.i;j>=0&&st.checked[j]&&st.score[j]>=Q[j].m;j--)n++;
+    const big=n>=3&&n%3===0,b=v.querySelector('i').getBoundingClientRect();
+    if(n>=3)v.querySelector('b').insertAdjacentHTML('afterend',`<small>${ar(n)}${n<11?' إجابات صحيحة متتالية':' إجابة صحيحة متتالية'}</small>`);
+    if(!CALM.matches){v.insertAdjacentHTML('beforeend',KH.img('cheer','jump',EXG));const im=v.querySelector('.jump');if(im)im.onanimationend=()=>im.remove();}
+    confetti(b.left+b.width/2,b.top,big?70:34,big?760:600);
+  }else{
+    document.querySelectorAll('#ans .bad').forEach(e=>e.classList.add('shk'));
+    const ok=[...document.querySelectorAll('#ans .opt.ok')];if(ok.length===1&&c==='no')penRing(ok[0]);
+  }
 }
 // نتيجة السؤال (٢٦ ديسمبر): شريطٌ ثابت فوق الأزرار يقول صحّ أم خطأ وما الصحيح، فلا يفوت الطالبَ تصحيحُه
 const res=q=>{const a=st.ans[st.i]||{},[sc,d]=grade(q,a),pend=(q.k==='txt'&&d.tx.includes(null))||(q.k==='wr'&&!d.wr);return pend?'w':sc>=q.m?'good':sc>0?'part':'no';};
@@ -270,7 +306,7 @@ const optTx=h=>/<(img|svg|table|div|br|p)\b/.test(h)||plain(h).length>60?'':h;
 function verdict(q){
   const c=res(q),tx=q.k==='mc'?optTx(String(q.o[q.a])):'',v=document.createElement('div');v.className='vd '+c;v.setAttribute('role','status');
   const more=c==='good'?'':c==='w'?'قارن إجابتك بالإجابة النموذجية أعلاه':tx?`الإجابة الصحيحة: <bdi>${tx}</bdi>`:q.k==='mc'||q.k==='sels'||q.k==='yn'?'الإجابة الصحيحة بالأخضر':'اقرأ الإجابة الصحيحة في الحل أعلاه';
-  v.innerHTML=`<i aria-hidden="true">${c==='good'?'✓':c==='no'?'✗':c==='w'?'؟':'½'}</i><span><b>${{good:'إجابة صحيحة',no:'إجابة خاطئة',part:'صحيحة جزئياً',w:'قيّم إجابتك'}[c]}</b>${more?`<small>${more}</small>`:''}</span>`;
+  v.innerHTML=`<i aria-hidden="true">${c==='good'?'<svg viewBox="0 0 24 24"><path pathLength="100" d="M5 12.5l4.5 4.5L19 7.5"/></svg>':c==='no'?'✗':c==='w'?'؟':'½'}</i><span><b>${{good:'إجابة صحيحة',no:'إجابة خاطئة',part:'صحيحة جزئياً',w:'قيّم إجابتك'}[c]}</b>${more?`<small>${more}</small>`:''}</span>`;
   mathify(v);$('#dock').prepend(v);
 }
 // بعد «تحقّق» تتحرّك الصفحة حتى يظهر الحل، وتبقى الخيارات الملوّنة ظاهرة ما أمكن
@@ -373,6 +409,8 @@ function renderEnd(){
   const F=$('.fol');if(F){F.querySelector('button').onclick=()=>{markF();F.remove();};F.querySelector('a').onclick=()=>{markF();if(window.khPV)window.khPV('talib-go:'+FOL.k);};}
   document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(+b.dataset.go));
   const cont=done<Q.length;
+  // احتفال النتيجة مرة واحدة لكل محاولة
+  if(pct>=.75&&!cont&&!st.cel){st.cel=1;save();const r=$('.ring').getBoundingClientRect();confetti(r.left+r.width/2,r.top+r.height/2,90,640);}
   $('#dock').innerHTML=(lost.length?`<button class="btn" id="rvw">راجع أخطاءك</button>`:'')+(cont?`<button class="btn${lost.length?' sec':''}" id="cont">أكمل</button>`:'')+(lost.length&&cont?'':`<button class="btn${lost.length||cont?' sec':''}" id="rst">أعد الاختبار</button>`);
   if($('#rst'))$('#rst').onclick=resetAll;if($('#cont'))$('#cont').onclick=()=>go(firstOpen());
   if($('#rvw'))$('#rvw').onclick=()=>{RV=lost;go(lost[0]);};
