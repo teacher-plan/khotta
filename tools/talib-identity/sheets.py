@@ -1,0 +1,35 @@
+# لوحات المعاينة: رسوم المواد، والشخصيات، وشاشاتها. يعمل من أي مجلد مخرجات: python3 sheets.py
+import sys,os;H0=os.path.dirname(os.path.abspath(__file__));sys.path.insert(0,H0)
+from art import ART
+import viv as V
+ch=lambda n,c='':open(f'{H0}/chars/{n}.svg').read().replace('<svg ',f'<svg class="ch {c}" ',1)
+a=lambda k,c='art':f'<svg class="{c}" viewBox="0 0 100 100">{ART[k][2]}</svg>'
+top='<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8">'+V.F
+sh='body{margin:0;width:900px;background:#fff;font-family:"Baloo Bhaijaan 2";color:#12315C;padding:30px 0}h1{font-size:36px;text-align:center;margin:0 0 18px}'
+# ١) رسوم المواد
+open('m1.html','w').write(f'''{top}<style>{sh}main{{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;padding:0 26px}}div{{border-radius:26px;height:156px;text-align:center;padding-top:16px;font-weight:700;font-size:17px;line-height:1.2}}svg{{width:98px;height:98px;display:block;margin:0 auto 6px}}</style><h1>رسمة لكل مادة</h1><main>'''+''.join(f'<div style="background:{v[1]}">{a(k)}{v[0]}</div>' for k,v in ART.items())+'</main></html>')
+# ٢) الشخصيات
+N={'salem':('سالم','يحبّ المسائل الصعبة','#FFC53D'),'maryam':('مريم','ترتّب أفكارها قبل الحلّ','#8CCBFF'),'hamad':('حمد','يتعلّم باللعب والحركة','#86E0A6'),'noura':('نورة','ترسم ما تفهمه','#D3C0FF')}
+rows=''.join(f'<section style="background:{c}"><div class="t"><h2>{n}</h2><p>{d}</p></div>'+''.join(f'<figure>{ch(k+"-"+p)}<b>{l}</b></figure>' for p,l in [('wave','ترحيب'),('think','تفكير'),('cheer','فرحة'),('oops','تشجيع')])+f'<figure class="tn">{ch(k+"T-calm")}<b>الثانوي</b></figure></section>' for k,(n,d,c) in N.items())
+open('m2.html','w').write(f'''{top}<style>{sh}section{{margin:0 26px 16px;border-radius:32px;display:grid;grid-template-columns:180px repeat(4,1fr) 140px;align-items:end;padding:18px 20px 12px;height:262px}}.t{{align-self:center}}h2{{font-size:38px;margin:0}}p{{margin:0;font-size:18px;line-height:1.4}}figure{{margin:0;text-align:center}}.ch{{height:176px;max-width:136px}}.tn .ch{{height:206px}}b{{display:block;font-size:16px}}</style><h1>رفاق الطالب</h1>{rows}</html>''')
+# ٣) الشاشات
+P={}
+def bub(t,s=''):return f'<div class="bub">{t}{"<small>"+s+"</small>" if s else ""}</div>'
+P['g']=f'''<div class="top"><div class="br">{V.logo}<b>خُطّة الطالب</b></div><h1>اختر رفيقك</h1><p class="sb">يشرح معك ويشجّعك، وتغيّره متى شئت</p></div><div class="bd"><div class="cp">'''+''.join(f'<div class="{"on" if k=="salem" else ""}" style="background:{c}">{ch(k+("-wave" if k=="salem" else "-calm"))}<b>{n}</b></div>' for k,(n,d,c) in N.items())+'</div></div><div class="dk"><span class="s2 tx">بدون رفيق</span><span class="nx">هذا رفيقي</span></div>'
+sub=[('math','الرياضيات','٨٣ درساً'),('sci','العلوم','٣٤ درساً'),('ar','اللغة العربية','٧٥ درساً'),('en','اللغة الإنجليزية','٣٣ درساً'),('isl','التربية الإسلامية','٥٣ درساً'),('soc','الدراسات الاجتماعية','٩ دروس')]
+tiles=''.join(f'<div class="t" style="--c:{ART[k][1]}"><b>{t}</b><small>{n}</small>{a(k)}</div>' for k,t,n in sub)
+P['h']=f'''<div class="top hm"><div class="br">{V.logo}<b>خُطّة الطالب</b><span class="g">الصف ٧</span></div><h1>صباح الخير<br>ماذا نتعلّم اليوم؟</h1><div class="pw">{ch('salem-wave')}</div>{V.ask}</div><div class="bd"><h3>موادّك</h3><div class="sh">{tiles}</div></div>'''+V.tab(0)
+P['i']=f'''<div class="qt math"><div class="br"><i class="bk">{V.ic('back')}</i><b>السؤال ١ من ٢٨</b><span class="g">{V.ic('clk')}٨٨:٤٠</span></div><div class="pg"><i style="width:4%"></i></div></div><div class="bd q"><small>درجة واحدة</small><h2>حوّط على قيمة {V.P['c'].split('قيمة ')[1].split('</h2>')[0]}</h2><div class="ops"><div class="op">٢</div><div class="op">٣</div><div class="op ok">٤</div><div class="op bad">٨</div></div><div class="hlp">{ch('maryam-oops')}<div class="bub"><b>اقتربت من الحلّ</b>٨ هي نصف ١٦. نبحث عن عددٍ إذا ضربناه في نفسه نتج ١٦.<br><b>٤ × ٤ = ١٦</b></div></div></div><div class="dk"><span class="nx">فهمت، التالي</span></div>'''
+P['j']=f'''<div class="rest">{ch('noura-calm')}<h1>وقت استراحة قصيرة</h1><p>درست ٤٠ دقيقة. اشرب ماءً وحرّك جسمك، ودرسك محفوظ في مكانه.</p></div><div class="dk"><span class="s2 tx">أكمل الدرس</span><span class="nx">خمس دقائق</span></div>'''
+P['k']=V.P['d'].replace('<div class="sc">',ch('hamad-cheer','rc')+'<div class="sc">')
+big=lambda R:'<h3>موادّك</h3><div class="rw">'+''.join(f'<div style="--c:{ART[k][1]}"><i class="sq">{a(k)}</i><b>{t}<small>{n}</small></b>{V.ic("go")}</div>' for k,t,n in R)+'</div>'
+P['l']=f'''<div class="top hm"><div class="br">{V.logo}<b>خُطّة الطالب</b><span class="g">الصف ١٢</span></div><h1>مساء الخير<br>ماذا نراجع؟</h1><div class="pw">{ch('maryamT-calm')}</div>{V.ask}</div><div class="bd"><div class="cont ex">{V.ic('exam')}<div><b>اختبارات الوزارة</b><small>٢١ اختباراً لصفّك في الفصل الأول</small></div>{V.ic('go')}</div>{big([('phy','الفيزياء','٢٤ درساً'),('chem','الكيمياء','١٦ درساً'),('bio','الأحياء','١٨ درساً')])}</div>'''+V.tab(0)
+css=V.css+'''.ch{overflow:visible}.hm{position:relative;overflow:hidden}.hm h1{font-size:29px;line-height:1.35}.pw{position:absolute;left:14px;top:60px;height:110px;width:150px;overflow:hidden}.pw .ch{height:200px;width:150px}.hm .ask{position:relative;margin-top:16px}.hm .br{position:relative;z-index:1}
+.sb{font-size:17px;color:#12315C}.top .sb{margin-top:-8px}.cp{display:grid;grid-template-columns:1fr 1fr;gap:12px}.cp div{border-radius:28px;text-align:center;padding:16px 0 8px;height:240px;color:#12315C}.cp .ch{height:174px;width:130px}.cp b{display:block;font-size:20px}.cp .on{box-shadow:0 0 0 4px #fff,0 0 0 8px #12315C}
+.tx{font-weight:700;font-size:17px}.op.bad{background:#FFD5CB;box-shadow:inset 0 0 0 3px #C8452E}.b-i .op{height:78px}.b-i .q{padding-top:16px}.b-i h2{margin-bottom:14px}.hlp{display:flex;align-items:flex-end;gap:12px;margin-top:22px}.hlp .ch{height:178px;width:112px;flex:none}.bub{background:#FFF1CC;border-radius:24px 24px 6px 24px;padding:14px 16px;font-size:17px;margin-bottom:26px}.hlp .bub>b:first-child{display:block;font-size:20px}
+.rest{background:#D3C0FF;color:#12315C;height:844px;text-align:center;padding:90px 30px}.rest .ch{height:330px;width:240px}.rest h1{font-size:31px;margin:26px 0 8px}.rest p{font-size:19px;line-height:1.6}.b-j .s2{background:#fff;border-color:#fff}
+.res{position:relative}.rc{position:absolute;height:150px;width:96px;left:14px;top:74px}.b-k .sc{margin-inline-start:0;margin-inline-end:auto}'''
+T={'g':'اختيار الرفيق','h':'الرئيسية','i':'عند الخطأ','k':'النتيجة','j':'وقت الراحة','l':'الثانوي'}
+for k,v in P.items():open(f'v{k}.html','w').write(f'{V.H}<style>{css}</style><body class="b-{k}">{v}</body></html>')
+for n,g in enumerate(['gh','ik','jl'],3):
+  open(f'm{n}.html','w').write(V.H+'<style>body{margin:0;width:900px;background:#E6E9ED;font-family:"Baloo Bhaijaan 2";color:#12315C;padding:24px 0 30px}main{display:flex;justify-content:center;gap:34px}figure{margin:0;text-align:center;font-size:26px;font-weight:800}iframe{display:block;margin-top:10px;width:390px;height:844px;border:8px solid #12233a;border-radius:44px}</style><main>'+''.join(f'<figure>{T[k]}<iframe src="v{k}.html"></iframe></figure>' for k in g)+'</main></html>')

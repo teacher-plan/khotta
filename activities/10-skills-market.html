@@ -33,6 +33,7 @@
 <body>
 <script src="look.js?v=2"></script>
 <script src="_kit.js?v=2"></script>
+<script src="_play.js?v=2"></script>
 <script>
 /* ═══════════════════════════════════════════════════════════════════
    النشاط ١٠ — سوق المهارات
@@ -69,6 +70,30 @@ const STALLS = [
 ];
 
 
+/* ── اللعب داخل السوق: يلمس الفريق كشكاً فيمشي إليه لاعبه، ومن أنجز تحدّيه أضاء كشكه وارتفع منطاده ── */
+let P, turn = 0;
+function enter() {
+  P = P || Play(K); K.onLost = () => { K.say('نكمل بلا مشهد', 'info'); teams = null; market(); }; teams = K.Teams(null, home.teamCount()); K.valuesRow(teams, [[1, 'جرّب مهارةً صعبة'], [1, 'ساند زميلاً تعثّر'], [1, 'اكتشف موهبته']]);
+  done = {}; turn = 0; P.w(A => A.setup(teams.list.length)); plaza();
+}
+function plaza(msg) {
+  const n = Object.keys(done).length, T = teams.list[turn]; if (n >= STALLS.length) return finale();
+  const v = P.view(n ? 'أنجزنا ' + P.cnt(n, 'كشكاً واحداً', 'كشكين', 'أكشاك') + ' من ' + Kit.AR(6) : 'سوق المهارات'); K.cap(v, msg || T.name + ': المسوا الكشك الذي تريدون تجربته'); let go = true;
+  P.w((A, w) => { A.all(1.08); P.mid(w); A.turn(turn); w.onPick = p => { if (!P.live(v) || !go || p[0] !== 's') return; const j = +p.slice(1); if (done[STALLS[j].id]) { K.SFX.play('tock', .5); v.querySelector('.cap span').textContent = 'هذا الكشك أُنجز، اختاروا غيره'; return; } go = false; K.SFX.play('ding', .6); v.querySelector('.cap span').textContent = STALLS[j].n + ': ' + STALLS[j].d; A.visit(turn, j, () => P.later(v, 900, () => stall(j))); }; });
+}
+function stall(j) {
+  const s = STALLS[j], v = P.view(''); P.w((A, w) => { P.side(w); }); const p = K.panel(v, `<span class="tag">${Kit.esc(s.n)}</span><p style="font-weight:700">${Kit.esc(s.task)}</p><div class="why">${s.steps.map((x, i) => `<div>${Kit.AR(i + 1)}. ${Kit.esc(x)}</div>`).join('')}</div>`), r = K.el('div', 'row');
+  const t = K.ringTimer(r, s.id === 'organize' ? 60 : 120, () => P.live(v) && K.say('انتهى الوقت. هل نجح التحدّي؟', 'info')); const b = P.btn('ابدأ الوقت', 'sm', () => { t.start(); b.remove(); }); r.append(b, P.btn('نحاول لاحقاً', 'sm', () => { t.pause(); P.w(A => A.home(turn)); turn = (turn + 1) % teams.list.length; plaza(); }), P.btn('أنجزناه', 'p big', () => { t.pause(); win(j); })); p.appendChild(r);
+}
+function win(j) {
+  const s = STALLS[j], i = turn, v = P.view(''); done[s.id] = true; P.add(teams, i, 2); K.SFX.win(); P.w((A, w) => { P.mid(w); A.done(i, j); }); K.cap(v, 'أضاء ' + s.n + '! من وجده سهلاً؟ ومن وجده صعباً؟');
+  P.bar(v, P.btn('نعود إلى الساحة', 'p big', () => { P.w(A => A.home(i)); turn = (turn + 1) % teams.list.length; plaza(); }));
+}
+function finale() {
+  const v = P.view('السوق كلّه مضاء!'); K.SFX.win(); P.w((A, w) => { A.all(1.08); P.mid(w); A.party(); }); K.cap(v, 'ستّ مهارات لا يتقنها واحدٌ وحده، بل يتقنها الفريق معاً');
+  P.bar(v, P.btn('إلى التأمّل', 'p big', () => P.reflect('تقدير اختلاف القدرات', ['أيّ كشكٍ شعرتَ فيه أنك «في بيتك»؟ تلك موهبتك!', 'أيّ كشكٍ كان صعباً عليك وسهلاً على زميلك؟', 'لماذا لا ينجح فريقٌ كلُّ أفراده يتقنون المهارة نفسها؟'], home)));
+}
+
 let K, teams, done = {};
 
 K = Kit.build({
@@ -80,17 +105,11 @@ K = Kit.build({
     goal: 'اكتشاف نقاط القوّة وتقدير اختلافها: الفريق يزور ستّة أكشاك، كلٌّ يختبر مهارةً مختلفة — فيكتشف كل طالبٍ ما يتقنه، ويرى أن الفريق يحتاج المهارات كلّها.',
     tools: 'الشاشة. كشك الرسم يحتاج ورقاً وأقلاماً.',
     groups: 'فرقٌ من ٤–٥ تتناوب على الأكشاك، أو الصف كلّه يزور الأكشاك بالترتيب.',
-    steps: [
-      'افتحي السوق واسألي: «ما المهارة؟ هل هي شيءٌ نولد به أم نتدرّب عليه؟»',
-      'يختار الفريق كشكاً ويقرأ تحدّيه وخطواته.',
-      'نفّذوا التحدّي فعلياً (معظمها بلا أدوات)، ثم «أنجزنا الكشك».',
-      'بعد كل كشك اسألي: «من وجد هذا سهلاً؟ من وجده صعباً؟» — الإجابتان طبيعيتان.',
-      'الهدف زيارة الأكشاك الستّة — لا الانتهاء سريعاً.',
-    ],
+    steps: ['افتحي السوق واسألي: «ما المهارة؟ هل نولد بها أم نتدرّب عليها؟»', 'يلمس الفريق صاحب الدور كشكاً، فيمشي إليه لاعبه ويظهر التحدّي.', 'نفّذوا التحدّي فعلياً، ثم «أنجزناه»، فيضيء الكشك ويرتفع منطاده.', 'بعد كل كشك اسألي: «من وجد هذا سهلاً؟ من وجده صعباً؟» والإجابتان طبيعيتان.', 'الهدف أن تضيء الأكشاك الستّة كلّها، لا الانتهاء سريعاً.'],
     time: '٢٠ إلى ٣٠ دقيقة للأكشاك الستّة.',
     script: 'أهلاً بكم في سوق المهارات! في كل كشكٍ تحدٍّ يحتاج مهارةً مختلفة: يدٌ ترسم، ولسانٌ يشرح، وأذنٌ تسمع، وعقلٌ يحلّ. لا أحد يتقنها كلّها — ولهذا نعمل فريقاً!',
     tips: 'راقبي من «وجد نفسه» في كشكٍ ما وسمّي مهارته أمام الصف — هذه أثمن لحظة في النشاط. وامنعي السخرية ممّن تعثّر: قولي «هذا كشكٌ صعبٌ عليك وسهلٌ على غيرك، وذاك عكسه».',
-    points: 'نقطة لكل كشكٍ مُنجز، ونقطة لكل طالبٍ جرّب مهارةً صعبةً عليه ولم ينسحب.',
+    points: 'تُحسب آلياً: نقطتان لكل كشكٍ مُنجز. وتضيفين نقطةً لمن جرّب مهارةً صعبةً عليه ولم ينسحب.',
     levels: 'الأصغر: اكتفي بأربعة أكشاك ونفّذي الأمثلة معهم. الأكبر: بعد كل كشكٍ يقترحون تحدّياً جديداً له.',
     close: [
       'أيّ كشكٍ شعرتَ فيه أنك «في بيتك»؟ تلك مهارتك!',
@@ -120,7 +139,7 @@ function home() {
   s.appendChild(opts);
   const go = K.el('div', 'go');
   const b1 = K.el('button', 'btn p big', 'افتحوا السوق');
-  b1.onclick = () => { K.SFX.ok(); market(); };
+  b1.onclick = () => { K.SFX.ok(); K.has3d ? enter() : market(); };
   const b2 = K.el('button', 'btn big', 'تعليمات المعلّمة');
   b2.onclick = () => K.teacher.open();
   go.append(b1, b2); s.appendChild(go);

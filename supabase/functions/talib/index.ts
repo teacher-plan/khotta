@@ -15,7 +15,8 @@
 // التكلفة (قرار الأستاذ عيسى ١٣ ديسمبر، مرحلة التجربة): الأسئلة بلا حدٍّ للجهاز، مع سقفٍ يومي
 // للمنصّة كلها (ai_settings.talib_daily_cap، الافتراضي ٣٠٠ طلب) حمايةً للرصيد من أي إساءة.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-// مكتفية بنفسها (بلا _shared) لتُنشر وحدها دون المساس ببقية الدوال؛ ما يلزمها من المشترك منسوخٌ مختصراً هنا.
+import { clip, guardLesson } from "./verses.ts";
+// ما يلزمها من المشترك منسوخٌ مختصراً هنا، إلا حارس الآيات (٢٧ ديسمبر) فمن _shared/quran.ts عبر verses.ts: مرجعٌ واحد لنصّ المصحف.
 const R2_PUBLIC = (Deno.env.get("R2_PUBLIC_BASE") || "https://files.khotati.com").replace(/\/$/, "");
 const r2PublicUrl = (k: string) => `${R2_PUBLIC}/${k.split("/").map(encodeURIComponent).join("/")}`;
 const bookKey = (curId: number | string) => `book-extracts/${curId}.json`;
@@ -141,7 +142,7 @@ async function r2Put(key: string, body: Uint8Array, type: string) {
 async function stepText(admin: any, id: number, i: number): Promise<string> {
   let L: Any = null;
   try { const r = await fetch(`${SITE}/lessons/${id}.json`); if (r.ok) L = await r.json(); } catch { /* */ }
-  if (!L?.steps?.length) L = await readCache(admin, cacheKey(id));
+  if (!L?.steps?.length) L = guardLesson(await readCache(admin, cacheKey(id)), `voice ${id}`);   // النصّ نفسه الذي يراه الطالب
   return String(L?.steps?.[i]?.say || "").trim();
 }
 async function overTtsCap(admin: Any, st: Record<string, string>) {
@@ -167,11 +168,14 @@ const OPS_SPEC = `صيغة المخرَج: JSON فقط بهذا الشكل:
 {"t":"bar","den":4,"num":3,"label":"[3/4]","color":"blue"?}  شريط كسور مقسوم den أجزاء مظلّل منها num (den ≤ 12)
 {"t":"line","den":8,"marks":[{"at":6,"label":"[3/4]"}]}  خط أعداد من ٠ إلى ١ مقسوم den أجزاء، والعلامات عند at/den
 في النصوص: [a/b] يُرسم كسراً، و{6} رقماً دورياً بنقطة فوقه. اكتب الأرقام بالأرقام الغربية 0-9 (تُحوَّل تلقائياً).
+الآيات القرآنية: تُكتب في "ops" فقط، حرفياً كما في صفحات الكتاب، وبين القوسين ﴿ ﴾ دائماً. وفي "say" لا تنطق نصّ الآية، بل وجّه الطالب إليها («اقرأ الآية المكتوبة على السبورة»). وإن لم تكن متأكداً من نصّها فاكتب اسم السورة ورقم الآية وأحِل إلى الكتاب.
 "pause" اختياري: سؤال قصير يحاوله الطالب قبل أن يكمل الشرح (لا تُكثر منه: مرّة إلى ثلاث في الدرس).
 لا Markdown ولا LaTeX ولا HTML.`;
 
 const OPS_T = new Set(["title", "text", "q", "math", "box", "note", "warn", "sep", "bar", "line"]);
-const s = (v: unknown, n = 400) => String(v ?? "").replace(/<[^>]*>/g, "").slice(0, n);
+// الحذف حتى الثبات صيغةٌ يطلبها فحص CodeQL. والحماية الفعلية تهريب النصّ في الواجهة (esc)؛ ولا تُحذف «<» وحدها لأنها علامة رياضية
+const untag = (t: string) => { let p: string; do { p = t; t = t.replace(/<[^>]*>/g, ""); } while (t !== p); return t; };
+const s = (v: unknown, n = 400) => clip(untag(String(v ?? "")), n);
 function cleanScript(raw: Any, maxSteps = 40): Any | null {
   const steps: Any[] = [];
   for (const st of Array.isArray(raw?.steps) ? raw.steps : []) {
@@ -359,6 +363,7 @@ map الخريطة المفاهيمية للدرس (map واحدة) ← exit ت�
 الخريطة المفاهيمية (map): جذر = مفهوم الدرس، و٣–٥ فروع لكل منها "sub" جملة قصيرة، وألوان مختلفة.
 
 صيغة النصوص: [a/b] كسر مكدّس، و{6} رقم دوري، و_أب_ اسم قطعة مستقيمة بخطٍّ فوقها. الأرقام بالأرقام الغربية 0-9 (تُحوَّل تلقائياً) والكسر العشري بنقطة. الرياضيات من اليمين لليسار كالكتاب. لا Markdown ولا LaTeX ولا HTML.
+الآيات القرآنية: تُكتب في "ops" فقط، حرفياً كما في صفحات الكتاب، وبين القوسين ﴿ ﴾ دائماً. وفي "say" لا تنطق نصّ الآية، بل وجّه الطالب إليها («اقرأ الآية المكتوبة على السبورة»). وإن لم تكن متأكداً من نصّها فاكتب اسم السورة ورقم الآية وأحِل إلى الكتاب.
 المخرَج JSON فقط: {"title":"…","minutes":عدد,"steps":[{"ph":"…","say":"…","ops":[…],"check":{…}?}]}
 أنواع ops المسموحة: title text q math box note idea warn sep term why goal table fig mark map bar line، وعناصر الرسم: poly side right arc tick seg text move — بالحقول نفسها التي في المثال المرفق تماماً.`;
 
@@ -416,7 +421,7 @@ async function explainV2(admin: Any, st: Record<string, string>, cur: Any): Prom
     if (r.error) return json({ error: r.error, message: "تعذّر إعداد الشرح الآن. حاول بعد قليل." }, 502);
     await logAiCost(admin, null, FN, "text", r.model, r.usage);
     const p = parseV2(r.out || "");
-    const steps = p ? cleanSteps(p.steps, 30) : [];
+    const steps = p ? cleanSteps(guardLesson(p, `explain ${id}`).steps, 30) : [];
     const cost = [...(draft?.cost || []), (r.usage as Any)?.cost ?? null];
     if (steps.length < 3) {
       // نحفظ المخرَج الخام لنعرف السبب بلا إعادة دفع
@@ -479,11 +484,11 @@ Deno.serve(async (req) => {
       const id = parseInt(b.id);
       if (!id) return json({ error: "bad_id" }, 400);
       const c2 = await readCache(admin, v2Key(id));
-      if (c2?.steps?.length) return json({ ...c2, cached: true });
+      if (c2?.steps?.length) return json({ ...guardLesson(c2, `cached ${id}`), cached: true });
       const st = await settings(admin);
       const allowV2 = v2Allowed(st, id);
       const cached = allowV2 ? null : await readCache(admin, cacheKey(id));
-      if (cached?.steps?.length) return json({ ...cached, cached: true });
+      if (cached?.steps?.length) return json({ ...guardLesson(cached, `cached ${id}`), cached: true });
       const { data: cur } = await admin.from("curriculum").select("id,grade,semester,subject,unit,lesson,sort,page,book_no").eq("id", id).maybeSingle();
       if (!cur) return json({ error: "not_found", message: "الدرس غير موجود." }, 404);
       if (allowV2) return await explainV2(admin, st, cur);
@@ -501,7 +506,7 @@ Deno.serve(async (req) => {
       if (r.error) return json({ error: r.error, message: "تعذّر إعداد الشرح الآن. حاول بعد قليل." }, 502);
       await logAiCost(admin, null, FN, "text", r.model, r.usage);
       const p = parseAiJson<Any>(r.out || "");
-      const script = p.ok ? cleanScript(p.value) : null;
+      const script = p.ok ? cleanScript(guardLesson(p.value, `explain ${id}`)) : null;
       if (!script) return json({ error: "bad_output", message: "تعذّر إعداد الشرح. حاول مرة أخرى." }, 502);
       const out = {
         id: String(id), grade: cur.grade, subject: cur.subject, semester: cur.semester, unit: cur.unit, lesson: cur.lesson,
@@ -539,7 +544,7 @@ Deno.serve(async (req) => {
       if (r.error) return json({ error: r.error, message: "تعذّرت الإجابة الآن. حاول بعد قليل." }, 502);
       await logAiCost(admin, null, FN, "text", r.model, r.usage);
       const p = parseAiJson<Any>(r.out || "");
-      const script = p.ok ? cleanScript(p.value, 20) : null;
+      const script = p.ok ? cleanScript(guardLesson(p.value, "ask"), 20) : null;
       if (!script) return json({ error: "bad_output", message: "تعذّرت الإجابة. أعد صياغة سؤالك." }, 502);
       return json({ title: script.title || "سؤالك", steps: script.steps, model: r.model, cost: (r.usage as Any)?.cost ?? null });
     }
