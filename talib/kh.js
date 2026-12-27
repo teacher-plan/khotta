@@ -88,11 +88,20 @@ function visit(){
 let liveEl=null,touched=Date.now();
 addEventListener('pointerdown',()=>{touched=Date.now();},{passive:true});addEventListener('keydown',()=>{touched=Date.now();});
 const stu=n=>n%100>=3&&n%100<=10?'طلاب':n%100>=11?'طالباً':'طالب';
+// «لست وحدك»: ثلاثة من أصدقاء خُطّة يطلّون من أسفل الشريط، ورفيق الطالب أوّلهم
+let liveD=null;
+const pals=()=>{const g=get('talib_grade'),me=buddy()||'salem';return [me,...['maryam','salem','noura','hamad'].filter(b=>b!==me)].slice(0,3).map((b,i)=>`<img src="${src(b,i===1?'cheer':'wave',g)}" alt="" style="--i:${i}">`).join('');};
+const liveTx=d=>d.now>=5?`<i aria-hidden="true"></i><b>${ar(d.now)}</b> ${stu(d.now)} يؤدّون اختباراً الآن`:`<b>${ar(d.today)}</b> ${stu(d.today)} أدّوا اختباراً اليوم`;
+const liveBox=(d,c)=>{const e=document.createElement('div');e.className='klive '+(c||'');e.innerHTML=`<div class="kin"><div class="ktx"><strong>لست وحدك!</strong><span>${liveTx(d)}</span></div><div class="kpl" aria-hidden="true">${pals()}</div></div>`;return e;};
 function liveShow(d){
-  const [n,t]=d.now>=5?[d.now,'يؤدّون اختباراً الآن']:d.today>=5?[d.today,'أدّوا اختباراً اليوم']:[0];
-  if(!liveEl){liveEl=document.createElement('div');liveEl.className='klive';document.body.prepend(liveEl);}
-  liveEl.hidden=!n;if(n)liveEl.innerHTML=`${d.now>=5?'<i aria-hidden="true"></i>':''}<span><b>${ar(n)}</b> ${stu(n)} ${t}</span>`;
+  liveD=d.now>=5||d.today>=5?d:null;
+  if(!liveD){if(liveEl)liveEl.hidden=true;return;}
+  if(!liveEl){liveEl=liveBox(d);document.body.prepend(liveEl);}
+  else liveEl.querySelector('.ktx span').innerHTML=liveTx(d);
+  liveEl.hidden=false;
 }
+// تحيّة قصيرة لحظة بدء الاختبار: تنزل من الأعلى وتختفي وحدها، ولا تمنع اللمس
+function liveHi(){if(!liveD||liveD.now<5)return;const e=liveBox(liveD,'khi');e.querySelector('strong').textContent='بالتوفيق، لست وحدك!';document.body.append(e);setTimeout(()=>e.remove(),3400);}
 function live(doing,shown){
   if(location.hostname!=='talib.khotati.com')return;
   const f=async()=>{
@@ -166,9 +175,19 @@ const css=document.createElement('style');css.textContent=`:root{--c:#FFC53D;--k
 .kst b{display:block;font-size:18px;line-height:1.45}.kst small{font-size:15px;color:var(--kmu)}
 .klay .kno{padding:0 22px;text-align:center;color:var(--kmu);font-size:15px}
 
-.klive{display:flex;align-items:center;justify-content:center;gap:9px;padding:calc(6px + env(safe-area-inset-top,0px)) 14px 6px;background:#12315C;color:#fff;font:600 15.5px/1.6 'Baloo Bhaijaan 2',system-ui,sans-serif}.klive[hidden]{display:none}
-.klive b{font-weight:800;font-size:17px;color:#FFC53D}.klive i{width:10px;height:10px;border-radius:50%;background:#5BE08F;animation:klive 1.8s ease-out infinite}
+.klive{display:grid;grid-template-rows:1fr;background:#12315C;color:#fff;font-family:'Baloo Bhaijaan 2',system-ui,sans-serif;animation:kopen .45s cubic-bezier(.2,.8,.2,1) both}.klive[hidden]{display:none}
+.kin{overflow:hidden;min-height:0;display:flex;align-items:flex-end;justify-content:space-between;gap:6px;width:100%;max-width:720px;margin:0 auto;padding:env(safe-area-inset-top,0px) 18px 0;box-sizing:border-box}
+.ktx{align-self:center;padding:11px 0}.ktx strong{display:block;font-size:21px;font-weight:800;line-height:1.35}
+.ktx span{display:block;font-size:15.5px;font-weight:600;line-height:1.6}.ktx b{font-weight:800;font-size:17px;color:#FFC53D}
+.ktx i{display:inline-block;width:9px;height:9px;margin:0 4px 1px 9px;border-radius:50%;background:#5BE08F;animation:klive 1.8s ease-out infinite}
+.kpl{display:flex;flex:none;height:76px;overflow:hidden;padding-inline-start:4px}
+.kpl img{width:58px;height:auto;align-self:flex-start;margin-top:8px;margin-inline-start:-19px;animation:kpeek .55s cubic-bezier(.3,1.5,.5,1) calc(.25s + var(--i)*.13s) both}.kpl img:first-child{margin-inline-start:0;position:relative;z-index:1}
+.khi{position:fixed;z-index:60;inset:0 0 auto;pointer-events:none;border-radius:0 0 26px 26px;overflow:hidden;box-shadow:0 10px 30px rgba(18,49,92,.3);animation:khi 3.4s both}
+@keyframes kopen{from{grid-template-rows:0fr}}
+@keyframes kpeek{from{transform:translateY(80px)}}
+@keyframes khi{0%{transform:translateY(-115%);animation-timing-function:cubic-bezier(.2,.9,.3,1)}11%,88%{transform:none;animation-timing-function:ease-in}100%{transform:translateY(-115%)}}
 @keyframes klive{from{box-shadow:0 0 0 0 rgba(91,224,143,.65)}to{box-shadow:0 0 0 9px rgba(91,224,143,0)}}
-@media (prefers-reduced-motion:reduce){.klive i{animation:none}}@media print{.klive{display:none}}`;document.head.appendChild(css);
-window.KH={BASE,ART,EXK,BUD,LOGO,key,art,color,ic,theme,buddy,img,chooseBuddy,app,rest,tabs,live,liveShow,ar,name:k=>(ART[k]||[])[2]||k};
+@media (max-width:359px){.kpl img:nth-child(3){display:none}}
+@media (prefers-reduced-motion:reduce){.klive,.klive *{animation:none!important}}@media print{.klive{display:none}}`;document.head.appendChild(css);
+window.KH={BASE,ART,EXK,BUD,LOGO,key,art,color,ic,theme,buddy,img,chooseBuddy,app,rest,tabs,live,liveShow,liveHi,ar,name:k=>(ART[k]||[])[2]||k};
 })();

@@ -88,11 +88,20 @@ function visit(){
 let liveEl=null,touched=Date.now();
 addEventListener('pointerdown',()=>{touched=Date.now();},{passive:true});addEventListener('keydown',()=>{touched=Date.now();});
 const stu=n=>n%100>=3&&n%100<=10?'طلاب':n%100>=11?'طالباً':'طالب';
+// «لست وحدك»: ثلاثة من أصدقاء خُطّة يطلّون من أسفل الشريط، ورفيق الطالب أوّلهم
+let liveD=null;
+const pals=()=>{const g=get('talib_grade'),me=buddy()||'salem';return [me,...['maryam','salem','noura','hamad'].filter(b=>b!==me)].slice(0,3).map((b,i)=>`<img src="${src(b,i===1?'cheer':'wave',g)}" alt="" style="--i:${i}">`).join('');};
+const liveTx=d=>d.now>=5?`<i aria-hidden="true"></i><b>${ar(d.now)}</b> ${stu(d.now)} يؤدّون اختباراً الآن`:`<b>${ar(d.today)}</b> ${stu(d.today)} أدّوا اختباراً اليوم`;
+const liveBox=(d,c)=>{const e=document.createElement('div');e.className='klive '+(c||'');e.innerHTML=`<div class="kin"><div class="ktx"><strong>لست وحدك!</strong><span>${liveTx(d)}</span></div><div class="kpl" aria-hidden="true">${pals()}</div></div>`;return e;};
 function liveShow(d){
-  const [n,t]=d.now>=5?[d.now,'يؤدّون اختباراً الآن']:d.today>=5?[d.today,'أدّوا اختباراً اليوم']:[0];
-  if(!liveEl){liveEl=document.createElement('div');liveEl.className='klive';document.body.prepend(liveEl);}
-  liveEl.hidden=!n;if(n)liveEl.innerHTML=`${d.now>=5?'<i aria-hidden="true"></i>':''}<span><b>${ar(n)}</b> ${stu(n)} ${t}</span>`;
+  liveD=d.now>=5||d.today>=5?d:null;
+  if(!liveD){if(liveEl)liveEl.hidden=true;return;}
+  if(!liveEl){liveEl=liveBox(d);document.body.prepend(liveEl);}
+  else liveEl.querySelector('.ktx span').innerHTML=liveTx(d);
+  liveEl.hidden=false;
 }
+// تحيّة قصيرة لحظة بدء الاختبار: تنزل من الأعلى وتختفي وحدها، ولا تمنع اللمس
+function liveHi(){if(!liveD||liveD.now<5)return;const e=liveBox(liveD,'khi');e.querySelector('strong').textContent='بالتوفيق، لست وحدك!';document.body.append(e);setTimeout(()=>e.remove(),3400);}
 function live(doing,shown){
   if(location.hostname!=='talib.khotati.com')return;
   const f=async()=>{
@@ -136,5 +145,5 @@ async function saveGrade(g,tick){
 const app={isApp,ios,install,need,save:saveGrade,can:()=>!isApp()&&get('talib_app')!=='done',on:f=>appCbs.push(f)};
 
 const css=document.createElement('style');css.textContent=`/*CSS*/`;document.head.appendChild(css);
-window.KH={BASE,ART,EXK,BUD,LOGO,key,art,color,ic,theme,buddy,img,chooseBuddy,app,rest,tabs,live,liveShow,ar,name:k=>(ART[k]||[])[2]||k};
+window.KH={BASE,ART,EXK,BUD,LOGO,key,art,color,ic,theme,buddy,img,chooseBuddy,app,rest,tabs,live,liveShow,liveHi,ar,name:k=>(ART[k]||[])[2]||k};
 })();

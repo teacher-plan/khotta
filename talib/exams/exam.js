@@ -131,7 +131,7 @@ let RV=null,ckT=0,liveF=null;
 const FLAG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4h11l-2.5 4L17 12H6"/></svg>';
 function render(){
   const app=$('#app'),dock=$('#dock');tick();
-  const k=document.querySelector('.klive');if(k)k.style.display=st.i<0?'':'none';if(liveF&&st.i===0&&document.body.dataset.v==='intro')setTimeout(liveF,0);
+  const k=document.querySelector('.klive:not(.khi)');if(k)k.style.display=st.i<0?'':'none';if(liveF&&st.i===0&&document.body.dataset.v==='intro')setTimeout(liveF,0);
   document.body.dataset.v=st.i<0?'intro':st.i>=Q.length?'end':'q';
   $('#prog').style.width=(st.i<0?0:st.i>=Q.length?100:(st.i/Q.length*100))+'%';
   if(st.i<0){audFor(null);
@@ -144,7 +144,7 @@ function render(){
       <p>إن لم تستطع حلّ سؤالٍ (مثل أسئلة الرسم) فانتقل إلى الذي يليه.${EX.calc?' يُسمح باستخدام الآلة الحاسبة.':''}</p>${EX.note?`<p class="xnote">${EX.note}</p>`:''}</section>`;
     dock.innerHTML=`<button class="btn" id="go0">${any?'متابعة الاختبار':'ابدأ الاختبار'}</button>${any?'<button class="btn sec" id="rst">من جديد</button>':''}`;
     document.querySelectorAll('[data-md]').forEach(b=>b.onclick=()=>{st.mode=b.dataset.md;save();document.querySelectorAll('[data-md]').forEach(x=>x.setAttribute('aria-checked',x===b));});
-    $('#go0').onclick=()=>{startTimer();go(any?firstOpen():0);};if(any)$('#rst').onclick=resetAll;
+    $('#go0').onclick=()=>{startTimer();if(KH.liveHi)KH.liveHi();go(any?firstOpen():0);};if(any)$('#rst').onclick=resetAll;
     return;}
   audFor(st.i>=0&&st.i<Q.length?Q[st.i]:null);
   if(st.i>=Q.length)return renderEnd();
