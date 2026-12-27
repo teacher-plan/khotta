@@ -17,7 +17,7 @@ let NB=null;function noise(at,d,v,fr){if(!NB){NB=AC.createBuffer(1,AC.sampleRate
 const FX={coin:n=>{const k=Math.pow(2,Math.min(n||0,12)/12);tone(880*k,0,.09,.09);tone(1320*k,.05,.14,.08);},ok:()=>[523,659,784,1047].forEach((h,i)=>tone(h,i*.07,.2,.16)),no:()=>{tone(220,0,.28,.2,'sawtooth',90);noise(0,.2,.18,300);},jump:()=>tone(300,0,.22,.13,'sine',760),lane:()=>noise(0,.12,.1,1400),hit:()=>{tone(150,0,.2,.24,'square',60);noise(0,.18,.25,500);},drop:()=>{tone(120,0,.16,.3,'sine',55);noise(0,.1,.2,700);},perfect:n=>[784,988,1175].forEach((h,i)=>tone(h*Math.pow(2,Math.min(n||0,7)/12),i*.05,.18,.13)),cut:()=>noise(0,.16,.16,2400),tick:()=>tone(520,0,.1,.16),go:()=>tone(1040,0,.3,.18),win:()=>[523,659,784,1047,784,1047,1319].forEach((h,i)=>tone(h,i*.11,.28,.16)),end:()=>[523,440,392].forEach((h,i)=>tone(h,i*.16,.3,.14))};
 const snd=(k,n)=>{if(mute)return;wake();try{AC&&FX[k](n);}catch(_){}};
 // إيقاعٌ خفيف (دُم تَك) يسرع مع اللعب
-const PAT=[1,0,2,2,1,0,2,0];function beat(bpm){if(mute||!AC||!beatOn)return;const st=30/bpm;if(beatT<AC.currentTime-.3)beatT=AC.currentTime+.05;while(beatT<AC.currentTime+.15){const at=beatT-AC.currentTime,k=PAT[beatN%8];if(k===1)tone(105,at,.16,.13,'sine',58);else if(k===2)noise(at,.045,.06,3200);beatT+=st;beatN++;}}
+const PAT=[1,0,2,2,1,0,2,0];function beat(bpm){if(mute||!AC||!beatOn)return;const st=30/bpm;if(beatT<AC.currentTime-.3)beatT=AC.currentTime+.05;while(beatT<AC.currentTime+.15){const at=beatT-AC.currentTime,k=PAT[beatN%8];if(k===1)tone(105,at,.16,.13,'sine',58);else if(k===2)noise(at,.045,.06,3200);const q=game.tune&&game.tune[beatN%game.tune.length];if(q!=null){tone(220*Math.pow(2,q/12),at,.3,.075);tone(440*Math.pow(2,q/12),at,.12,.03);}beatT+=st;beatN++;}}
 
 /* ── الأسئلة: أسئلة الدرس، ومعها «أي مصطلح معناه…» ── */
 function questions(n,opts){
@@ -72,7 +72,7 @@ function finish(){
   $('over').className='over on';$('over').innerHTML=`<div class="cd">${KH.img(st>1?'cheer':st?'show':'calm')}<div class="big" role="img" aria-label="${ar(st)} من ٣ نجوم">${[1,2,3].map(i=>STAR.replace('@"',(i<=st?'on':'')+`" style="animation-delay:${i*.18}s"`)).join('')}</div>
     <h1>${st===3?'أداء بطل':st===2?'أحسنت':st?'بداية قوية':'جرّب مرة أخرى'}</h1>
     <div class="nums"><div><b>${ar(S.right)}/${ar(S.first)}</b>من أول محاولة</div><div class="${rec?'r':''}"><b>${ar(S.score)}</b>${rec?'رقم قياسي جديد':game.unit}</div><div><b>${ar(o.best)}</b>أفضل نتيجة</div></div>
-    ${S.miss.size?`<div class="rv">${[...S.miss].slice(0,4).map(([a,b])=>`${f(a)}<br><b>${f(b)}</b>`).join('<hr>')}</div>`:''}
+    ${game.extra?game.extra():''}${S.miss.size?`<div class="rv">${[...S.miss].slice(0,4).map(([a,b])=>`${f(a)}<br><b>${f(b)}</b>`).join('<hr>')}</div>`:''}
     <button type="button" class="b" id="ag">العب مرة أخرى</button><button type="button" class="b g" id="ot">ألعاب أخرى</button></div>`;
   $('ag').onclick=start;$('ot').onclick=()=>location.href=back();KH.rest();},game.endWait||900);
 }
@@ -92,5 +92,5 @@ async function boot(id,k){
   $('mu').onclick=()=>{mute=!mute;ls.set('talib_mute',mute?'1':'0');mic();if(!mute)wake();};
   addEventListener('resize',size);size();intro();
 }
-const A={add:g=>G0[g.id]=g,boot,c,INK,COL,RM,snd,questions,mix,ramp,burst,pop,tip,ask,mark,on,answer,lives,coins,finish,f,G,W,H,S,buddy:()=>KH.BUD[KH.buddy()]?KH.buddy():'salem'};
+const A={add:g=>G0[g.id]=g,cur:()=>game,boot,c,INK,COL,RM,snd,questions,mix,ramp,burst,pop,tip,ask,mark,on,answer,lives,coins,finish,f,G,W,H,S,buddy:()=>KH.BUD[KH.buddy()]?KH.buddy():'salem'};
 return A;})();
