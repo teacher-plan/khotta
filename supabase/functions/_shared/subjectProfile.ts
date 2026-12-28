@@ -5,6 +5,7 @@
 
 import { inIslamicScope, islamicRules, isIslamicSubject } from "./islamicProfile.ts";
 import { inArabicScope, arabicRules } from "./arabicProfile.ts";
+import { inMathScope, mathRules } from "./mathProfile.ts";
 
 export function isEnglishSubject(subject: string): boolean {
   return /إنجليزي|انجليزي|الإنكليزي|english/i.test(String(subject || ""));
@@ -123,10 +124,11 @@ export function subjectRules(subject: string, task: ContentTask, grade?: string 
   return `${common(g)}\n${taskRules(g)[task]}`;
 }
 
-// ملفّ المادة (المرحلة الثانية): الإسلامية ٥–٩ والعربية ٥–١٢. ما لا ملفّ له يعيد فراغاً
+// ملفّ المادة (المرحلة الثانية): الإسلامية ٥–٩ والعربية والرياضيات ٥–١٢. ما لا ملفّ له يعيد فراغاً
 export function profileRules(subject: string, task: ContentTask, grade?: string | number, lesson?: string, unit?: string): string {
   if (inIslamicScope(subject, grade)) return islamicRules(task, grade, lesson);
   if (inArabicScope(subject, grade)) return arabicRules(task, grade, lesson, unit);
+  if (inMathScope(subject, grade)) return mathRules(task, grade, lesson, unit);
   return "";
 }
 
@@ -149,5 +151,5 @@ export const curriculumName = (subject: string): string =>
 
 // نسخ الدرس (اختبار/ألعاب/تحضير/ملخّص) تأخذ ملفّ المادة إن كان لها ملفّ، وإلا بقيت على مهمة النقل كما كانت
 export const versionTask = (kind: string, subject: string, grade?: string | number): ContentTask =>
-  inIslamicScope(subject, grade) || inArabicScope(subject, grade)
+  inIslamicScope(subject, grade) || inArabicScope(subject, grade) || inMathScope(subject, grade)
     ? (({ exam: "exam", games: "game", prep: "plan", summary: "sheet" } as Record<string, ContentTask>)[kind] || "extract") : "extract";
