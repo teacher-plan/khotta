@@ -56,7 +56,7 @@ def line(s,en=False):
 def T(s,en=False):
     s=re.sub(r'_{3,}','____',str(s)).strip()
     r='<br>'.join(line(x,en) for x in s.split('\n'))
-    return re.sub(r'\*\*(.+?)\*\*',r'<b>\1</b>',r)
+    return re.sub(r'\*\*(.+?)\*\*',r'<b>\1</b>',re.sub(r'(?<=\S) {4}(?=\S)','\u2003\u2003',r))   # فاصل الشطرين
 def tbl(R,en=False):
     if len(R)==2 and len(R[0])==len(R[1])>=5: R=[list(x) for x in zip(*R)]      # جدول عريض من صفّين ← عمودان، فلا يُقصّ على الهاتف
     w=max(map(len,R)); hd=len(R)>1
