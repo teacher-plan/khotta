@@ -40,17 +40,18 @@ def tok(s):
         if c=='√' and (m:=re.match(r'√([٠-٩0-9]+|[ء-ي])',s[i:])): o+=f'<span class="mrt"><span class="mrs">√</span><span class="mrv">{m[1]}</span></span>'; i+=len(m[0]); continue
         o+=html.escape(c,quote=False); i+=1
     return o
-LAT=re.compile(r"[A-Za-zΑ-ωℓ0-9(+\-−\[|√][A-Za-zΑ-ωℓ0-9٠-٩+\-−=≈≠≤≥<>×÷·→⇌↑↓^_{}()\[\]/.,:'°%|√ΔµΩ∝± ]*[A-Za-zΑ-ωℓ0-9)}\]°%|Ω]")
+LAT=re.compile(r"[A-Za-zΑ-ωℓ0-9(+\-−\[|√][A-Za-zΑ-ωℓ0-9٠-٩+\-−=≈≠≤≥<>×÷·→⇌↑↓^_{}()\[\]/.,:'°%|√ΔµΩ∝±⊖ ]*[A-Za-zΑ-ωℓ0-9)}\]°%|Ω]")
 def ltr(s):            # العبارات اللاتينية أو العددية الغربية داخل سطر عربي تُعزل ليثبت ترتيبها
     def f(m):
         x=m[0]
         if any(x.count(a)!=x.count(b) for a,b in('()','{}','[]')): return x
         lat=re.search('[A-Za-zΑ-ω]',x) and re.search(r'[ ^_{=+×÷→/(\-−]',x); dig=re.search('[0-9]',x) and re.search(r'[=×÷^/+]|\d\s*[−-]\s*\d',x) and not re.search('[٠-٩]',x)
+        if re.fullmatch(r'\s*[−+±-]\s*[0-9][0-9.,]*%?\s*',x): dig=1     # عدد بإشارة وحده: تثبت الإشارة يساره
         return '\x01'+x+'\x02' if lat or dig else x
     return LAT.sub(f,s)
 def line(s,en=False):
     if en: r=tok(s)
-    elif not BAR.search(s) and re.search('[A-Za-zΑ-ω]|[0-9].*[=×÷/]',s): r='<bdi dir="ltr">'+tok(s)+'</bdi>'
+    elif not BAR.search(s) and re.search('[A-Za-zΑ-ω]|[0-9].*[=×÷/]|^[−+±-] ?[0-9]',s): r='<bdi dir="ltr">'+tok(s)+'</bdi>'
     else: r=tok(ltr(s)).replace('\x01','<bdi dir="ltr">').replace('\x02','</bdi>')
     return r.replace('____','<span class="blank">……</span>') if '____' in r else r
 def T(s,en=False):
