@@ -24,6 +24,8 @@ def lessons(g):
     d=json.load(urllib.request.urlopen(q,timeout=50)); json.dump(d,open(R('lessons',f'g{g}.json'),'w'),ensure_ascii=False,indent=0)
     for s,v in d['subjects'].items(): print(s,{a:sum(len(x['lessons']) for x in b) for a,b in v.items()})
 def lmap(key):
+    U=load(R('units.json'))                          # مادة بلا دروس في المنهج: موضوعات من units.json بدل الدروس
+    if key in U: return {i:('موضوع',t) for i,t in U[key]['units']}
     g,s,sem=key.split('-'); d=load(R('lessons',g+'.json'))['subjects']; name=load(R('subjects.json')).get(s) or SUBJ[s]
     return {l['id']:(u['unit'],l['lesson']) for u in d[name][SEM[sem]] for l in u['lessons']}
 
@@ -43,9 +45,18 @@ def px(f,W=811.5,H=1148):
 def crop(f,pdf):
     from PIL import Image,ImageChops
     e=load(f); k=os.path.basename(os.path.dirname(f)); out=R('fig',k); os.makedirs(out,exist_ok=True); eid=e['id']
-    pg=sorted({q['fb'][0] for q in e['q'] if q.get('fb')})
+    pg=sorted({q['fb'][0] for q in e['q'] if q.get('fb')}|{b[0] for q in e['q'] for b in q.get('ab',[])})
     with tempfile.TemporaryDirectory() as t:
         for p in pg: subprocess.run(['pdftoppm','-r','170','-f',str(p),'-l',str(p),'-singlefile','-png',pdf,f'{t}/{p}'],check=True)
+        for q in e['q']:                                   # ab: مواضع رسم الإجابة في النموذج [[صفحة،…]،…] → {id}-{n}a.webp
+            if not q.get('ab'): continue
+            A=[]
+            for p,a,b,c,d in q['ab']:
+                im=Image.open(f'{t}/{p}.png').convert('RGB'); w,h=im.size; A.append(im.crop((int(a*w/1000),int(b*h/1000),int(c*w/1000),int(d*h/1000))))
+            im=Image.new('RGB',(max(x.width for x in A),sum(x.height+8 for x in A)),'white'); y=0
+            for x in A: im.paste(x,(0,y)); y+=x.height+8
+            if im.width>720: im=im.resize((720,int(im.height*720/im.width)))
+            im.save(f"{out}/{eid}-{q['n']}a.webp",quality=62)
         for q in e['q']:
             if not q.get('fb'): continue
             p,a,b,c,d=q['fb']; im=Image.open(f'{t}/{p}.png').convert('RGB'); w,h=im.size
@@ -65,7 +76,7 @@ def crop(f,pdf):
             if bb: im=im.crop((max(0,bb[0]-6),max(0,bb[1]-6),min(im.width,bb[2]+6),min(im.height,bb[3]+6)))
             if im.width>720: im=im.resize((720,int(im.height*720/im.width)))
             im.save(f"{out}/{eid}-{q['n']}.webp",quality=62)
-    P=[f"{out}/{eid}-{q['n']}.webp" for q in e['q'] if q.get('fb')]          # ورقة مراجعة بالعين
+    P=[f"{out}/{eid}-{q['n']}{x}.webp" for q in e['q'] for x,k in (('','fb'),('a','ab')) if q.get(k)]          # ورقة مراجعة بالعين
     if P:
         W,Hh,c=300,230,5; sh=Image.new('RGB',(W*c,Hh*((len(P)+c-1)//c)),'#dde')
         from PIL import ImageDraw
@@ -98,6 +109,7 @@ def check(only=None):
                     if len(q.get('c',[]))<3: w('بدائل ناقصة')
                     elif norm(q['an']) not in [norm(x) for x in q['c']] and not q.get('ci'): w('الإجابة ليست من البدائل')
                 if (q.get('fb') or q.get('fi')) and not os.path.exists(R('fig',k,f"{e['id']}-{n}.webp")): w('الرسم لم يُقصّ')
+                if q.get('ab') and not os.path.exists(R('fig',k,f"{e['id']}-{n}a.webp")): w('رسم الإجابة لم يُقصّ')
                 if re.search('الشكل|الرسم|الجدول|المجاور|الصورة|المخطط|picture|graph',str(q.get('s',''))) and not (q.get('fb') or q.get('f') or q.get('tb') or q.get('nf')): w('يذكر شكلاً بلا fb/f/tb')
                 z=norm(q.get('s','')+''.join(map(str,q.get('pt',[])))+''.join(map(str,q.get('c',[]))))
                 if len(z)>25 and not q.get('fb') and z in seen and seen[z]!=e['id'] : print(f"  مكرّر: {e['id']} س{n} = {seen[z]}")
