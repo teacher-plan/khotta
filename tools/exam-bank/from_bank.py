@@ -122,8 +122,8 @@ def conv(q,sj,en):
         if max(len(plain(c)) for c in q['c'])>26:o['one']=1
         return o,s
     if en and (t in('creative','long')) and m>=5:
-        r='story' if re.search('story|narrat',s,re.I) else 'msg' if m==10 else 'info' if re.search('graph|chart|table|information|describ',s,re.I) else 'opinion'
-        mn=re.search(r'(\d+) words',s); o.update(k='wr',min=int(mn[1]) if mn else 80,rub=RUB[r] if RUB[r][0][0]>=m else [[a*2,b] for a,b in RUB[r]],model=T(an,True),s=[]); return o,s
+        r='story' if re.search('story|narrat',s,re.I) else 'opinion' if re.search('Do you agree|both sides',s) else 'msg' if m==10 and not re.search('chart|graph',s) else 'info' if re.search('graph|chart|table|information|describ',s,re.I) else 'opinion'
+        mn=re.search(r'(\d+) words',s); o.update(k='wr',min=int(mn[1]) if mn else 80,rub=RUB[r] if RUB[r][0][0]>=m else [[a*m//5,b] for a,b in RUB[r]],model=T(an,True),s=[]); return o,s
     if en and t=='tf': o.update(k='mc',o=['True','False'],a=0 if an.lower().startswith('t') else 1,s=note); return o,s
     # صواب/خطأ في جدول
     if t=='table' and q.get('tb') and len(q['tb'][0])==3 and {plain(x) for x in q['tb'][0][1:]}<={'صواب','خطأ','صح','نعم','لا'} and len(L)==len(q['tb'])-1:
@@ -195,7 +195,7 @@ def js(v): return json.dumps(v,ensure_ascii=False).replace('</','<\\/')
 def build(f):
     d=json.load(open(f,encoding='utf8')); g0,sj,y,sem,*per=d['id'].split('-'); BB=f.split('/items/')[0]; g=int(g0[1:]); en=sj in('en','ens'); key=f'{g0}-{sj}-{sem}'; FS='الفصل الدراسي '+('الأول' if sem=='s1' else 'الثاني'); FN=FS.replace('الدراسي ','')
     if d.get('an_by'): return print('بلا نموذج رسمي:',d['id'])
-    one=g>=10 and per==['am'] and y!='2022' and not d.get('gov') and d['by']=='ministry'
+    one=g>=10 and per==['am'] and (y!='2022' or g==12) and not d.get('gov') and d['by']=='ministry'
     name=f"{g0}-{sj}-{y}-{sem}"+('' if one else '-'+'-'.join(per)); eid=f"{g0}{'c' if sj=='chem' and sem=='s1' else LET[sj]}-{y[2:]}{sem}{'' if one else ''.join(per)}"
     if any(f'"{eid}"' in open(x,encoding='utf8').read() for x in glob.glob(f'{EX}/{g0}-*.html') if not x.endswith(f'/{name}.html')): eid+='x'   # المعرّف مستعمل في اختبار آخر
     if os.path.exists(f'{EX}/{name}.html') and 'data-src="bank"' not in open(f'{EX}/{name}.html',encoding='utf8').read(): return None
@@ -238,7 +238,7 @@ def build(f):
             c=re.findall(r'(?m)^([A-H])\. (.+)$',G['ctx']+'\n'+s) ; l=o.pop('_let'); o.update(k='mc',o=[f'{a}. {T(b,True)}' for a,b in c],a=[a for a,_ in c].index(l),one=1,s=[])
         Q.append({k:v for k,v in o.items() if v not in(None,[])})
     tot=sum(q['m'] for q in Q); tot=int(tot) if tot==int(tot) else tot
-    if sj=='en' and not any('say' in q for q in Q): lis=1
+    if en and not any('say' in q for q in Q): lis=1
     else: lis=0
     nt=[]
     if mem: nt.append(f'لا يشمل هذا الاختبار أسئلة الحفظ ('+('كتابة الأبيات الشعرية' if sj=='ar' else 'كتابة الآيات الكريمة والحديث الشريف')+f'، {ar(int(mem))} {"درجات" if 2<mem<11 else "درجة"}).')
