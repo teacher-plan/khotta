@@ -1,4 +1,4 @@
-"""من مخزن الأسئلة (bank/items، قراءة فقط) إلى اختبار تفاعلي في خُطّة الطالب (٢٨ ديسمبر).
+"""من مخزن الأسئلة (bank/items قراءة فقط، وbank1/items للفصل الأول) إلى اختبار تفاعلي في خُطّة الطالب (٢٨ ديسمبر).
   python3 from_bank.py g9-math-s2 g10-phy-s2 …   ← كل امتحان في المجموعة ليس في talib/exams بعد
   python3 from_bank.py g9-math-2023-s2-am …      ← امتحان بعينه (ويُعاد بناؤه إن كان من هذا المحوّل)
 لا يُدخل: امتحاناً بلا نموذج إجابة رسمي (an_by)، ولا أسئلة الحفظ (كتابة الآيات والحديث).
@@ -7,9 +7,9 @@ import json,os,re,sys,glob,html,shutil
 H=os.path.dirname(os.path.abspath(__file__)); B=H+'/bank'; EX=H+'/../../talib/exams'
 ar=lambda s:re.sub(r'\d',lambda m:'٠١٢٣٤٥٦٧٨٩'[int(m[0])],str(s)); EN=str.maketrans('٠١٢٣٤٥٦٧٨٩٫−','0123456789.-')
 SUBJ={'isl':'التربية الإسلامية','soc':'الدراسات الاجتماعية','math':'الرياضيات','ar':'اللغة العربية','en':'اللغة الإنجليزية','bio':'الأحياء','chem':'الكيمياء','phy':'الفيزياء','matha':'الرياضيات المتقدمة','mathb':'الرياضيات الأساسية','civ':'الحضارة الإسلامية','env':'العلوم البيئية','geoe':'الجغرافيا الاقتصادية','wat':'هذا وطني','geo':'الجغرافيا','hist':'التاريخ','ens':'اللغة الإنجليزية (اختياري)'}
-LET=dict(isl='i',soc='s',math='m',ar='a',en='e',bio='b',chem='k',phy='p')
+LET=dict(isl='i',soc='s',math='m',ar='a',en='e',bio='b',chem='k',phy='p',civ='c',geoe='g',matha='ma',mathb='mb',env='r',wat='w')
 GR={9:'التاسع',10:'العاشر',11:'الحادي عشر',12:'الثاني عشر'}
-MIN={9:dict(ar=120,isl=120),10:dict(ar=180,math=150,en=150)}
+MIN={9:dict(ar=120,isl=120),10:dict(ar=180,math=150,en=150),11:dict(ar=180,en=150,matha=150,mathb=150,phy=150,chem=150,bio=150,env=150)}
 GOV={'dhh':'الظاهرة','jbt':'جنوب الباطنة','sbt':'شمال الباطنة','dhf':'ظفار','mct':'مسقط','jsh':'جنوب الشرقية','bur':'البريمي','nbt':'شمال الباطنة','gov':''}
 A='ء-يٱ'; BAR=re.compile(f'[{A}]')
 # ══ النصّ: رموز المخزن ← HTML ══
@@ -34,6 +34,9 @@ def tok(s):
         if c=='⟨' and (j:=s.find('⟩',i))>0:
             P=s[i+1:j].split('؛')
             o+='<span style="display:inline-flex;align-items:center;vertical-align:middle;direction:rtl"><span style="font-size:2em;font-weight:300">(</span><span style="display:inline-grid;text-align:center;line-height:1.2">'+''.join(f'<span>{tok(p.strip())}</span>' for p in P)+'</span><span style="font-size:2em;font-weight:300">)</span></span>' if len(P)>1 else '('+tok(P[0])+')'; i=j+1; continue
+        if c=='⟦' and (j:=s.find('⟧',i))>0:     # مصفوفة: الصفوف بـ«؛» والأعمدة بـ«،» من اليمين
+            R=[r.split('،') for r in s[i+1:j].split('؛')]; bd='border:solid;border-width:1.5px 1.5px 1.5px 0;width:6px;align-self:stretch'
+            o+=f'<span style="display:inline-flex;align-items:center;vertical-align:middle;direction:rtl;margin:3px 2px"><span style="{bd}"></span><span style="display:inline-grid;grid-template-columns:repeat({len(R[0])},auto);gap:0 .7em;text-align:center;line-height:1.4;padding:2px 5px">'+''.join(f'<span>{tok(x.strip())}</span>' for r in R for x in r)+f'</span><span style="{bd};transform:scaleX(-1)"></span></span>'; i=j+1; continue
         if c=='√' and (m:=re.match(r'√([٠-٩0-9]+|[ء-ي])',s[i:])): o+=f'<span class="mrt"><span class="mrs">√</span><span class="mrv">{m[1]}</span></span>'; i+=len(m[0]); continue
         o+=html.escape(c,quote=False); i+=1
     return o
@@ -55,6 +58,7 @@ def T(s,en=False):
     r='<br>'.join(line(x,en) for x in s.split('\n'))
     return re.sub(r'\*\*(.+?)\*\*',r'<b>\1</b>',r)
 def tbl(R,en=False):
+    if len(R)==2 and len(R[0])==len(R[1])>=5: R=[list(x) for x in zip(*R)]      # جدول عريض من صفّين ← عمودان، فلا يُقصّ على الهاتف
     w=max(map(len,R)); hd=len(R)>1
     return '<table class="tbl"'+(' style="font-size:.8em"' if w>4 else '')+'>'+''.join('<tr>'+''.join((f'<th>{T(c,en)}</th>' if i==0 and hd else f'<td>{T(c,en) or "……"}</td>') for c in r)+'</tr>' for i,r in enumerate(R))+'</table>'
 plain=lambda s:re.sub(r'\*\*|[ًٌٍَُِّْـ]','',s).strip(' .:؛،')
@@ -127,6 +131,8 @@ def conv(q,sj,en):
             o.update(k='yn',cols=c,p=[dict(l=T(z[0]),a=1 if x==c[0] else 0) for z,x in zip(q['tb'][1:],r)],s=note)
             if not re.search('الإجابتان|جميع|لا تُ?جزّ?أ|كاملة',g):o['each']=1
             return {**o,'_notb':1},s
+    if q.get('sel'):
+        o.update(k='sels',opts=[T(x) for x in q['sel']],p=[dict(l=T(a),a=T(LAB.sub('',b))) for a,b in zip(q.get('pt') or [''],L)],s=note,each=1); assert all(p['a'] in o['opts'] for p in o['p']),(q['n'],o); return o,s
     P=None
     if q.get('pt') and len(q['pt'])==len(L): P=[(a,LAB.sub('',b)) for a,b in zip(q['pt'],L)]
     # «العنوان: الإجابة» حيث العنوان مذكور في السؤال أو الجدول
@@ -148,8 +154,19 @@ def conv(q,sj,en):
         if r: o.update(k='sels',opts=[T(x) for x in r[0]],p=[dict(l=T(a),a=T(b)) for (a,_),b in zip(P,r[1])],s=note,each=1); return o,s
         if t=='match' and len({b for _,b in P})==n and all(plain(b) in ctx for _,b in P):
             O=sorted((b for _,b in P),key=lambda x:sum(map(ord,x))%97); o.update(k='sels',opts=[T(x) for x in O],p=[dict(l=T(a),a=T(b)) for a,b in P],s=note,each=1); return o,s
-        o.update(k='txt',p=[dict(l=T(a,en),a=T(b,en),m=round(m/n,4),**({'acc':c} if not en and (c:=acc(b,s+' '+a,g)) else {})) for a,b in P],s=note); return o,s
+        WM=q.get('ptm') or [round(m/n,4)]*n; o.update(k='txt',p=[dict(l=T(a,en),a=T(b,en),m=w_,**({'acc':c} if not en and (c:=acc(b,s+' '+a,g)) else {})) for (a,b),w_ in zip(P,WM)],s=note); return o,s
     if t=='match' and len(L)==1 and en and re.search(r'^[A-H]\.',an): return {**o,'_let':an[0]},s
+    if q.get('nm'):    # نواتج عددية مكتوبة: [العنوان، القيمة، الوحدة، سماحية؟]، وmm توزيع الدرجة
+        N=q['nm']; W=q.get('mm') or [m/len(N)]*len(N); p=[]
+        for (lb,v,u,*tl),w in zip(N,W):
+            z=dict(l=T(lb),a=v,m=round(w,4)); tol=tl[0] if tl else (0 if math and v==int(v) else abs(v)*.01)
+            if tol:z['tol']=round(tol+1e-9,8)
+            if v<0 or math:z['neg']=1
+            if u:z['u']=T(u)
+            p.append(z)
+        o.update(k='nums',p=p,s=[T(z) for z in L]+note)
+        if len(N)>1:o['steps']=m
+        return o,s
     x=number(q,math)
     if x: o.update(k='nums',p=x,s=[T(z) for z in L]+note); return o,s
     # فراغات متعددة، أو نقاط متعددة لكل منها درجة
@@ -157,6 +174,7 @@ def conv(q,sj,en):
     if t=='fill' and bl>1 and len(L)==1 and len(C)==bl: K=C
     elif len(L)>1 and t in('short','explain','fill','creative','table','long') and m/len(L) in(.5,1,2) and not re.search('يُ?كتفى',g) and not any('=' in z or '→' in z or z.startswith(('أو','ثم','لأن','و')) for z in L) and not re.search('احسب|أوجد|حل المعادلة|بسّ?ط',s): K=[LAB.sub('',z) for z in L]
     else: K=None
+    if q.get('ac'): o.update(k='txt',p=[dict(l='',a=T(an,en),m=m,acc=q['ac'],rows=1)],s=note); return o,s
     draw=re.search(r'ارسم|أكمل (?:ال)?رسم|مثّ?ل بيان|ظلّ?ل|حدّ?د على|ضع على',s)
     if K: o.update(k='txt',p=[dict(l=f'({ar(i+1)})',a=T(z,en),m=round(m/len(K),4)) for i,z in enumerate(K)],s=note)
     if K and t=='fill' and bl>1 and not en:
@@ -174,15 +192,16 @@ def conv(q,sj,en):
     return o,s
 def js(v): return json.dumps(v,ensure_ascii=False).replace('</','<\\/')
 def build(f):
-    d=json.load(open(f,encoding='utf8')); g0,sj,y,_,*per=d['id'].split('-'); g=int(g0[1:]); en=sj in('en','ens'); key=f'{g0}-{sj}-s2'
+    d=json.load(open(f,encoding='utf8')); g0,sj,y,sem,*per=d['id'].split('-'); BB=f.split('/items/')[0]; g=int(g0[1:]); en=sj in('en','ens'); key=f'{g0}-{sj}-{sem}'; FS='الفصل الدراسي '+('الأول' if sem=='s1' else 'الثاني'); FN=FS.replace('الدراسي ','')
     if d.get('an_by'): return print('بلا نموذج رسمي:',d['id'])
     one=g>=10 and per==['am'] and y!='2022' and not d.get('gov') and d['by']=='ministry'
-    name=f"{g0}-{sj}-{y}-s2"+('' if one else '-'+'-'.join(per)); eid=f"{g0}{LET[sj]}-{y[2:]}s2{'' if one else ''.join(per)}"
+    name=f"{g0}-{sj}-{y}-{sem}"+('' if one else '-'+'-'.join(per)); eid=f"{g0}{'c' if sj=='chem' and sem=='s1' else LET[sj]}-{y[2:]}{sem}{'' if one else ''.join(per)}"
+    if any(f'"{eid}"' in open(x,encoding='utf8').read() for x in glob.glob(f'{EX}/{g0}-*.html') if not x.endswith(f'/{name}.html')): eid+='x'   # المعرّف مستعمل في اختبار آخر
     if os.path.exists(f'{EX}/{name}.html') and 'data-src="bank"' not in open(f'{EX}/{name}.html',encoding='utf8').read(): return None
     gv=next((GOV[x] for x in per if x in GOV),'') or d.get('gov','')
     pn='الدور الثاني' if 'r2' in per else 'الدور الأول' if one or not({'am','pm'}&set(per)) else 'الفترة المسائية' if 'pm' in per else 'الفترة الصباحية'
     img=f'{EX}/img/{eid}'; shutil.rmtree(img,ignore_errors=True)
-    keep=[q for q in d['q'] if not(sj=='isl' and re.search(r'(أكمل كتابة|اكتب) (الآي|الحديث)',q['s']) and q['m']>=2)]; mem=sum(q['m'] for q in d['q'])-sum(q['m'] for q in keep)
+    keep=[q for q in d['q'] if not(sj=='isl' and re.search(r'(أكمل كتابة|اكتب) (الآي|الحديث)|اكتبه?.*بسنده',q['s']) and q['m']>=2)]; mem=sum(q['m'] for q in d['q'])-sum(q['m'] for q in keep)
     grp_={}; Q=[]; lets={}
     if en:
         for q in keep:
@@ -204,7 +223,7 @@ def build(f):
         if G.get('ctx'): psg=f'<div class="psg"{" dir=ltr" if en else ""}>{T(G["ctx"],en)}</div>'
         elif G.get('base') and G['base']!=s and re.search('السابق|نفس|أعلاه|المذكور',s) : psg=f'<div class="psg"><small>من السؤال السابق:</small><br>{T(G["base"])}</div>'
         fig=''
-        src=f"{B}/fig/{key}/{d['id']}-{q['n']}.webp"
+        src=f"{BB}/fig/{key}/{d['id']}-{q['n']}.webp"
         if (q.get('fb') or q.get('fi')) and os.path.exists(src):
             os.makedirs(img,exist_ok=True); shutil.copy(src,f'{img}/q{n}.webp'); fig=f'<img class="fig" src="img/{eid}/q{n}.webp" alt="{html.escape(re.sub(chr(10)," ",alt),quote=True)}" loading="lazy">'
         tb='' if o.pop('_notb',0) or not q.get('tb') else tbl(q['tb'],en)
@@ -228,17 +247,20 @@ def build(f):
     if d['total']-mem-tot-(15 if lis else 0)>0.01: nt.append('استُبعد سؤال من الورقة الأصلية لخطأ علمي فيه أو في نموذج إجابته، ')
     if tot!=d['total']: nt[-1]=nt[-1].rstrip('،. ')+f'، فالدرجة من {ar(tot)} بدلاً من {ar(d["total"])}.' if nt else ''
     yy=f'{ar(y)}/{ar(int(y)+1)}'; nm=SUBJ[sj]; place=f'محافظة {gv}' if gv else ''
-    ex={'id':eid,'h1':f'امتحان <em>{nm}</em><br>للصف {GR[g]}','sub':'الفصل الدراسي الثاني · '+(pn if pn.startswith('الدور') else f'الدور الأول ({pn})')+(f' · {place}' if place else '')+f'<br>العام الدراسي {ar(y)} / {ar(int(y)+1)}','mins':MIN[g].get(sj,90 if g==9 else 120)}
+    ex={'id':eid,'h1':f'امتحان <em>{nm}</em><br>للصف {GR[g]}','sub':FS+' · '+(pn if pn.startswith('الدور') else f'الدور الأول ({pn})')+(f' · {place}' if place else '')+f'<br>العام الدراسي {ar(y)} / {ar(int(y)+1)}','mins':MIN[g].get(sj,90 if g==9 else 120)}
     if nt: ex['note']=' '.join(nt)
     if en: ex['lang']='en'
     if en and not lis: ex['tts']=True
     who='امتحان وزارة التربية والتعليم' if d['by']=='ministry' else 'امتحان المديرية العامة للتربية والتعليم'+(f' بمحافظة {gv}' if gv else '')
     pv=('الأسئلة والصور منقولة' if os.path.isdir(img) else 'الأسئلة منقولة')+f' من {who}، والدرجات وفق نموذج الإجابة الرسمي. '+('في أسئلة الكتابة تقيّم كتابتك بنفسك بسلّم التصحيح.' if en else 'في الأسئلة المقالية تظهر الإجابة النموذجية فتقارن إجابتك بها وتقيّمها بنفسك.')
     tpl=open(f'{EX}/g9-phy-2024-s1-am.html',encoding='utf8').read(); head,_=tpl.split('<script>\nconst P=',1); tail=tpl[tpl.index('</script>\n<script src="pv.js">'):]
-    head=re.sub(r'<title>.*?</title>',f'<title>اختبار {nm} · {GR[g]} · {yy} · الفصل الثاني</title>',head); head=re.sub(r'(<meta name="description" content=").*?"',lambda m:m[1]+f'امتحان {nm} للصف {GR[g]}، الفصل الدراسي الثاني {yy} ({pn}{"، "+place if place else ""}) بصيغة تفاعلية تُصحَّح فوراً."',head)
+    head=re.sub(r'<title>.*?</title>',f'<title>اختبار {nm} · {GR[g]} · {yy} · {FN}</title>',head); head=re.sub(r'(<meta name="description" content=").*?"',lambda m:m[1]+f'امتحان {nm} للصف {GR[g]}، {FS} {yy} ({pn}{"، "+place if place else ""}) بصيغة تفاعلية تُصحَّح فوراً."',head)
     head=re.sub(r'<p class="note">.*?</p>',f'<p class="note" data-src="bank">{pv}</p>',head)
-    open(f'{EX}/{name}.html','w',encoding='utf8').write(head+'<script>\nconst Q=[\n'+',\n'.join(js(q) for q in Q)+'\n];\nwindow.EXAM='+js(ex)[:-1]+',Q};\n'+tail)
-    a=f'    <a class="ex" href="{name}"><span class="g">{ar(g)}</span><div><b>{nm} · الصف {GR[g]}</b><span>الفصل الثاني · {yy} · {pn}{" · "+place if place else ""} · {ar(len(Q))} مفردة · {ar(tot)} درجة</span></div><span class="go" aria-hidden="true">←</span></a>\n'
+    qs=',\n'.join(js(q) for q in Q)
+    if 'غليظ' in qs: qs=re.sub(r'(<br>|>)?<b>((?:(?!<\\?/b>).)*?[^:])<(\\?)/b>(<br>)?',lambda m:m[0] if (m[1] and m[4]) or re.match(r'\([٠-٩]',m[2]) else f'{m[1] or ""}<u>{m[2]}<{m[3]}/u>{m[4] or ""}',qs).replace('المكتوبة بخط غليظ','التي تحتها خط').replace('المكتوب بخط غليظ','الذي تحته خط').replace('كُتبت بخط غليظ','تحتها خط').replace('كُتب بخط غليظ','تحته خط')   # الغليظ لا يُميَّز في خط الاختبارات
+    if 'غليظ' in qs: print('⚠ بقي «غليظ»',name)
+    open(f'{EX}/{name}.html','w',encoding='utf8').write(head+'<script>\nconst Q=[\n'+qs+'\n];\nwindow.EXAM='+js(ex)[:-1]+',Q};\n'+tail)
+    a=f'    <a class="ex" href="{name}"><span class="g">{ar(g)}</span><div><b>{nm} · الصف {GR[g]}</b><span>{FN} · {yy} · {pn}{" · "+place if place else ""} · {ar(len(Q))} مفردة · {ar(tot)} درجة</span></div><span class="go" aria-hidden="true">←</span></a>\n'
     ip=EX+'/index.html'; I=open(ip,encoding='utf8').read(); pat=rf'    <a class="ex" href="{re.escape(name)}">.*\n'
     open(ip,'w',encoding='utf8').write(re.sub(pat,lambda _:a,I,count=1) if re.search(pat,I) else I.replace('  </nav>',a+'  </nav>',1))
     from collections import Counter
@@ -247,7 +269,7 @@ def build(f):
 if __name__=='__main__':
     n=0
     for a in sys.argv[1:]:
-        F=sorted(glob.glob(f'{B}/items/{a}/*.json'),reverse=True) or glob.glob(f'{B}/items/*/{a}.json')
+        F=sorted(glob.glob(f'{B}*/items/{a}/*.json'),reverse=True) or glob.glob(f'{B}*/items/*/{a}.json')
         for f in F:
             r=build(f)
             if r:n+=1;print(*r)
