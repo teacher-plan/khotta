@@ -121,8 +121,8 @@ def conv(q,sj,en):
         if max(len(plain(c)) for c in q['c'])>26:o['one']=1
         return o,s
     if en and (t in('creative','long')) and m>=5:
-        r='msg' if m==10 else 'story' if re.search('story|narrat',s,re.I) else 'info' if re.search('graph|chart|table|information|describ',s,re.I) else 'opinion'
-        mn=re.search(r'(\d+) words',s); o.update(k='wr',min=int(mn[1]) if mn else 80,rub=RUB[r],model=T(an,True),s=[]); return o,s
+        r='story' if re.search('story|narrat',s,re.I) else 'msg' if m==10 else 'info' if re.search('graph|chart|table|information|describ',s,re.I) else 'opinion'
+        mn=re.search(r'(\d+) words',s); o.update(k='wr',min=int(mn[1]) if mn else 80,rub=RUB[r] if RUB[r][0][0]>=m else [[a*2,b] for a,b in RUB[r]],model=T(an,True),s=[]); return o,s
     if en and t=='tf': o.update(k='mc',o=['True','False'],a=0 if an.lower().startswith('t') else 1,s=note); return o,s
     # صواب/خطأ في جدول
     if t=='table' and q.get('tb') and len(q['tb'][0])==3 and {plain(x) for x in q['tb'][0][1:]}<={'صواب','خطأ','صح','نعم','لا'} and len(L)==len(q['tb'])-1:
