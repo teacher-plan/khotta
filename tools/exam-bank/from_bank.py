@@ -7,7 +7,7 @@ import json,os,re,sys,glob,html,shutil
 H=os.path.dirname(os.path.abspath(__file__)); B=H+'/bank'; EX=H+'/../../talib/exams'
 ar=lambda s:re.sub(r'\d',lambda m:'٠١٢٣٤٥٦٧٨٩'[int(m[0])],str(s)); EN=str.maketrans('٠١٢٣٤٥٦٧٨٩٫−','0123456789.-')
 SUBJ={'isl':'التربية الإسلامية','soc':'الدراسات الاجتماعية','math':'الرياضيات','ar':'اللغة العربية','en':'اللغة الإنجليزية','bio':'الأحياء','chem':'الكيمياء','phy':'الفيزياء','matha':'الرياضيات المتقدمة','mathb':'الرياضيات الأساسية','civ':'الحضارة الإسلامية','env':'العلوم البيئية','geoe':'الجغرافيا الاقتصادية','wat':'هذا وطني','geo':'الجغرافيا','hist':'التاريخ','ens':'اللغة الإنجليزية (اختياري)'}
-LET=dict(isl='i',soc='s',math='m',ar='a',en='e',bio='b',chem='k',phy='p',civ='c',geoe='g',matha='ma',mathb='mb',env='r',wat='w')
+LET=dict(isl='i',soc='s',math='m',ar='a',en='e',bio='b',chem='k',phy='p',civ='c',geoe='g',matha='ma',mathb='mb',env='r',wat='w',geo='gg',hist='h',ens='es')
 GR={9:'التاسع',10:'العاشر',11:'الحادي عشر',12:'الثاني عشر'}
 MIN={9:dict(ar=120,isl=120),10:dict(ar=180,math=150,en=150),11:dict(ar=180,en=150,matha=150,mathb=150,phy=150,chem=150,bio=150,env=150),12:dict(ar=180,mathb=180,matha=180,phy=180,chem=180,bio=180,en=180,ens=180,geo=180,hist=180,wat=180)}
 GOV={'dhh':'الظاهرة','jbt':'جنوب الباطنة','sbt':'شمال الباطنة','dhf':'ظفار','mct':'مسقط','jsh':'جنوب الشرقية','bur':'البريمي','nbt':'شمال الباطنة','gov':''}
