@@ -201,7 +201,7 @@ def build(f):
     gv=next((GOV[x] for x in per if x in GOV),'') or d.get('gov','')
     pn='الدور الثاني' if 'r2' in per else 'الدور الأول' if one or not({'am','pm'}&set(per)) else 'الفترة المسائية' if 'pm' in per else 'الفترة الصباحية'
     img=f'{EX}/img/{eid}'; shutil.rmtree(img,ignore_errors=True)
-    keep=[q for q in d['q'] if not(sj=='isl' and re.search(r'(أكمل كتابة|اكتب) (الآي|الحديث)|اكتبه?.*بسنده',q['s']) and q['m']>=2)]; mem=sum(q['m'] for q in d['q'])-sum(q['m'] for q in keep)
+    keep=[q for q in d['q'] if not(sj=='ar' and re.search(r'اكتب.*الأبيات \S+ التي تلي',q['s']) and q['m']>=2 or sj=='isl' and re.search(r'(أكمل كتابة|اكتب) (الآي|الحديث)|اكتبه?.*بسنده',q['s']) and q['m']>=2)]; mem=sum(q['m'] for q in d['q'])-sum(q['m'] for q in keep)
     grp_={}; Q=[]; lets={}
     if en:
         for q in keep:
@@ -240,7 +240,7 @@ def build(f):
     if sj=='en' and not any('say' in q for q in Q): lis=1
     else: lis=0
     nt=[]
-    if mem: nt.append(f'لا يشمل هذا الاختبار أسئلة الحفظ (كتابة الآيات الكريمة والحديث الشريف، {ar(int(mem))} درجة).')
+    if mem: nt.append(f'لا يشمل هذا الاختبار أسئلة الحفظ ('+('كتابة الأبيات الشعرية' if sj=='ar' else 'كتابة الآيات الكريمة والحديث الشريف')+f'، {ar(int(mem))} درجات).'.replace('١٤ درجات','١٤ درجة'))
     if lis: nt.append('لا يشمل هذا الاختبار قسم الاستماع لأن نصّ تسجيله غير منشور.')
     elif en: nt.append('لا يوجد تسجيل منشور لهذا الامتحان، فيقرأ المتصفح نص الاستماع الرسمي بصوتٍ آلي عند الضغط على «استمع إلى المقطع»، ويظهر النص بعد التحقّق.')
     if en: nt.append('وأسئلة الكتابة تقيّمها بنفسك بسلّم التصحيح الرسمي بعد مقارنتها بنموذجٍ إرشادي.')
@@ -257,7 +257,7 @@ def build(f):
     head=re.sub(r'<title>.*?</title>',f'<title>اختبار {nm} · {GR[g]} · {yy} · {FN}</title>',head); head=re.sub(r'(<meta name="description" content=").*?"',lambda m:m[1]+f'امتحان {nm} للصف {GR[g]}، {FS} {yy} ({pn}{"، "+place if place else ""}) بصيغة تفاعلية تُصحَّح فوراً."',head)
     head=re.sub(r'<p class="note">.*?</p>',f'<p class="note" data-src="bank">{pv}</p>',head)
     qs=',\n'.join(js(q) for q in Q)
-    if 'غليظ' in qs: qs=re.sub(r'(<br>|>)?<b>((?:(?!<\\?/b>).)*?[^:])<(\\?)/b>(<br>)?',lambda m:m[0] if (m[1] and m[4]) or re.match(r'\([٠-٩]',m[2]) else f'{m[1] or ""}<u>{m[2]}<{m[3]}/u>{m[4] or ""}',qs).replace('المكتوبة بخط غليظ','التي تحتها خط').replace('المكتوب بخط غليظ','الذي تحته خط').replace('كُتبت بخط غليظ','تحتها خط').replace('كُتب بخط غليظ','تحته خط')   # الغليظ لا يُميَّز في خط الاختبارات
+    if 'غليظ' in qs: qs=re.sub(r'(<br>|>)?<b>((?:(?!<\\?/b>).)*?[^:])<(\\?)/b>(<br>)?',lambda m:m[0] if (m[1] and m[4]) or re.match(r'\([٠-٩]',m[2]) else f'{m[1] or ""}<u>{m[2]}<{m[3]}/u>{m[4] or ""}',qs).replace('المكتوبة بخط غليظ','التي تحتها خط').replace('المكتوبتين بخط غليظ','اللتين تحتهما خط').replace('مكتوبة بخط غليظ','تحتها خط').replace('المكتوب بخط غليظ','الذي تحته خط').replace('كُتبت بخط غليظ','تحتها خط').replace('كُتب بخط غليظ','تحته خط')   # الغليظ لا يُميَّز في خط الاختبارات
     if 'غليظ' in qs: print('⚠ بقي «غليظ»',name)
     open(f'{EX}/{name}.html','w',encoding='utf8').write(head+'<script>\nconst Q=[\n'+qs+'\n];\nwindow.EXAM='+js(ex)[:-1]+',Q};\n'+tail)
     a=f'    <a class="ex" href="{name}"><span class="g">{ar(g)}</span><div><b>{nm} · الصف {GR[g]}</b><span>{FN} · {yy} · {pn}{" · "+place if place else ""} · {ar(len(Q))} مفردة · {ar(tot)} درجة</span></div><span class="go" aria-hidden="true">←</span></a>\n'
