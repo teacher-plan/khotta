@@ -245,7 +245,7 @@ def build(f):
     if lis: nt.append('لا يشمل هذا الاختبار قسم الاستماع لأن نصّ تسجيله غير منشور.')
     elif en: nt.append('لا يوجد تسجيل منشور لهذا الامتحان، فيقرأ المتصفح نص الاستماع الرسمي بصوتٍ آلي عند الضغط على «استمع إلى المقطع»، ويظهر النص بعد التحقّق.')
     if en: nt.append('وأسئلة الكتابة تقيّمها بنفسك بسلّم التصحيح الرسمي بعد مقارنتها بنموذجٍ إرشادي.')
-    if d['total']-mem-tot-(15 if lis else 0)>0.01: nt.append('استُبعد سؤال من الورقة الأصلية لخطأ علمي فيه أو في نموذج إجابته، ')
+    if d['total']-mem-tot-(15 if lis else 0)>0.01: nt.append('استُبعد سؤال من الورقة الأصلية '+(d.get('why') or 'لخطأ علمي فيه أو في نموذج إجابته')+'، ')
     if tot!=d['total']: nt[-1]=nt[-1].rstrip('،. ')+f'، فالدرجة من {ar(tot)} بدلاً من {ar(d["total"])}.' if nt else ''
     yy=f'{ar(y)}/{ar(int(y)+1)}'; nm=SUBJ[sj]; place=f'محافظة {gv}' if gv else ''
     ex={'id':eid,'h1':f'امتحان <em>{nm}</em><br>للصف {GR[g]}','sub':FS+' · '+(pn if pn.startswith('الدور') else f'الدور الأول ({pn})')+(f' · {place}' if place else '')+f'<br>العام الدراسي {ar(y)} / {ar(int(y)+1)}','mins':MIN[g].get(sj,90 if g==9 else 120)}
