@@ -52,15 +52,11 @@ async function db() {
   for (const f of d.failed_jobs) problems.push(`المهمة المجدولة ${f.job} فشلت ${f.n} مرة في آخر ٢٤ ساعة`);
   if (d.health_age_h === null || d.health_age_h > 3) problems.push(`فحص الصحة المستمرّ متوقّف منذ ${d.health_age_h ?? '؟'} ساعة`);
 }
-let srv;
+// مفتاح الخدمة يجلبه السير (daily-check.yml) ويخفيه من السجلّ قبل تشغيل هذا الملف
+const SRV = process.env.SERVICE_KEY;
 async function ops(body) {
-  srv ||= (async () => {
-    const keys = await (await fetch(`${API}/api-keys?reveal=true`, { headers: auth })).json();
-    const key = keys.find((k) => k.name === 'service_role').api_key;
-    console.log(`::add-mask::${key}`);
-    return key;
-  })();
-  const r = await fetch(`https://${REF}.supabase.co/functions/v1/system-health-check`, { method: 'POST', headers: { Authorization: `Bearer ${await srv}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!SRV) throw new Error('مفتاح الخدمة غير متوفّر');
+  const r = await fetch(`https://${REF}.supabase.co/functions/v1/system-health-check`, { method: 'POST', headers: { Authorization: `Bearer ${SRV}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   return { r, j: await r.json().catch(() => ({})) };
 }
 // رصيد OpenRouter (٢٩ ديسمبر، طلب الأستاذ عيسى بعد أن نفد دون علمه): تنبيهٌ عند أقل من ٥ دولارات، يتكرّر يومياً حتى يُشحن.
