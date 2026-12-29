@@ -6,8 +6,8 @@
 import json,os,re,sys,glob,html,shutil
 H=os.path.dirname(os.path.abspath(__file__)); B=H+'/bank'; EX=H+'/../../talib/exams'
 ar=lambda s:re.sub(r'\d',lambda m:'٠١٢٣٤٥٦٧٨٩'[int(m[0])],str(s)); EN=str.maketrans('٠١٢٣٤٥٦٧٨٩٫−','0123456789.-')
-SUBJ={'isl':'التربية الإسلامية','soc':'الدراسات الاجتماعية','math':'الرياضيات','ar':'اللغة العربية','en':'اللغة الإنجليزية','bio':'الأحياء','chem':'الكيمياء','phy':'الفيزياء','matha':'الرياضيات المتقدمة','mathb':'الرياضيات الأساسية','civ':'الحضارة الإسلامية','env':'العلوم البيئية','geoe':'الجغرافيا الاقتصادية','wat':'هذا وطني','geo':'الجغرافيا','hist':'التاريخ','ens':'اللغة الإنجليزية (اختياري)'}
-LET=dict(isl='i',soc='s',math='m',ar='a',en='e',bio='b',chem='k',phy='p',civ='c',geoe='g',matha='ma',mathb='mb',env='r',wat='w',geo='gg',hist='h',ens='es')
+SUBJ={'isl':'التربية الإسلامية','soc':'الدراسات الاجتماعية','math':'الرياضيات','ar':'اللغة العربية','en':'اللغة الإنجليزية','bio':'الأحياء','chem':'الكيمياء','phy':'الفيزياء','matha':'الرياضيات المتقدمة','mathb':'الرياضيات الأساسية','civ':'الحضارة الإسلامية','env':'العلوم البيئية','geoe':'الجغرافيا الاقتصادية','wat':'هذا وطني','geo':'الجغرافيا','hist':'التاريخ','ens':'اللغة الإنجليزية (اختياري)','fr':'اللغة الفرنسية','de':'اللغة الألمانية','art':'الفنون التشكيلية','sport':'الرياضة المدرسية','mus':'المهارات الموسيقية'}
+LET=dict(isl='i',soc='s',math='m',ar='a',en='e',bio='b',chem='k',phy='p',civ='c',geoe='g',matha='ma',mathb='mb',env='r',wat='w',geo='gg',hist='h',ens='es',fr='fr',de='de',art='t',sport='sp',mus='u')
 GR={9:'التاسع',10:'العاشر',11:'الحادي عشر',12:'الثاني عشر'}
 MIN={9:dict(ar=120,isl=120),10:dict(ar=180,math=150,en=150),11:dict(ar=180,en=150,matha=150,mathb=150,phy=150,chem=150,bio=150,env=150),12:dict(isl=180,ar=180,mathb=180,matha=180,phy=180,chem=180,bio=180,en=180,ens=180,env=180,geo=180,hist=180,wat=180)}
 GOV={'dhh':'الظاهرة','jbt':'جنوب الباطنة','sbt':'شمال الباطنة','dhf':'ظفار','mct':'مسقط','jsh':'جنوب الشرقية','bur':'البريمي','nbt':'شمال الباطنة','gov':''}
@@ -115,16 +115,23 @@ def acc(a,s,g):
 RUB=json.load(open(H+'/en/rub.json',encoding='utf8'))
 def conv(q,sj,en):
     t=q['t'];m=q['m'];an=q['an'].strip();s=q['s'];L=[x.strip() for x in an.split('\n') if x.strip()];g=q.get('g','');o={'m':m}
-    note=[T(g,False)] if g else []
+    note=[T(g,False)] if g and not(sj in('fr','de') and t=='mcq') else []
     if q.get('fl'):note.append('تنبيه: '+T(q['fl']))
     math=sj.startswith('math')
     if t=='mcq':
         o.update(k='mc',o=[T(c,en) for c in q['c']],a=q['c'].index(q['an']),s=note)
         if max(len(plain(c)) for c in q['c'])>26:o['one']=1
         return o,s
+    if sj in('fr','de') and t=='creative':      # سلّم الورقة نفسها من حقل g
+        mn=re.search(r'(\d+)\s+(?:mots|Wörter)',s); rb=[[int(a),b.strip()] for a,b in re.findall(r'(\d) = ([^;.]+)',g)]; assert len(rb)>=m,(q['n'],g)
+        if q.get('pt'): s+='\n'+'\n'.join(f'{i}. {x}' for i,x in enumerate(q['pt'],1))
+        o.update(k='wr',rub=[x for x in rb if x[0]],model=T(an,True),s=[],rows=8 if m<5 else 11)
+        if mn:o['min']=int(mn[1])
+        return o,s
     if en and (t in('creative','long')) and m>=5:
         r='story' if re.search('story|narrat',s,re.I) else 'opinion' if re.search('Do you agree|both sides',s) else 'msg' if m==10 and not re.search('chart|graph',s) else 'info' if re.search('graph|chart|table|information|describ',s,re.I) else 'opinion'
         mn=re.search(r'(\d+) words',s); o.update(k='wr',min=int(mn[1]) if mn else 80,rub=RUB[r] if RUB[r][0][0]>=m else [[a*m//5,b] for a,b in RUB[r]],model=T(an,True),s=[]); return o,s
+    if t=='tf' and not en and an in('صحيحة','خطأ') and not re.search('صوّ?ب|صحّ?ح ',s): o.update(k='mc',o=['صحيحة','خطأ'],a=0 if an=='صحيحة' else 1,s=note); return o,s
     if en and t=='tf': o.update(k='mc',o=['True','False'],a=0 if an.lower().startswith('t') else 1,s=note); return o,s
     # صواب/خطأ في جدول
     if t=='table' and q.get('tb') and len(q['tb'][0])==3 and {plain(x) for x in q['tb'][0][1:]}<={'صواب','خطأ','صح','نعم','لا'} and len(L)==len(q['tb'])-1:
@@ -197,7 +204,7 @@ def build(f):
     d=json.load(open(f,encoding='utf8'))
     for q in d['q']:
         if isinstance(q.get('tb'),dict): q['tb']=[q['tb']['h']]+q['tb']['r']      # صيغة {h,r}
-    g0,sj,y,sem,*per=d['id'].split('-'); BB=f.split('/items/')[0]; g=int(g0[1:]); en=sj in('en','ens'); key=f'{g0}-{sj}-{sem}'; FS='الفصل الدراسي '+('الأول' if sem=='s1' else 'الثاني'); FN=FS.replace('الدراسي ','')
+    g0,sj,y,sem,*per=d['id'].split('-'); BB=f.split('/items/')[0]; g=int(g0[1:]); en=sj in('en','ens','fr','de'); key=f'{g0}-{sj}-{sem}'; FS='الفصل الدراسي '+('الأول' if sem=='s1' else 'الثاني'); FN=FS.replace('الدراسي ','')
     if d.get('an_by'): return print('بلا نموذج رسمي:',d['id'])
     one=g>=10 and per==['am'] and (y!='2022' or g==12) and not d.get('gov') and d['by']=='ministry'
     name=f"{g0}-{sj}-{y}-{sem}"+('' if one else '-'+'-'.join(per)); eid=f"{g0}{'c' if sj=='chem' and sem=='s1' else LET[sj]}-{y[2:]}{sem}{'' if one else ''.join(per)}"
@@ -225,12 +232,18 @@ def build(f):
             i=s.rfind('\n')
             if i>60 and (en or re.match(r'\*\*اقرأ|اقرأ|تأمّ?ل|\*\*تأمّ?ل',s) or i>220): G['ctx']=s[:i]; s=s[i+1:]
             else: G['ctx']=''; G['base']=s
+        if G.get('ctx') and s.startswith(G['ctx']+'\n'): s=s[len(G['ctx'])+1:]
         if G.get('ctx'): psg=f'<div class="psg"{" dir=ltr" if en else ""}>{T(G["ctx"],en)}</div>'
         elif G.get('base') and G['base']!=s and re.search('السابق|نفس|أعلاه|المذكور',s) : psg=f'<div class="psg"><small>من السؤال السابق:</small><br>{T(G["base"])}</div>'
         fig=''
         src=f"{BB}/fig/{key}/{d['id']}-{q['n']}.webp"
         if (q.get('fb') or q.get('fi')) and os.path.exists(src):
             os.makedirs(img,exist_ok=True); shutil.copy(src,f'{img}/q{n}.webp'); fig=f'<img class="fig" src="img/{eid}/q{n}.webp" alt="{html.escape(re.sub(chr(10)," ",alt),quote=True)}" loading="lazy">'
+        asrc=src[:-5]+'a.webp'      # رسم الإجابة في النموذج الرسمي
+        if q.get('ab') and os.path.exists(asrc) and o['k'] in('txt','nums'):
+            os.makedirs(img,exist_ok=True); shutil.copy(asrc,f'{img}/q{n}a.webp'); im=f'<br><img class="fig" src="img/{eid}/q{n}a.webp" alt="رسم الإجابة من النموذج الرسمي" loading="lazy">'
+            if o['k']=='txt': o['p'][-1]['a']+=im
+            else: o['s']=(o.get('s') or [])+[im[4:]]
         tb='' if o.pop('_notb',0) or not q.get('tb') else tbl(q['tb'],en)
         o['t']=psg+(f'{n}. ' if en else f'{ar(n)}) ')+T(s,en)+fig+tb
         if q.get('gr'):
@@ -255,6 +268,7 @@ def build(f):
     ex={'id':eid,'h1':f'امتحان <em>{nm}</em><br>للصف {GR[g]}','sub':FS+' · '+(pn if pn.startswith('الدور') else f'الدور الأول ({pn})')+(f' · {place}' if place else '')+f'<br>العام الدراسي {ar(y)} / {ar(int(y)+1)}','mins':MIN[g].get(sj,90 if g==9 else 120)}
     if nt: ex['note']=' '.join(nt)
     if en: ex['lang']='en'
+    if sj in('fr','de'): ex['tl']=sj
     if en and not lis: ex['tts']=True
     who='امتحان وزارة التربية والتعليم' if d['by']=='ministry' else 'امتحان المديرية العامة للتربية والتعليم'+(f' بمحافظة {gv}' if gv else '')
     pv=('الأسئلة والصور منقولة' if os.path.isdir(img) else 'الأسئلة منقولة')+f' من {who}، والدرجات وفق نموذج الإجابة الرسمي. '+('في أسئلة الكتابة تقيّم كتابتك بنفسك بسلّم التصحيح.' if en else 'في الأسئلة المقالية تظهر الإجابة النموذجية فتقارن إجابتك بها وتقيّمها بنفسك.')
@@ -262,6 +276,7 @@ def build(f):
     head=re.sub(r'<title>.*?</title>',f'<title>اختبار {nm} · {GR[g]} · {yy} · {FN}</title>',head); head=re.sub(r'(<meta name="description" content=").*?"',lambda m:m[1]+f'امتحان {nm} للصف {GR[g]}، {FS} {yy} ({pn}{"، "+place if place else ""}) بصيغة تفاعلية تُصحَّح فوراً."',head)
     head=re.sub(r'<p class="note">.*?</p>',f'<p class="note" data-src="bank">{pv}</p>',head)
     qs=',\n'.join(js(q) for q in Q)
+    if sj in('fr','de'): head=head.replace('kh.js?v=9','kh.js?v=10'); tail=tail.replace('exam.js?v=10','exam.js?v=11')
     if 'غليظ' in qs or re.search('تحت(ه|ها|هما) خط',qs): qs=re.sub(r'(<br>|>)?<b>((?:(?!<\\?/b>).)*?[^:])<(\\?)/b>(<br>)?',lambda m:m[0] if (m[1] and m[4]) or re.match(r'\([٠-٩]',m[2]) else f'{m[1] or ""}<u>{m[2]}<{m[3]}/u>{m[4] or ""}',qs).replace('المكتوبة بخط غليظ','التي تحتها خط').replace('المكتوبتين بخط غليظ','اللتين تحتهما خط').replace('مكتوبة بخط غليظ','تحتها خط').replace('المكتوب بخط غليظ','الذي تحته خط').replace('كُتبت بخط غليظ','تحتها خط').replace('كُتب بخط غليظ','تحته خط')   # الغليظ لا يُميَّز في خط الاختبارات
     if 'غليظ' in qs: print('⚠ بقي «غليظ»',name)
     open(f'{EX}/{name}.html','w',encoding='utf8').write(head+'<script>\nconst Q=[\n'+qs+'\n];\nwindow.EXAM='+js(ex)[:-1]+',Q};\n'+tail)
