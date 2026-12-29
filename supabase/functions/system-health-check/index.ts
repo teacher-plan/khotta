@@ -5,6 +5,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { sendTelegramOps as sendTelegram } from "../_shared/telegram.ts";
 import { isServiceRoleRequest, unauthorized } from "../_shared/adminGuard.ts";
 import { startRun, finishRun } from "../_shared/agentRun.ts";
+import { orKeySlots } from "../_shared/ai.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -422,6 +423,22 @@ Deno.serve(async (req) => {
   if (typeof body?.notify === "string" && body.notify.trim()) {
     const r = await sendTelegram(escHtml(body.notify.slice(0, 3500)), { parse_mode: "HTML" });
     return json({ sent: r.ok }, r.ok ? 200 : 502);
+  }
+  // رصيد OpenRouter المتبقّي للفحص اليومي (٢٩ ديسمبر): قراءةٌ فقط بلا تكلفة.
+  // /credits يعيد رصيد الحساب لا المفتاح، فمفاتيح الحساب الواحد تُحسب مرّة (كما في openrouter-balance)
+  if (body?.balance === true) {
+    const accounts: { total: number; used: number }[] = [];
+    let failed = 0;
+    await Promise.all(orKeySlots().filter(Boolean).map(async (k) => {
+      try {
+        const r = await fetch("https://openrouter.ai/api/v1/credits", { headers: { Authorization: `Bearer ${k}` }, signal: AbortSignal.timeout(20000) });
+        const d = (await r.json())?.data, total = Number(d?.total_credits), used = Number(d?.total_usage);
+        if (!r.ok || !isFinite(total) || !isFinite(used)) { failed++; return; }
+        if (!accounts.some((a) => Math.abs(a.total - total) < 0.005 && Math.abs(a.used - used) < 0.05)) accounts.push({ total, used });
+      } catch { failed++; }
+    }));
+    if (!accounts.length) return json({ error: "balance_unavailable" }, 502);
+    return json({ remaining: accounts.reduce((s, a) => s + Math.max(0, a.total - a.used), 0), failed });
   }
 
   const sb = createClient(

@@ -52,18 +52,39 @@ async function db() {
   for (const f of d.failed_jobs) problems.push(`المهمة المجدولة ${f.job} فشلت ${f.n} مرة في آخر ٢٤ ساعة`);
   if (d.health_age_h === null || d.health_age_h > 3) problems.push(`فحص الصحة المستمرّ متوقّف منذ ${d.health_age_h ?? '؟'} ساعة`);
 }
+let srv;
+async function ops(body) {
+  srv ||= (async () => {
+    const keys = await (await fetch(`${API}/api-keys?reveal=true`, { headers: auth })).json();
+    const key = keys.find((k) => k.name === 'service_role').api_key;
+    console.log(`::add-mask::${key}`);
+    return key;
+  })();
+  const r = await fetch(`https://${REF}.supabase.co/functions/v1/system-health-check`, { method: 'POST', headers: { Authorization: `Bearer ${await srv}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  return { r, j: await r.json().catch(() => ({})) };
+}
+// رصيد OpenRouter (٢٩ ديسمبر، طلب الأستاذ عيسى بعد أن نفد دون علمه): تنبيهٌ عند أقل من ٥ دولارات، يتكرّر يومياً حتى يُشحن.
+// المبلغ يُرسل في تلغرام فقط ولا يُطبع في السجلّ العلنيّ.
+const LOW_USD = 5, LOW = 'رصيد OpenRouter منخفض', EMPTY = 'رصيد OpenRouter نفد، وخدمات الذكاء الجديدة متوقّفة';
+let lowDetail = '';
+async function credit() {
+  const { r, j } = await ops({ balance: true });
+  if (!r.ok || typeof j.remaining !== 'number') { problems.push(`لم أستطع قراءة رصيد OpenRouter (${r.status})`); return; }
+  const low = j.remaining < LOW_USD, empty = j.remaining < 0.05;
+  console.log(`رصيد OpenRouter: ${low ? 'منخفض' : 'كافٍ'}`);
+  if (!low) return;
+  problems.unshift(empty ? EMPTY : LOW);
+  lowDetail = `${empty ? '' : `: بقي ${j.remaining.toFixed(2)} دولار`}. الشحن من openrouter.ai/settings/credits`;
+}
 async function notify(text) {
-  const keys = await (await fetch(`${API}/api-keys?reveal=true`, { headers: auth })).json();
-  const key = keys.find((k) => k.name === 'service_role').api_key;
-  console.log(`::add-mask::${key}`);
-  const r = await fetch(`https://${REF}.supabase.co/functions/v1/system-health-check`, { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ notify: text }) });
-  const j = await r.json().catch(() => ({}));
+  const { r, j } = await ops({ notify: text });
   if (!r.ok || !j.sent) throw new Error(`لم تصل رسالة تلغرام (${r.status})`);
   console.log('وصلت رسالة تلغرام');
 }
 const safe = (f, name) => f().catch((e) => problems.push(`تعذّر ${name}: ${e.message.slice(0, 120)}`));
-await Promise.all([safe(pages, 'فحص الصفحات'), safe(logs, 'فحص سجلّ الدوال'), safe(db, 'فحص القاعدة')]);
+await Promise.all([safe(pages, 'فحص الصفحات'), safe(logs, 'فحص سجلّ الدوال'), safe(db, 'فحص القاعدة'), safe(credit, 'فحص الرصيد')]);
 if (notes.length) console.log('ملاحظات لا تستدعي رسالة:\n' + notes.join('\n'));
 console.log(problems.length ? 'مشكلات:\n' + problems.join('\n') : '✓ لا مشكلات اليوم');
 if (process.env.TEST_ALERT === 'true') await notify('✅ تجربة التنبيه اليومي لمنصّة خُطّة: الرسائل تصلك هنا، ولن تصلك إلا عند وجود مشكلة.');
-else if (problems.length) await notify(`⚠️ الفحص اليومي لمنصّة خُطّة وجد ${problems.length === 1 ? 'مشكلة' : 'مشكلات (' + problems.length + ')'}:\n\n` + problems.slice(0, 15).map((p) => '• ' + p).join('\n') + '\n\nأرسل هذه الرسالة إلى Claude في محادثة «خطة 1» ليصلحها.');
+else if (problems.length) await notify(`⚠️ الفحص اليومي لمنصّة خُطّة وجد ${problems.length === 1 ? 'مشكلة' : 'مشكلات (' + problems.length + ')'}:\n\n` + problems.slice(0, 15).map((p) => '• ' + p + (p === LOW || p === EMPTY ? lowDetail : '')).join('\n')
+  + (problems.every((p) => p === LOW || p === EMPTY) ? '' : '\n\nأرسل هذه الرسالة إلى Claude في محادثة «خطة 1» ليصلحها.'));
