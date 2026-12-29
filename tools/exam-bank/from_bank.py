@@ -41,7 +41,7 @@ def tok(s):
         o+=html.escape(c,quote=False); i+=1
     return o
 NUC=r"\^\{[A-Z0-9]+\}_\{[A-Z0-9]+\}(?=[A-Z])"   # رمز النويدة: عدد كتلي وعدد ذري قبل الرمز
-LAT=re.compile(r"(?:"+NUC+r")?[A-Za-zΑ-ωℓ0-9(+\-−\[|√][A-Za-zΑ-ωℓ0-9٠-٩+\-−=≈≠≤≥<>×÷·→⇌↑↓^_{}()\[\]/.,:'°%|√ΔµΩ∝±⊖ ]*[A-Za-zΑ-ωℓ0-9)}\]°%|Ω]|"+NUC+"[A-Z][a-z]?")
+LAT=re.compile(r"(?:"+NUC+r")?[A-Za-zΑ-ωℓ0-9(+\-−\[|√][A-Za-zΑ-ωℓ0-9٠-٩+\-−=≈≠≤≥<>×÷·→⇌↑↓^_{}()\[\]/.,:'°%|√ΔµΩ∝±⊖⦵ ]*[A-Za-zΑ-ωℓ0-9)}\]°%|Ω]|"+NUC+"[A-Z][a-z]?")
 def ltr(s):            # العبارات اللاتينية أو العددية الغربية داخل سطر عربي تُعزل ليثبت ترتيبها
     def f(m):
         x=m[0]
@@ -60,9 +60,9 @@ def T(s,en=False):
     r='<br>'.join(line(x,en) for x in s.split('\n'))
     return re.sub(r'\*\*(.+?)\*\*',r'<b>\1</b>',re.sub(r'(?<=\S) {4}(?=\S)','\u2003\u2003',r))   # فاصل الشطرين
 def tbl(R,en=False):
-    if len(R)==2 and len(R[0])==len(R[1])>=5: R=[list(x) for x in zip(*R)]      # جدول عريض من صفّين ← عمودان، فلا يُقصّ على الهاتف
+    if len(R) in(2,3) and len({len(x) for x in R})==1 and len(R[0])>=5: R=[list(x) for x in zip(*R)]      # جدول عريض من صفّين ← عمودان، فلا يُقصّ على الهاتف
     w=max(map(len,R)); hd=len(R)>1
-    return '<table class="tbl"'+(' style="font-size:.8em"' if w>4 else '')+'>'+''.join('<tr>'+''.join((f'<th>{T(c,en)}</th>' if i==0 and hd else f'<td>{T(c,en) or "……"}</td>') for c in r)+'</tr>' for i,r in enumerate(R))+'</table>'
+    return '<table class="tbl"'+(' style="font-size:.8em"' if w>4 or w>2 and re.search(r'× 10\^|\]\^\{',str(R)) else '')+'>'+''.join('<tr>'+''.join((f'<th>{T(c,en)}</th>' if i==0 and hd else f'<td>{T(c,en) or "……"}</td>') for c in r)+'</tr>' for i,r in enumerate(R))+'</table>'
 plain=lambda s:re.sub(r'\*\*|[ًٌٍَُِّْـ]','',s).strip(' .:؛،')
 LAB=re.compile(r'^\((?:[أ-ي]|هـ|[a-z٠-٩0-9]+)\)\s*')
 # ══ ناتج عددي وحيد؟ ══
@@ -108,7 +108,7 @@ def acc(a,s,g):
     for z in V:
         W=[w for w in z.split() if plain(w) not in('في','من','على','إلى','عن','هو','هي')]
         W=[re.sub('^و(?=.{4})','',w) if k else w for k,w in enumerate(W)]; W=[w for w in W if plain(w) not in q and plain(w) not in GEN] or W; W=[w[:-2] if w.endswith(('اً','ًا')) else w for w in W]
-        if len(W)>2 or any('لا '+w in plain(s) for w in map(plain,W)): return None
+        if not W or len(W)>2 or any('لا '+w in plain(s) for w in map(plain,W)): return None
         r.append(W if len(W)>1 else W[0])
         if 'الهادي' in W:r.append('الهادئ')
     return r
@@ -194,7 +194,10 @@ def conv(q,sj,en):
     return o,s
 def js(v): return json.dumps(v,ensure_ascii=False).replace('</','<\\/')
 def build(f):
-    d=json.load(open(f,encoding='utf8')); g0,sj,y,sem,*per=d['id'].split('-'); BB=f.split('/items/')[0]; g=int(g0[1:]); en=sj in('en','ens'); key=f'{g0}-{sj}-{sem}'; FS='الفصل الدراسي '+('الأول' if sem=='s1' else 'الثاني'); FN=FS.replace('الدراسي ','')
+    d=json.load(open(f,encoding='utf8'))
+    for q in d['q']:
+        if isinstance(q.get('tb'),dict): q['tb']=[q['tb']['h']]+q['tb']['r']      # صيغة {h,r}
+    g0,sj,y,sem,*per=d['id'].split('-'); BB=f.split('/items/')[0]; g=int(g0[1:]); en=sj in('en','ens'); key=f'{g0}-{sj}-{sem}'; FS='الفصل الدراسي '+('الأول' if sem=='s1' else 'الثاني'); FN=FS.replace('الدراسي ','')
     if d.get('an_by'): return print('بلا نموذج رسمي:',d['id'])
     one=g>=10 and per==['am'] and (y!='2022' or g==12) and not d.get('gov') and d['by']=='ministry'
     name=f"{g0}-{sj}-{y}-{sem}"+('' if one else '-'+'-'.join(per)); eid=f"{g0}{'c' if sj=='chem' and sem=='s1' else LET[sj]}-{y[2:]}{sem}{'' if one else ''.join(per)}"
