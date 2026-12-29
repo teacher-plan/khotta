@@ -202,7 +202,7 @@ def build(f):
     gv=next((GOV[x] for x in per if x in GOV),'') or d.get('gov','')
     pn='الدور الثاني' if 'r2' in per else 'الدور الأول' if one or not({'am','pm'}&set(per)) else 'الفترة المسائية' if 'pm' in per else 'الفترة الصباحية'
     img=f'{EX}/img/{eid}'; shutil.rmtree(img,ignore_errors=True)
-    keep=[q for q in d['q'] if not(sj=='ar' and re.search(r'اكتب.*الأبيات \S+ التي تلي',q['s']) and q['m']>=2 or sj=='isl' and re.search(r'(أكمل كتابة|اكتب) (الآي|الحديث)|اكتبه?.*بسنده',q['s']) and q['m']>=2)]; mem=sum(q['m'] for q in d['q'])-sum(q['m'] for q in keep)
+    keep=[q for q in d['q'] if not(sj=='ar' and re.search(r'(?:اكتب مما تحفظ|اكتب.*الأبيات \S+ التي تلي)',q['s']) and q['m']>=2 or sj=='isl' and re.search(r'(أكمل كتابة|اكتب) (الآي|الحديث)|اكتبه?.*بسنده',q['s']) and q['m']>=2)]; mem=sum(q['m'] for q in d['q'])-sum(q['m'] for q in keep)
     grp_={}; Q=[]; lets={}
     if en:
         for q in keep:
@@ -258,7 +258,7 @@ def build(f):
     head=re.sub(r'<title>.*?</title>',f'<title>اختبار {nm} · {GR[g]} · {yy} · {FN}</title>',head); head=re.sub(r'(<meta name="description" content=").*?"',lambda m:m[1]+f'امتحان {nm} للصف {GR[g]}، {FS} {yy} ({pn}{"، "+place if place else ""}) بصيغة تفاعلية تُصحَّح فوراً."',head)
     head=re.sub(r'<p class="note">.*?</p>',f'<p class="note" data-src="bank">{pv}</p>',head)
     qs=',\n'.join(js(q) for q in Q)
-    if 'غليظ' in qs: qs=re.sub(r'(<br>|>)?<b>((?:(?!<\\?/b>).)*?[^:])<(\\?)/b>(<br>)?',lambda m:m[0] if (m[1] and m[4]) or re.match(r'\([٠-٩]',m[2]) else f'{m[1] or ""}<u>{m[2]}<{m[3]}/u>{m[4] or ""}',qs).replace('المكتوبة بخط غليظ','التي تحتها خط').replace('المكتوبتين بخط غليظ','اللتين تحتهما خط').replace('مكتوبة بخط غليظ','تحتها خط').replace('المكتوب بخط غليظ','الذي تحته خط').replace('كُتبت بخط غليظ','تحتها خط').replace('كُتب بخط غليظ','تحته خط')   # الغليظ لا يُميَّز في خط الاختبارات
+    if 'غليظ' in qs or re.search('تحت(ه|ها|هما) خط',qs): qs=re.sub(r'(<br>|>)?<b>((?:(?!<\\?/b>).)*?[^:])<(\\?)/b>(<br>)?',lambda m:m[0] if (m[1] and m[4]) or re.match(r'\([٠-٩]',m[2]) else f'{m[1] or ""}<u>{m[2]}<{m[3]}/u>{m[4] or ""}',qs).replace('المكتوبة بخط غليظ','التي تحتها خط').replace('المكتوبتين بخط غليظ','اللتين تحتهما خط').replace('مكتوبة بخط غليظ','تحتها خط').replace('المكتوب بخط غليظ','الذي تحته خط').replace('كُتبت بخط غليظ','تحتها خط').replace('كُتب بخط غليظ','تحته خط')   # الغليظ لا يُميَّز في خط الاختبارات
     if 'غليظ' in qs: print('⚠ بقي «غليظ»',name)
     open(f'{EX}/{name}.html','w',encoding='utf8').write(head+'<script>\nconst Q=[\n'+qs+'\n];\nwindow.EXAM='+js(ex)[:-1]+',Q};\n'+tail)
     a=f'    <a class="ex" href="{name}"><span class="g">{ar(g)}</span><div><b>{nm} · الصف {GR[g]}</b><span>{FN} · {yy} · {pn}{" · "+place if place else ""} · {ar(len(Q))} مفردة · {ar(tot)} درجة</span></div><span class="go" aria-hidden="true">←</span></a>\n'
