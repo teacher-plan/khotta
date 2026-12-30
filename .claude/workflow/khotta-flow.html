@@ -47,7 +47,7 @@ svg#wires{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
 .node:hover .box{transform:translateY(-2px)}
 .box svg{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .k-you .box{color:var(--you)}.k-sys .box{color:var(--sys)}.k-t .box{color:var(--t)}.k-v .box{color:var(--v)}
-.k-if .box{color:var(--line)}
+.k-if .box{color:var(--line)}.k-s .box{color:var(--cyan)}
 .trig .box{border-start-start-radius:36px;border-end-start-radius:36px;border-color:rgba(111,227,255,.9);
   box-shadow:0 0 0 2px rgba(111,227,255,.25),0 0 22px rgba(111,227,255,.55),inset 0 0 14px rgba(111,227,255,.25)}
 .port{position:absolute;top:50%;width:9px;height:9px;margin-top:-4.5px;border-radius:50%;background:#1B2A44;border:1.5px solid var(--line)}
@@ -109,10 +109,11 @@ button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
     <button role="tab" data-g="admin" aria-selected="false">لوحة الإدارة</button>
     <button role="tab" data-g="prep" aria-selected="false">تحضير درس واحد</button>
     <button role="tab" data-g="btns" aria-selected="false">أزرار المنصّة</button>
+    <button role="tab" data-g="talib" aria-selected="false">خُطّة الطالب</button>
   </div>
   <div class="legend">
     <span><i style="background:var(--v)"></i>الزائر</span><span><i style="background:var(--sys)"></i>النظام</span>
-    <span><i style="background:var(--you)"></i>أنت</span><span><i style="background:var(--t)"></i>المعلّم</span>
+    <span><i style="background:var(--you)"></i>أنت</span><span><i style="background:var(--t)"></i>المعلّم</span><span><i style="background:var(--cyan)"></i>الطالب</span>
     <span><i style="background:var(--gap)"></i>يحتاج قرارك</span>
   </div>
 </header>
@@ -165,17 +166,18 @@ users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-5.5 6.5-5.5s6.5 2
 stop:'<circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/>',
 book:'<path d="M4 19.5V5a2 2 0 0 1 2-2h14v15H6a2 2 0 0 0 0 4h14"/>',
 trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/>',
+heart:'<path d="M12 20.5s-8.5-5-8.5-11A4.8 4.8 0 0 1 12 6.6a4.8 4.8 0 0 1 8.5 2.9c0 6-8.5 11-8.5 11z"/>',
 home:'<path d="M3 11 12 4l9 7M5 10v10h14V10"/>',
 flask:'<path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2h12.4a1.5 1.5 0 0 0 1.3-2L14 9V3M7 15h10"/>'
 };
-const WHO={you:'أنت (خطوة يدوية)',sys:'النظام (تلقائي)',t:'المعلّم',v:'الزائر',if:'نقطة تفرّع'};
+const WHO={you:'أنت (خطوة يدوية)',sys:'النظام (تلقائي)',t:'المعلّم',v:'الزائر',s:'الطالب',if:'نقطة تفرّع'};
 
 const G={
 journey:{nodes:[
  ['t1',0,0,'pointer','v','زائر يفتح الرابط','يصل من إعلان أو مشاركة أو رابط مُحيل. من يفتح khotati.com وهو غير مسجّل يُحوَّل إلى صفحة الترويج، والمسجّل إلى المنصّة مباشرة.','index.html',null,1],
  ['ref',1,0,'iff','if','في الرابط إحالة؟','إن كان في الرابط ?ref= يُحفظ رمز المُحيل ليُرفق بطلب الاشتراك وتُحسب عمولته لاحقاً.'],
  ['refs',2,-1.05,'db','sys','حفظ رمز المُحيل','يُحفظ في المتصفّح ويُرسل مع الطلب.','khRefGet()'],
- ['land',3,0,'globe','v','صفحة الترويج','يوم كامل مع خُطّة، والأقسام والمواد والباقات، وآراء المعلّمين التي تنشرها من لوحتك ومتوسط تقييمهم وعدد الزيارات. عرض أول ١٠٠ معلّم على الباقة الكاملة يختفي وحده باكتمال المقاعد. الأسعار تُقرأ من إعداداتك مباشرة، فما تغيّره هناك يظهر هنا فوراً.','landing.html → sub_offer() · landing_rating() · landing_visits()'],
+ ['land',3,0,'globe','v','صفحة الترويج','يوم كامل مع خُطّة، والأقسام والمواد والباقات، وآراء المعلّمين التي تنشرها من لوحتك ومتوسط تقييمهم وعدد الزيارات. عبارة «أول ١٠٠ معلّم» شعار تسويقي ثابت لا يرتبط بعدد المشتركين، والباقة الكاملة ١٨ ريالاً حتى تغيّرها أنت. الأسعار تُقرأ من إعداداتك مباشرة، فما تغيّره هناك يظهر هنا فوراً.','landing.html → sub_offer() · landing_rating() · landing_visits()'],
  ['demo',4,-1.4,'phone','v','جرّب المنصّة','نسخة تجربة كاملة الشكل ببيانات وهمية، بلا تسجيل ولا ذكاء اصطناعي.','demo.html (تُبنى تلقائياً عند كل نشر)'],
  ['plan',4,0,'iff','if','أي باقة؟','بطاقتان في صفحة الترويج، كل منهما تفتح صفحة الاشتراك بالباقة المختارة.','subscribe.html?plan=full|trainee'],
  ['full',5,-1,'spark','v','الباقة الكاملة','كل الميزات، ومنها الاختبارات.'],
@@ -218,7 +220,7 @@ auto:{nodes:[
  ['k2',6.6,0.0,'clock','sys','كل ساعة','','cron: agent-autonomous-scheduler',null,1],
  ['k2s0',7.6,0.0,'refresh','sys','بوّابة الإصلاح الذاتي (وضع الظلّ)','يقرأ الحوادث المفتوحة ويقرّر ما كان سيفعله لإصلاحها، ويسجّله فقط دون تنفيذ أي شيء. يظهر في «صحة النظام ← الحوادث والإصلاح الذاتي».','autonomous-scheduler → executeAutonomous() (SHADOW)'],
  ['k3',0.0,1.25,'clock','sys','كل ٦ ساعات','','cron: agent-credit-monitor',null,1],
- ['k3s0',1.0,1.25,'wallet','sys','مراقبة الرصيد والنماذج','يقرأ رصيد OpenRouter ويتأكّد أن كل نموذج مضبوط ما زال متاحاً؛ وإن أوقف المزوّد نموذجاً تتحوّل المنصّة تلقائياً إلى بديل.','credit-monitor + missingModels() · orFetch → SAFE_MODEL'],
+ ['k3s0',1.0,1.25,'wallet','sys','مراقبة استهلاك المعلّمين والنماذج','يراقب استهلاك كل معلّم من حصّته الشهرية وينبّه عند اقتراب نفادها، ويتأكّد أن كل نموذج مضبوط ما زال متاحاً؛ وإن أوقف المزوّد نموذجاً تتحوّل المنصّة تلقائياً إلى بديل.','credit-monitor + missingModels() · orFetch → SAFE_MODEL'],
  ['d3',2.0,1.25,'send','you','تيليجرام (أنت)','التنبيه يصلك على تيليجرام.'],
  ['k4',3.3,1.25,'clock','sys','كل ٦ ساعات','','cron: agent-budget-alert-check',null,1],
  ['k4s0',4.3,1.25,'mail','sys','تنبيه ٨٠٪ من الرصيد','يرسل للمعلّم الذي تجاوز ٨٠٪ من ميزانية الذكاء في حسابه رسالة لطيفة بالبريد.','budget-alert-check'],
@@ -329,6 +331,26 @@ btns:{nodes:[
 ],edges:[
  ['s0','s0b0'],['s0','s0b1'],['s0','s0b2'],['s1','s1b0'],['s1','s1b1'],['s1','s1b2'],['s1','s1b3'],['s1','s1b4'],['s1','s1b5'],['s2','s2b0'],['s2','s2b1'],['s2','s2b2'],['s2','s2b3'],['s3','s3b0'],['s3','s3b1'],['s3','s3b2'],['s3','s3b3'],['s4','s4b0'],['s4','s4b1'],['s4','s4b2'],['s5','s5b0'],['s6','s6b0'],['s6','s6b1'],['s7','s7b0'],['s7','s7b1'],['s8','s8b0'],['s8','s8b1'],['s8','s8b2']
 ]},
+talib:{nodes:[
+ ['h0',0,0,'phone','s','يفتح خُطّة الطالب','موقع مستقلّ عن منصّة المعلّمين: talib.khotati.com. يُثبَّت على الهاتف كتطبيق، ويحفظ الطالب صفّه ليعمل بلا إنترنت.','talib/index.html · sw.js',null,1],
+ ['h1',1,0,'userplus','s','أول دخول','يكتب اسمه الأول (اختياري) ويختار صفّه وشخصيته. بلا حساب ولا كلمة مرور ولا رقم هاتف. يظهر الاسم والصف في «تحليلات المنصّة ← خُطّة الطالب».','talib_register'],
+ ['h2',2,0,'home','s','الرئيسية','موادّ صفّه، و«تحدّي اليوم»، و«خطّتي»، والأقسام: الدروس والاختبارات والملخّصات والسؤال الحرّ.'],
+ ['h3',3,-2,'book','s','اشرح لي','يختار الدرس من كتابه، فيُشرح على السبورة خطوةً خطوة مع الصوت.','talib · action explain'],
+ ['h4',4,-2,'iff','if','الشرح محفوظ؟','الشرح يُنشأ مرة واحدة للدرس، ثم يأخذه كل طالب بعده بلا تكلفة. والشروح اليدوية مقدَّمة على المولَّدة.','talib/lessons/{id}.json ← library-files/talib/explain'],
+ ['h5',5,-3,'db','sys','يُعرض فوراً','بلا ذكاء ولا تكلفة، ويعمل حتى لو نفد الرصيد.'],
+ ['h6',5,-1.6,'spark','sys','يُنشأ لأول مرة','من صفحات كتاب الطالب ومستخلص الدرس، ثم يمرّ بحارس الآيات ويُحفظ. يستهلك من رصيد OpenRouter، فإن نفد ظهر للطالب «حاول بعد قليل».','model_talib · سقف يومي talib_daily_cap = ٣٠٠'],
+ ['h7',6,-2.3,'bell','sys','صوت الشرح','صوت كل خطوة يُولَّد مرة واحدة ويُحفظ لكل الطلاب. وعند تعذّره يعود إلى صوت الجهاز.','talib · action tts → R2','أيّ صوت تعتمد؟ المكتوب في قراراتك «أحمد» (مدفوع)، والافتراضي في الدالة «شاكر» المجاني.'],
+ ['h8',3,-0.6,'chat','s','اسأل أي سؤال','يكتب سؤاله أو يصوّره من الكتاب، فيُجاب بخطوات على السبورة. يستهلك من الرصيد في كل سؤال ضمن السقف اليومي نفسه.','talib · action ask'],
+ ['h9',3,0.8,'form','s','اختبارات الوزارة','امتحانات سابقة للصفوف ٥–١٢ من مصادرها الرسمية، تُحلّ على الهاتف وتُصحَّح فوراً مع الإجابة النموذجية. بلا ذكاء ولا تكلفة.','talib/exams/'],
+ ['h10',4,0.8,'chart','s','النتيجة والمراجعة','الدرجة، والإجابة الصحيحة لكل سؤال أخطأ فيه.'],
+ ['h11',3,2.2,'flag','s','تحدّي اليوم وخطّتي','أسئلة قصيرة كل يوم، وجدول مذاكرة حتى تاريخ الامتحان. بلا ذكاء.','talib/play · talib/plan'],
+ ['h12',4,2.2,'book','s','ملخّصات للطباعة','ملخّصات دروس جاهزة للطباعة.','talib/sums'],
+ ['h13',5,2.2,'stop','you','الألعاب (قريباً)','مبنيّة ومقفلة بكلمة «قريباً»، ويُعدّ من ضغط عليها.','GAMES=false في kh.js','متى تُفتح الألعاب للطلاب؟'],
+ ['h14',2,1.7,'upload','sys','مخزن الأسئلة النهائية','امتحانات الفصل الثاني للصفوف ٥–١٢ بإجاباتها، منسوبةً إلى دروسها: ٥٥٤ امتحاناً و١٥٬٨٧٨ سؤالاً (٢٨ ديسمبر). تُبنى منه اختبارات الطالب، ولم يُربط بعد بصفحة المعلّم.','tools/exam-bank/bank · from_bank.py','يُربط بصفحة المعلّم بعد اعتمادك.'],
+ ['h15',7,0,'chart','you','متابعتك','في لوحة الإدارة: عدد الطلاب المسجّلين وصفوفهم ومرات الدخول، ومن ضغط على الألعاب.','manager.html ← تحليلات المنصّة ← خُطّة الطالب']
+],edges:[
+ ['h0','h1'],['h1','h2'],['h2','h3'],['h2','h8'],['h2','h9'],['h2','h11'],['h3','h4'],['h4','h5','نعم'],['h4','h6','لا'],['h5','h7'],['h6','h7'],['h9','h10'],['h14','h9'],['h11','h12'],['h12','h13'],['h7','h15'],['h10','h15']
+]},
 admin:{nodes:[
  ['a0',0.0,1.50,'home','you','الرئيسية','ملخّص اليوم. تبدأ بما يحتاج إجراءً، ثم المعلّمون النشطون وطلاب خُطّة الطالب ودخل الشهر وتكلفة الذكاء بالريال، ثم النشاط وحالة المنصّة. افتحها كل يوم.','admin_home',null,1],
  ['a0c0',1.25,0.00,'pointer','you','جرس التنبيهات','شغّل تنبيه «طلب اشتراك جديد» على هذا الجهاز، وجرّبه بإشعار تجريبي.','c1-push mode:reg',null],
@@ -357,7 +379,7 @@ admin:{nodes:[
  ['a7c0',3.95,7.80,'pointer','you','قوائم المخالفات','قائمة للحلقة الأولى وأخرى للصفوف ٥–١٢، يختار منها المعلّمون.','',null],
  ['a8',5.4,8.30,'cloud','you','التخزين ورصيد الذكاء','أسبوعياً.',null,null,1],
  ['a8c0',6.65,7.80,'pointer','you','تحرير مساحة Supabase','يحذف من Supabase ما تأكّد نسخه المطابق في R2 (تجريبي افتراضياً).','storage-usage',null],
- ['a8c1',6.65,8.80,'pointer','you','رصيد OpenRouter','الرصيد المتبقّي وصرف الشهر.','openrouter-balance',null],
+ ['a8c1',6.65,8.80,'pointer','you','رصيد OpenRouter','الرصيد المتبقّي وصرف الشهر. وينبّهك الفحص اليومي في تلغرام إذا قلّ عن ٥ دولارات. إذا نفد توقّف كل ما ينشئه الذكاء من جديد للمعلّمين والطلاب، وتبقى الدروس المحفوظة تعمل.','openrouter-balance',null],
  ['a9',0.0,12.20,'pulse','you','صحة النظام والتشغيل','عند تنبيه خلل.',null,null,1],
  ['a9c0',1.25,11.20,'pointer','you','نظرة سريعة والوكلاء','حالة كل وكيل مجدول وآخر تشغيل له، والتشخيص.','agent_runs · ops-analyze',null],
  ['a9c1',1.25,12.20,'pointer','you','الحوادث والإصلاح الذاتي','الحوادث المفتوحة وما يقترحه الإصلاح الذاتي (وضع الظلّ).','autonomous-scheduler',null],
@@ -439,7 +461,7 @@ stage.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY<0?1.12:1/1.1
 /* بطاقة التفاصيل */
 const sheet=document.getElementById('sheet');
 function open(id){const n=nodes[id].n;Object.values(nodes).forEach(o=>o.el.classList.toggle('sel',o===nodes[id]));
-  const col={you:'var(--you)',sys:'var(--sys)',t:'var(--t)',v:'var(--v)',if:'var(--line)'}[n[4]];
+  const col={you:'var(--you)',sys:'var(--sys)',t:'var(--t)',v:'var(--v)',s:'var(--cyan)',if:'var(--line)'}[n[4]];
   document.getElementById('s-ic').innerHTML=svgIc(n[3]);document.getElementById('s-ic').style.color=col;
   document.getElementById('s-t').textContent=n[5];document.getElementById('s-w').textContent=WHO[n[4]];
   const dd=document.getElementById('s-d');dd.textContent=n[6]||'';dd.hidden=!n[6];
