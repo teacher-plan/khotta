@@ -18,6 +18,7 @@
 //  cells.lab نص كل مربع · cells.tiers درجة حسب (الصحيح − الخطأ)
 //  txt   إجابة مكتوبة {p:[{l,a:'الإجابة النموذجية',m,acc?:[كلمات مقبولة]}]} — acc تُصحَّح آلياً، والباقي يقيّمه الطالب بنفسه بعد رؤية الإجابة
 //  wr    كتابة حرّة (تعبير) {min:عدد الكلمات، rub:[[درجة,وصف]…], tips?:[…], model?:'نموذج إرشادي'} — يقيّم الطالب نفسه بسلّم التصحيح الرسمي
+//  EX.tl='fr'|'de' مع EX.lang='en' للفرنسية والألمانية
 //  EX.lang='en' اختبار باللغة الإنجليزية (نص الأسئلة من اليسار) · EX.audio=ملف الاستماع، وq.au=[بداية,نهاية] بالثواني، وq.tr نص الاستماع يظهر بعد التحقّق · EX.tts وq.say لقراءة النص الرسمي آلياً حين لا تسجيل
 //  txt.acc: عنصر المصفوفة إن كان مصفوفة فلا بدّ من كل كلماته معاً
 //  nums.fn(قيم) تحقق مخصّص (مثل: أي ثلاثة أعداد فردية) · pick.lab أسماء بدل الأرقام · pick.all الكل أو لا شيء
@@ -57,7 +58,7 @@ function mathify(root){
   list.forEach(n=>{const sp=document.createElement('span');sp.innerHTML=mathFmt(esc(n.nodeValue));n.replaceWith(...sp.childNodes);});
 }
 // EX.day (daily.html): تحدّي اليوم، خمسة أسئلة من مواد مختلفة؛ q.en سؤال إنجليزي وq.sj رمز مادته
-const DY=EX.day||null;let EN=EX.lang==='en';if(EN)document.documentElement.classList.add('en-ex');
+const DY=EX.day||null;let EN=EX.lang==='en';const TL=EX.tl||'en',PH={fr:['Écris ta réponse ici','Écris ici'],de:['Schreibe deine Antwort hier','Schreibe hier']}[TL];if(EN)document.documentElement.classList.add('en-ex');
 const wc=t=>(String(t||'').match(/[A-Za-z\u0621-\u064A0-9']+/g)||[]).length;
 // ═════ مشغّل الاستماع (٢٢ ديسمبر): ثابتٌ خارج بطاقة السؤال فلا ينقطع الصوت عند الانتقال بين مفردات القسم ═════
 let AU=null,auEnd=null;
@@ -154,7 +155,7 @@ function render(){
   const q=Q[st.i],n=st.i+1;if(DY){EN=!!q.en;document.documentElement.classList.toggle('en-ex',EN);}
   $('#meta').textContent=`السؤال ${ar(n)} من ${ar(Q.length)}`;
   app.innerHTML=`<section class="sheet" aria-live="polite"><div class="qno"><span${DY?` class="sjt" style="--k:${KH.color(sjk(q.sj))}"`:''}>${DY?KH.name(sjk(q.sj)):q.m==1?'درجة واحدة':q.m==2?'درجتان':ar(q.m)+(q.m>2?' درجات':' درجة')}</span><button type="button" class="flg mu" id="mu" aria-label="أصوات التصحيح" aria-pressed="${!muted()}">${KH.ic(muted()?'mute':'snd')}</button>${DY||st.sub||st.end?'':`<button type="button" class="flg" id="flg" aria-pressed="${!!(st.fl||{})[st.i]}">${FLAG}<span>أرجع إليه</span></button>`}</div>
-    ${upFig(st.i)}<div class="stem"${EN?' dir="ltr" lang="en"':''}>${q.t}</div>${q.f||''}<div id="ans"${EN?' dir="ltr" lang="en"':''}>${body(q)}</div><div class="fb" id="fb"></div></section>`;
+    ${upFig(st.i)}<div class="stem"${EN?' dir="ltr" lang="'+TL+'"':''}>${q.t}</div>${q.f||''}<div id="ans"${EN?' dir="ltr" lang="'+TL+'"':''}>${body(q)}</div><div class="fb" id="fb"></div></section>`;
   bind(q);
   if(st.checked[st.i])showFb(q);
   mathify($('#app'));fit();zoomable();
@@ -192,8 +193,8 @@ function body(q){
   if(q.k==='order'){const ord=A.ord||shuffle(q.items.map((_,j)=>j));st.ans[st.i]=Object.assign(A,{ord});
     return `${q.hint?`<p style="margin:10px 0 0;color:var(--ink2);font-size:16px">${q.hint}</p>`:''}<ol class="order">${ord.map((j,pos)=>`<li><span class="n">${ar(pos+1)}</span><span>${q.items[j]}</span><span class="mv"><button data-up="${pos}" aria-label="أعلى">▲</button><button data-dn="${pos}" aria-label="أسفل">▼</button></span></li>`).join('')}</ol>`;}
   if(q.k==='mix')return `<div class="row"><span>مركز التكبير هو (س ، ص):</span></div>${q.parts[0].p.map((p,j)=>`<div class="row"><label for="n${j}">${p.l}</label>${inp('n'+j,1,A['n'+j])}</div>`).join('')}<div class="row"><span>${q.parts[1].l}</span></div><div class="opts">${q.parts[1].o.map((o,j)=>`<button class="opt" data-o="${j}" aria-pressed="${A.v===j}">${o}</button>`).join('')}</div>`;
-  if(q.k==='txt')return q.p.map((p,j)=>`<div class="tx">${p.l?`<label for="t${j}">${p.l}</label>`:''}<textarea id="t${j}" data-t="${j}" rows="${p.rows||2}" placeholder="${EN?'Write your answer here':'اكتب إجابتك هنا'}"${EN?' dir="ltr" lang="en" spellcheck="false"':''}>${esc(A['t'+j]||'')}</textarea></div>`).join('');
-  if(q.k==='wr')return `<div class="wr"><textarea id="w0" data-w="0" rows="${q.rows||11}" dir="ltr" lang="en" spellcheck="false" placeholder="Write here (at least ${q.min||80} words)…">${esc(A.w0||'')}</textarea><div class="wcount" id="wcn"><bdi dir="ltr">${wc(A.w0)}</bdi> كلمة${q.min?` · المطلوب ${ar(q.min)} كلمة على الأقل`:''}</div></div>`;
+  if(q.k==='txt')return q.p.map((p,j)=>`<div class="tx">${p.l?`<label for="t${j}">${p.l}</label>`:''}<textarea id="t${j}" data-t="${j}" rows="${p.rows||2}" placeholder="${EN?(PH?PH[0]:'Write your answer here'):'اكتب إجابتك هنا'}"${EN?' dir="ltr" lang="'+TL+'" spellcheck="false"':''}>${esc(A['t'+j]||'')}</textarea></div>`).join('');
+  if(q.k==='wr')return `<div class="wr"><textarea id="w0" data-w="0" rows="${q.rows||11}" dir="ltr" lang="${TL}" spellcheck="false" placeholder="${PH?PH[1]:`Write here (at least ${q.min||80} words)`}…">${esc(A.w0||'')}</textarea><div class="wcount" id="wcn"><bdi dir="ltr">${wc(A.w0)}</bdi> كلمة${q.min?` · المطلوب ${ar(q.min)} كلمة على الأقل`:''}</div></div>`;
   if(q.k==='nmc')return q.p.map((p,j)=>`<div class="row"><label for="n${j}">${p.l}</label>${inp('n'+j,p.neg,A['n'+j])}${p.u?`<span>${p.u}</span>`:''}</div>`).join('')+`<div class="row"><span style="flex:1 1 auto;white-space:normal">${q.l2}</span></div><div class="opts one">${q.o.map((o,j)=>`<button class="opt" data-o="${j}" aria-pressed="${A.v===j}">${o}</button>`).join('')}</div>`;
   if(q.k==='shade'){const sh=A.sh||[];let k=0;return `<div class="shade">${q.groups.map(n=>`<div class="sg">${Array.from({length:n},()=>{const id=k++;return `<button class="sc" data-sh="${id}" aria-pressed="${sh.includes(id)}" aria-label="جزء ${id+1}"></button>`}).join('')}</div>`).join('')}</div><p style="text-align:center;margin:6px 0 0;color:var(--ink2);font-size:15px">اضغط على الجزء لتظليله</p>`;}
   return '';
@@ -362,10 +363,10 @@ function showFb(q){
   if(q.k==='order')extra=`<p style="margin:0 0 4px">الترتيب الصحيح:</p><ol>${q.items.map(t=>`<li>${t}</li>`).join('')}</ol>`;
   if(q.k==='frac'&&d.frac&&!d.simple)extra='<p style="margin:0 0 4px">كسرك يساوي الناتج، لكنه ليس في أبسط صورة.</p>';
   if(q.k==='txt'){document.querySelectorAll('#ans textarea').forEach((t,j)=>{if(q.p[j].acc)t.classList.add(d.tx[j]?'ok':'bad');});
-    extra=`<div class="mdls">${q.p.map((p,j)=>`<div class="mdl">${q.p.length>1?`<b>${p.l?p.l.replace(/<[^>]+>/g,''):'الجزء '+ar(j+1)}</b>`:''}<p>الإجابة النموذجية: ${EN?`<bdi dir="ltr" lang="en">${p.a}</bdi>`:p.a}</p>${p.acc?`<span class="st ${d.tx[j]?'y':'n'}">${d.tx[j]?'✓ صحيحة':'✗ غير مطابقة'}</span>`:`<div class="sgr"><span>قارن إجابتك بالنموذجية:</span><button data-g="${j}" data-v="1" aria-pressed="${a['g'+j]===1}">✓ أصبت</button><button data-g="${j}" data-v="0" aria-pressed="${a['g'+j]===0}">✗ لم أصب</button></div>`}</div>`).join('')}</div>`;}
+    extra=`<div class="mdls">${q.p.map((p,j)=>`<div class="mdl">${q.p.length>1?`<b>${p.l?p.l.replace(/<[^>]+>/g,''):'الجزء '+ar(j+1)}</b>`:''}<p>الإجابة النموذجية: ${EN?`<bdi dir="ltr" lang="${TL}">${p.a}</bdi>`:p.a}</p>${p.acc?`<span class="st ${d.tx[j]?'y':'n'}">${d.tx[j]?'✓ صحيحة':'✗ غير مطابقة'}</span>`:`<div class="sgr"><span>قارن إجابتك بالنموذجية:</span><button data-g="${j}" data-v="1" aria-pressed="${a['g'+j]===1}">✓ أصبت</button><button data-g="${j}" data-v="0" aria-pressed="${a['g'+j]===0}">✗ لم أصب</button></div>`}</div>`).join('')}</div>`;}
   if(q.k==='wr'){const n=wc(a.w0);
-    extra=`<p style="margin:0 0 6px">عدد كلماتك: <bdi dir="ltr">${n}</bdi>${q.min&&n<q.min?` <b style="color:var(--warn)">(أقل من ${ar(q.min)} كلمة)</b>`:''}</p>${q.tips?`<b>تأكّد أن كتابتك فيها:</b><ul class="en-l" dir="ltr">${q.tips.map(t=>`<li>${t}</li>`).join('')}</ul>`:''}${q.model?`<div class="mdl"><b>نموذج إرشادي (من إعداد خُطّة، وليس الإجابة الوحيدة):</b><p dir="ltr" lang="en" class="en-p">${q.model}</p></div>`:''}<b>سلّم التصحيح الرسمي: اختر الدرجة التي تستحقها كتابتك</b><div class="rub">${q.rub.map(([b,t])=>`<button data-band="${b}" aria-pressed="${a.band===b}"><span class="bn">${ar(b)}</span><span dir="ltr" lang="en">${t}</span></button>`).join('')}</div>`;}
-  if(q.tr)extra+=`<details class="trs"${q.k==='yn'||q.k==='mc'?' open':''}><summary>نص الاستماع</summary><div dir="ltr" lang="en">${q.tr}</div></details>`;
+    extra=`<p style="margin:0 0 6px">عدد كلماتك: <bdi dir="ltr">${n}</bdi>${q.min&&n<q.min?` <b style="color:var(--warn)">(أقل من ${ar(q.min)} كلمة)</b>`:''}</p>${q.tips?`<b>تأكّد أن كتابتك فيها:</b><ul class="en-l" dir="ltr">${q.tips.map(t=>`<li>${t}</li>`).join('')}</ul>`:''}${q.model?`<div class="mdl"><b>نموذج إرشادي (من إعداد خُطّة، وليس الإجابة الوحيدة):</b><p dir="ltr" lang="${TL}" class="en-p">${q.model}</p></div>`:''}<b>سلّم التصحيح الرسمي: اختر الدرجة التي تستحقها كتابتك</b><div class="rub">${q.rub.map(([b,t])=>`<button data-band="${b}" aria-pressed="${a.band===b}"><span class="bn">${ar(b)}</span><span dir="ltr" lang="${TL}">${t}</span></button>`).join('')}</div>`;}
+  if(q.tr)extra+=`<details class="trs"${q.k==='yn'||q.k==='mc'?' open':''}><summary>نص الاستماع</summary><div dir="ltr" lang="${TL}">${q.tr}</div></details>`;
   fb.className='fb show '+cls;
   // الرفيق يظهر بعد التحقّق فقط، وحين تنقص الدرجة
   fb.innerHTML=`${!pend&&cls!=='good'&&!(DY&&EN)?KH.img('think','',EXG):''}<h4>${title}</h4>${DY?'':`<small>درجتك: ${fmt(sc)} من ${ar(q.m)}</small>`}${extra}${q.s&&q.s.length?`<b>${q.k==='txt'?'ملاحظات التصحيح':'خطوات الحل'}:</b><ol>${q.s.map(x=>`<li${EN?' dir="auto"':''}>${x}</li>`).join('')}</ol>`:''}${q.per?`<p style="margin:6px 0 0;font-size:16px;color:var(--ink2)">توزيع الدرجة: ${q.per}</p>`:''}`;
