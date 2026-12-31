@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@400;500;600;700;800&family=Harmattan:wght@400;500;600;700&display=swap">
-<script src="kh.js?v=10"></script>
+<script src="kh.js?v=11"></script>
 <style>
 /* خُطّة الطالب — الإصدار الثاني «المعلّم الخاص» (١٧ ديسمبر)
    الدرس يُشرح لطالبٍ واحد كما يشرحه معلّم خاص: مراحل تربوية (تهيئة ← تذكّر ← أهداف ← تعلّم ← أشاهد الحل
@@ -478,6 +478,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 .scard input{background:var(--kso);border-color:transparent;color:var(--kink)}
 @media(min-width:760px){.board{inset:0 16px}.stop .hin{min-height:190px}.hgr{min-height:150px}.hbud{width:140px}}
 .men{width:100%;box-sizing:border-box;height:56px;border:2px solid var(--kln);border-radius:20px;padding:0 16px;font:700 19px 'Baloo Bhaijaan 2',sans-serif;background:var(--kso);color:var(--kink)}.menn{display:block;font-size:14px;line-height:1.6;color:var(--kmu);margin:6px 4px 0}
+.men-x{border:0;background:none;color:var(--kmu);font:600 15px "Baloo Bhaijaan 2",sans-serif;text-decoration:underline;min-height:44px;padding:0 4px;cursor:pointer}
 </style>
 </head>
 <body>
@@ -613,12 +614,14 @@ function saveProg(id,patch){if(!id)return;PROG[id]=Object.assign(PROG[id]||{},pa
 /* ── الصفحة الرئيسية ── */
 // LOCAL: دروس كُتب شرحها يدوياً (lessons/{id}.json) — تُقدَّم على شرح الخادم
 let LOCAL=[],GRADES={},TREE=null,gSel=null,sSel=null,mSel=null,uOpen=null,sTab='l',EXL=null;
+KH.own=1;
+const joined=g=>{S.name=KH.nick();if(g!==gSel)pickGrade(g);else renderHome();};
 async function loadCat(){
-  try{LOCAL=(await (await fetch('lessons/index.json',{cache:'no-cache'})).json()).lessons||[];}catch(_){LOCAL=[];}
   gSel=+ls.get('talib_grade')||null;mSel=ls.get('talib_sem');
+  // التسجيل إلزامي قبل أي شيء، ولو دخل من رابط درسٍ أو سؤال (يعود إليه بعد التسجيل)
+  if(KH.unreg())KH.join(/^#\/./.test(location.hash)?()=>location.reload():joined);
+  try{LOCAL=(await (await fetch('lessons/index.json',{cache:'no-cache'})).json()).lessons||[];}catch(_){LOCAL=[];}
   renderHome();
-  // التسجيل مرة واحدة، وفي الرئيسية فقط: من فتح رابط درسٍ أو سؤالٍ لا يُقطع عليه
-  if(ls.get('talib_me')==null&&!/^#\/./.test(location.hash))KH.join(g=>{S.name=KH.nick();if(g!==gSel)pickGrade(g);else renderHome();});
   try{GRADES=(await api({action:'catalog'})).grades||{};}catch(e){GRADES={};}
   renderHome();
   if(gSel)loadGrade(gSel);
@@ -683,14 +686,15 @@ function pickGrade(g){
 function openMe(){
   closeSheet();const d=document.createElement('div');d.className='sheet';d.id='sheet';
   const b=KH.BUD[KH.buddy()];
-  d.innerHTML=`<div class="set me" role="dialog" aria-label="حسابي"><h3>اسمي</h3><input id="me-n" class="men" maxlength="20" value="${esc(S.name)}" placeholder="اسمك الأول" autocomplete="given-name" aria-describedby="me-nn"><small id="me-nn" class="menn">يصل اسمك وصفّك إلى إدارة خُطّة فقط. امسح الاسم ليُحذف من عندنا.</small><h3>صفّي</h3><div class="grades">${gradeBtns()}</div>
+  d.innerHTML=`<div class="set me" role="dialog" aria-label="حسابي"><h3>اسمي</h3><input id="me-n" class="men" maxlength="20" value="${esc(S.name)}" placeholder="اسمك الأول" autocomplete="given-name" aria-describedby="me-nn"><small id="me-nn" class="menn">يصل اسمك وصفّك إلى إدارة خُطّة فقط. </small><button type="button" class="men-x" id="me-x">احذف اسمي وسجّل من جديد</button><h3>صفّي</h3><div class="grades">${gradeBtns()}</div>
     <h3>شخصيتي</h3><button type="button" class="card inv" id="me-b">${b?KH.img('wave'):''}<span class="ct"><b>${b?b[0]:'بدون شخصية'}</b><small>اضغط للتغيير</small></span>${KH.ic('go')}</button>
     <h3>المظهر</h3><div class="seg" role="group" aria-label="المظهر">${[['light','sun','نهاري'],['dark','moon','ليلي']].map(([v,i,t])=>`<button type="button" data-th="${v}" aria-pressed="${KH.theme()===v}">${KH.ic(i)}${t}</button>`).join('')}</div>
     <h3>التطبيق</h3>${KH.app&&KH.app.can()?`<button type="button" class="card inv" onclick="closeSheet();KH.app.install()">${KH.ic('phone')}<span class="ct"><b>ثبّت على الهاتف</b><small>أيقونة على شاشتك الرئيسية</small></span>${KH.ic('go')}</button>`:''}
     ${gSel&&KH.app?`<button type="button" class="card inv" id="me-s" disabled>${KH.ic('save')}<span class="ct"><b>احفظ صفّي بلا إنترنت</b><small id="me-st">…</small><i class="pc hidden" id="me-p"></i></span></button>`:''}
     <button class="btn" type="button" onclick="closeSheet()">تم</button></div>`;
   d.onclick=ev=>{if(ev.target===d)closeSheet();};
-  d.querySelector('#me-n').onchange=e=>{const v=KH.tidy(e.target.value);if(v&&!KH.NRX.test(v)){e.target.value=S.name;$('me-nn').textContent='اكتب الاسم بالحروف فقط.';return;}S.name=v;saveS();ls.set('talib_me',v?'1':'0');KH.sync();renderHome();};
+  d.querySelector('#me-n').onchange=e=>{const v=KH.tidy(e.target.value);if(!KH.NRX.test(v)){e.target.value=S.name;$('me-nn').textContent=v?'اكتب الاسم بالحروف فقط.':'لا يمكن ترك الاسم فارغاً.';return;}S.name=v;saveS();ls.set('talib_me','1');KH.sync();renderHome();};
+  d.querySelector('#me-x').onclick=()=>{S.name='';saveS();ls.set('talib_me','0');KH.sync();closeSheet();KH.join(joined);};
   d.querySelector('#me-b').onclick=()=>{closeSheet();KH.chooseBuddy(renderHome);};
   d.querySelectorAll('[data-th]').forEach(x=>x.onclick=()=>{KH.theme(x.dataset.th);applyS();d.querySelectorAll('[data-th]').forEach(y=>y.setAttribute('aria-pressed',y===x));});
   document.body.appendChild(d);savePane(d);d.querySelector('[aria-pressed=true]').focus({preventScroll:true});
