@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { apiOrigin, assertNoPublicSecrets, contentSecurityPolicy } from '../build-guards.ts';
+import { assertNoPublicSecrets, assertPublishableKey, contentSecurityPolicy, originOf } from '../build-guards.ts';
+import { requireSecrets } from '../supabase/functions/_shared/env.ts';
 import { createApp } from '../supabase/functions/_shared/app.ts';
 
 const ORIGIN = 'https://app.test';
@@ -34,19 +35,34 @@ describe('الخادم', () => {
   });
 });
 
+describe('مفاتيح الخادم', () => {
+  it('الناقص يُذكر باسمه وحده', () => {
+    const read = (n: string) => (n === 'SUPABASE_URL' ? 'https://x.test' : '');
+    expect(() => requireSecrets(read, ['SUPABASE_URL', 'GEMINI_API_KEY'])).toThrow(/: GEMINI_API_KEY$/);
+    expect(requireSecrets(read, ['SUPABASE_URL'])).toEqual({ SUPABASE_URL: 'https://x.test' });
+  });
+});
+
 describe('حواجز البناء', () => {
   it('ترفض السرّ في الواجهة دون طباعة قيمته', () => {
     expect(() => assertNoPublicSecrets({ VITE_GEMINI_API_KEY: 'abc123' })).toThrow('VITE_GEMINI_API_KEY');
     expect(() => assertNoPublicSecrets({ VITE_GEMINI_API_KEY: 'abc123' })).not.toThrow('abc123');
     expect(() => assertNoPublicSecrets({ VITE_API_BASE_URL: 'https://x.test' })).not.toThrow();
   });
+  it('لا تقبل إلا المفتاح العام', () => {
+    expect(() => assertPublishableKey('')).not.toThrow();
+    expect(() => assertPublishableKey('sb_publishable_x')).not.toThrow();
+    expect(() => assertPublishableKey('sb_secret_x')).toThrow('sb_publishable_');
+    expect(() => assertPublishableKey('eyJabc')).not.toThrow('eyJabc');
+    expect(() => assertPublishableKey('eyJabc')).toThrow();
+  });
   it('لا تقبل عنوانًا غير مشفّر خارج الجهاز', () => {
-    expect(apiOrigin('')).toBeNull();
-    expect(apiOrigin('http://localhost:8787')).toBe('http://localhost:8787');
-    expect(() => apiOrigin('http://x.test')).toThrow('https');
+    expect(originOf('X', '')).toBeNull();
+    expect(originOf('X', 'http://localhost:8787')).toBe('http://localhost:8787');
+    expect(() => originOf('X', 'http://x.test')).toThrow('https');
   });
   it('لا يُسمح بالاتصال إلا بالخادم المضبوط', () => {
-    expect(contentSecurityPolicy(null)).toContain("connect-src 'self';");
-    expect(contentSecurityPolicy('https://x.test')).toContain("connect-src 'self' https://x.test;");
+    expect(contentSecurityPolicy([null, null])).toContain("connect-src 'self';");
+    expect(contentSecurityPolicy([null, 'https://x.test'])).toContain("connect-src 'self' https://x.test;");
   });
 });

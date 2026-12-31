@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react';
 import { loadEnv, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { defineConfig } from 'vitest/config';
-import { apiOrigin, assertNoPublicSecrets, contentSecurityPolicy } from './build-guards.ts';
+import { assertNoPublicSecrets, assertPublishableKey, contentSecurityPolicy, originOf } from './build-guards.ts';
 import pkg from './package.json' with { type: 'json' };
 
 /** تُضاف السياسة عند البناء فقط، لأن خادم التطوير يحتاج نصوصًا مضمّنة. */
@@ -24,6 +24,8 @@ function csp(policy: string): Plugin {
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_');
   assertNoPublicSecrets(env);
+  assertPublishableKey(env.VITE_SUPABASE_PUBLISHABLE_KEY);
+  const origins = ['VITE_API_BASE_URL', 'VITE_SUPABASE_URL'].map((name) => originOf(name, env[name]));
 
   return {
     base: './',
@@ -32,7 +34,7 @@ export default defineConfig(({ mode }) => {
     plugins: [
       react(),
       tailwindcss(),
-      csp(contentSecurityPolicy(apiOrigin(env.VITE_API_BASE_URL))),
+      csp(contentSecurityPolicy(origins)),
       VitePWA({
         // التحديث بإذن المستخدم: لا يُعاد تحميل الصفحة وهو في منتصف شيء
         registerType: 'prompt',

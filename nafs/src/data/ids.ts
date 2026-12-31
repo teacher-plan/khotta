@@ -1,0 +1,19 @@
+/**
+ * أرقام ثابتة لما لا يتكرّر (تسجيل صباح يومٍ بعينه مثلًا)، فإن سُجّل على جهازين
+ * دون اتصال ظهر تعارضًا يُحلّ، لا صفّين مكرّرين. الشكل UUID صحيح (الإصدار ٨).
+ */
+import type { CheckinKind } from './schema.ts';
+
+export const newId = (): string => crypto.randomUUID();
+
+const fixed = (day: string, type: number, n = 0) =>
+  `${day.replaceAll('-', '')}-${String(type).padStart(4, '0')}-8000-8000-${String(n).padStart(12, '0')}`;
+
+export const SETTINGS_ID = fixed('00000000', 1);
+export const checkinId = (day: string, kind: CheckinKind) => fixed(day, 2, kind === 'morning' ? 1 : 2);
+export const reviewId = (weekStart: string) => fixed(weekStart, 3);
+
+/** رقم البرنامج ينتهي بـ 00، ورقم كل يوم منه هو نفسه منتهيًا برقم اليوم. */
+export const newProgramId = () => `${newId().slice(0, -2)}00`;
+export const programDayId = (programId: string, day: number) =>
+  programId.slice(0, -2) + day.toString(16).padStart(2, '0');

@@ -9,29 +9,35 @@ export function assertNoPublicSecrets(env: Record<string, string>): void {
   if (bad.length) throw new Error(`متغيّرات سرّية في الواجهة: ${bad.join(', ')} — مكانها الخادم.`);
 }
 
-export function apiOrigin(raw: string | undefined): string | null {
+/** لا يُقبل في الواجهة إلا المفتاح العام الجديد؛ المفاتيح القديمة (JWT) لا يُميَّز سرّها من عامّها بالنظر. */
+export function assertPublishableKey(key: string | undefined): void {
+  if (key?.trim() && !key.trim().startsWith('sb_publishable_'))
+    throw new Error('VITE_SUPABASE_PUBLISHABLE_KEY يجب أن يبدأ بـ sb_publishable_ — لا تضع مفتاحًا سرّيًا هنا.');
+}
+
+export function originOf(name: string, raw: string | undefined): string | null {
   if (!raw?.trim()) return null;
   let url: URL;
   try {
     url = new URL(raw.trim());
   } catch {
-    throw new Error('VITE_API_BASE_URL ليس عنوانًا صحيحًا.');
+    throw new Error(`${name} ليس عنوانًا صحيحًا.`);
   }
   const local = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
   if (url.protocol !== 'https:' && !(local && url.protocol === 'http:')) {
-    throw new Error('VITE_API_BASE_URL يجب أن يبدأ بـ https.');
+    throw new Error(`${name} يجب أن يبدأ بـ https.`);
   }
   return url.origin;
 }
 
-export function contentSecurityPolicy(api: string | null): string {
+export function contentSecurityPolicy(origins: (string | null)[]): string {
   return [
     "default-src 'self'",
     "script-src 'self'",
     "style-src 'self'",
     "img-src 'self' data:",
     "font-src 'self'",
-    `connect-src 'self'${api ? ` ${api}` : ''}`,
+    ['connect-src', "'self'", ...origins.filter(Boolean)].join(' '),
     "worker-src 'self'",
     "manifest-src 'self'",
     "object-src 'none'",

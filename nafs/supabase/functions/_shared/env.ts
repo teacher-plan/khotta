@@ -23,7 +23,13 @@ function isOrigin(value: string): boolean {
   }
 }
 
-/** المطلوب في هذه المرحلة وحدها؛ مفاتيح Supabase وGemini تُضاف هنا حين تُستعمل. */
+/** لكل خدمة تحتاج مفاتيح (Supabase، وGemini لاحقًا): تُطلب عند استعمالها فقط. */
+export function requireSecrets<K extends string>(read: ReadEnv, names: readonly K[]): Record<K, string> {
+  const missing = names.filter((n) => !read(n)?.trim());
+  if (missing.length) throw new ConfigError(missing);
+  return Object.fromEntries(names.map((n) => [n, read(n)!.trim()])) as Record<K, string>;
+}
+
 export function loadConfig(read: ReadEnv): ServerConfig {
   const allowedOrigin = read('ALLOWED_ORIGIN')?.trim() ?? '';
   if (!isOrigin(allowedOrigin)) throw new ConfigError(['ALLOWED_ORIGIN']);
