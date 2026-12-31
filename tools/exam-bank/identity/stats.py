@@ -11,7 +11,8 @@ def verbs(s):
 def run():
     D=C.defaultdict(lambda:C.defaultdict(list))
     for f in sorted(glob.glob(B)):
-        g,k,_=f.split('/')[-2].split('-'); D[k][BAND(int(g[1:]))].append(json.load(open(f)))
+        g,k,_=f.split('/')[-2].split('-'); e=json.load(open(f))
+        if e.get('by')!='khotta': D[k][BAND(int(g[1:]))].append(e) # الهوية تُقاس من الامتحانات الرسمية وحدها
     O={}
     for k,bs in D.items():
         O[k]={}
