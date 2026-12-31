@@ -15,6 +15,7 @@ import { parseAiJson } from "../_shared/aiJson.ts";
 import { orFetch, orErrCode } from "../_shared/ai.ts";
 import { SPEC_MATH, WRITING, MATH_RULES } from "./spec.ts";
 import { validate, SUBJECT, OTHER, ar, band } from "./validate.ts";
+import { pickBank } from "./bank.ts";
 import { isServiceRoleRequest } from "../_shared/adminGuard.ts";
 import { readCache, guideKey, ensureExtract } from "../_shared/lessonExtract.ts";
 import { srcKey, VERSIONS, lessonVersion } from "../_shared/lessonSource.ts";
@@ -169,24 +170,21 @@ Deno.serve(async (req) => {
     // ── «مستودع أسئلة الدروس» (فكرة الأستاذ عيسى، ٥ ديسمبر): مفردات امتحانات الوزارة النهائية بنماذج إجابتها،
     // منسوبةً إلى الدرس. تُرفق نماذجَ للصياغة والصعوبة وتوزيع الدرجات — لا للنسخ (يُفحص التشابه بعد التوليد).
     // ما رُفض في المراجعة لا يُستعمل؛ وai_settings.exam_bank_exemplars = off يوقفها.
-    const bankBy: Record<string, Any[]> = {};
+    const bankBy: Record<string, Any[]> = {}, bankAll: Any[] = [];
     {
       const { data: on } = await admin.from("ai_settings").select("value").eq("key", "exam_bank_exemplars").maybeSingle();
       if (String(on?.value ?? "on") !== "off") {
-        const { data: bank } = await admin.from("exam_bank_items")
-          .select("curriculum_id,type,ao,level,marks,stem,parts,choices,answer,guidance,figure")
-          .in("curriculum_id", sel.map((r) => r.id)).neq("status", "rejected").limit(400);
-        for (const r of sel) {
-          // تنويعٌ بالنوع ثم الهدف: لا تتكرّر صيغةٌ واحدة، وأقصى ستّ مفردات للدرس
-          const pool = (bank || []).filter((x: Any) => x.curriculum_id === r.id);
-          const seen = new Set<string>(), pick: Any[] = [];
-          for (const pass of [0, 1]) for (const x of pool) {
-            const k = pass ? x.type + x.ao : x.type;
-            if (pick.length >= 6 || pick.includes(x) || seen.has(k)) continue;
-            seen.add(k); pick.push(x);
-          }
+        // ٣١ ديسمبر: بعد نقل المخزن (tools/exam-bank/load.py) صار للدرس عشرات المفردات، فتُقرأ لكل درس وحده
+        // حتى لا يستأثر درسٌ بالحدّ؛ والأقرب إلى الشبكة أولاً (الهدف والصعوبة والدرجة)، بلا تكرار النوع.
+        const pools = await Promise.all(sel.map((r) => admin.from("exam_bank_items")
+          .select("id,curriculum_id,type,ao,level,marks,stem,parts,choices,answer,guidance,figure")
+          .eq("curriculum_id", r.id).neq("status", "rejected").order("id", { ascending: false }).limit(150)));
+        sel.forEach((r, i) => {
+          const pool: Any[] = pools[i].data || [];
+          bankAll.push(...pool);
+          const pick = pickBank(pool, gridRows || []);
           if (pick.length) bankBy[r.id] = pick;
-        }
+        });
       }
     }
     const bankUsed = Object.values(bankBy).reduce((a, v) => a + v.length, 0);
@@ -305,7 +303,7 @@ Deno.serve(async (req) => {
         if (k >= 0 && k < ch.length) it.answer = k;
       }
       errs = ex ? validate(ex, kind, grade, codes, gridRows, ranges, planOn ? plan : null) : ["الردّ ليس JSON صالحاً بالشكل المطلوب."];
-      if (ex && bankUsed) errs.push(...copyCheck(ex, Object.values(bankBy).flat()));
+      if (ex && bankUsed) errs.push(...copyCheck(ex, bankAll)); // كل مفردات الدروس، لا المرفقة وحدها
       if (!errs.length) break;
       messages.push({ role: "assistant", content: raw.slice(0, 12000) });
       messages.push({ role: "user", content: "الفحص الآلي بمواصفات الوثيقة وجد هذه المخالفات؛ صحّحها كلها وأعد JSON كاملاً بالشكل نفسه:\n- " + errs.join("\n- ") });
