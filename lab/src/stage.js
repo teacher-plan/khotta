@@ -11,6 +11,7 @@ import { materials, M } from './models.js';
 import { room } from './room.js';
 import { TH } from './theme.js';
 import { guide } from './guide.js';
+import { STEPS } from './steps.js';
 export { T, M };
 export const $ = i => document.getElementById(i), D = Math.PI / 180, ar = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]).replace('.', '٫').replace('-', '−');
 export const small = Math.min(innerWidth, innerHeight) < 600, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), v3 = (x, y, z) => new T.Vector3(x, y, z);
@@ -86,13 +87,13 @@ export function stage(E) {
   /* مغادرة الغرفة: تبقى الطاولة وحدها في مكانٍ آخر */
   S.leave = (v, sky = 0x04060c) => { E.room.forEach((o, i) => { if (i) o.visible = !v; }); E.gone = v; scene.background.setHex(v ? sky : TH.bg); scene.fog.color.setHex(v ? sky : TH.bg); document.documentElement.dataset.w = v ? 'space' : E.world; };
   const X = S.X = E.build(S), init = () => { if (S.looking) S.look(S.looking.o, S.looking.b); Object.keys(S.st).forEach(k => delete S.st[k]); Object.assign(S.st, X.init()); X.reset?.(); }; $('reset').onclick = () => { init(); fl = 0; S.update(); S.home(); };
-  $('hint').textContent = E.hint; init(); showM(); const G = guide(S, E, new URLSearchParams(location.search).get('e'), () => mi); $('hint').hidden = true;
+  $('hint').textContent = E.hint; init(); showM(); const G = guide(S, E, STEPS[new URLSearchParams(location.search).get('e')], () => mi); $('hint').hidden = true;
   /* الدوران وتكييف الجودة */
   let W = 0, Hh = 0, pr = Math.min(devicePixelRatio, small ? 1.75 : 2), last = 0, slow = 0; const apply = () => { renderer.setPixelRatio(pr); renderer.setSize(W, Hh, false); comp.setPixelRatio(pr); comp.setSize(W, Hh); }, size = () => { if (W === innerWidth && Hh === innerHeight) return; W = innerWidth; Hh = innerHeight; cam.aspect = W / Hh; cam.updateProjectionMatrix(); apply(); if (!S.looking) S.home(); };
   const frame = t => { requestAnimationFrame(frame); if (document.hidden) return; const dt = t - last; last = t; tU.value = t / 1000; if (dt > 34 && dt < 300) slow++; else if (slow > 0) slow -= .5; if (slow > 45 && pr > .8 && !S.fast) { pr = Math.max(.75, pr * .8); slow = 0; apply(); }
     X.tick?.(Math.min(.05, dt / 1000), t / 1000); if (fl && performance.now() > fl) { fl = 0; S.say(X.say()); }
     if (fly.on) { const k = Math.min(1, (performance.now() - fly.s) / fly.ms), e = k < .5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2; cam.position.lerpVectors(fly.a[0], fly.b[0], e); ctl.target.lerpVectors(fly.a[1], fly.b[1], e); cam.fov = fly.a[2] + (fly.b[2] - fly.a[2]) * e; cam.updateProjectionMatrix(); cam.lookAt(ctl.target); if (k >= 1) fly.on = 0; } else if (S.looking) { const n = S.looking.o.at(cam.aspect); cam.position.copy(n[0]); ctl.target.copy(n[1]); cam.lookAt(n[1]); } else ctl.update();
-    S.labels.forEach(l => { q3.copy(l.p).project(cam); const o = l.on && q3.z < 1 && (!S.looking || l.look); l.e.style.opacity = o ? 1 : 0; if (o) l.e.style.transform = `translate(${Math.abs(q3.x) < 1 ? clamp((q3.x + 1) / 2 * W, l.w + 6, W - l.w - 6) : -999}px,${(1 - q3.y) / 2 * Hh}px) translate(-50%,-50%)`; }); G?.(t, !!hold, wait); if (!E.gone) E.cull?.(cam); comp.render(); };
+    S.labels.forEach(l => { q3.copy(l.p).project(cam); const o = l.on && q3.z < 1 && (!S.looking || l.look); l.e.style.opacity = o ? 1 : 0; if (!o) return; const x = Math.abs(q3.x) < 1 ? clamp((q3.x + 1) / 2 * W, l.w + 6, W - l.w - 6) : -999, c = S.card; let y = (1 - q3.y) / 2 * Hh; if (c && y > c.top && y < c.bottom + 16 && x + l.w > c.left && x - l.w < c.right) y = c.bottom + 16; l.e.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`; }); G?.(t, !!hold, wait); if (!E.gone) E.cull?.(cam); comp.render(); };
   size(); addEventListener('resize', size); S.update(); requestAnimationFrame(t => { last = t; frame(t); document.body.classList.add('ready'); });
   window.LAB = S; S.X = X; S.setPR = v => { S.fast = 1; pr = v; apply(); }; Object.defineProperty(S, 'mission', { get: () => mi }); S.exp = E; return S;
 }
