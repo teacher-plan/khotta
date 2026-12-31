@@ -84,7 +84,7 @@ export function stage(E) {
   /* مغادرة الغرفة: تبقى الطاولة وحدها في مكانٍ آخر */
   S.leave = (v, sky = 0x04060c) => { E.room.forEach((o, i) => { if (i) o.visible = !v; }); E.gone = v; scene.background.setHex(v ? sky : TH.bg); scene.fog.color.setHex(v ? sky : TH.bg); document.documentElement.dataset.w = v ? 'space' : E.world; };
   const X = S.X = E.build(S), init = () => { if (S.looking) S.look(S.looking.o, S.looking.b); Object.keys(S.st).forEach(k => delete S.st[k]); Object.assign(S.st, X.init()); X.reset?.(); }; $('reset').onclick = () => { init(); fl = 0; S.update(); S.home(); };
-  $('hint').textContent = E.hint; init(); showM(); const G = guide(S, ms, () => mi); if (G) $('hint').hidden = true;
+  $('hint').textContent = E.hint; init(); showM(); const G = guide(S, E, new URLSearchParams(location.search).get('e'), () => mi); $('hint').hidden = true;
   /* الدوران وتكييف الجودة */
   let W = 0, Hh = 0, pr = Math.min(devicePixelRatio, small ? 1.75 : 2), last = 0, slow = 0; const apply = () => { renderer.setPixelRatio(pr); renderer.setSize(W, Hh, false); comp.setPixelRatio(pr); comp.setSize(W, Hh); }, size = () => { if (W === innerWidth && Hh === innerHeight) return; W = innerWidth; Hh = innerHeight; cam.aspect = W / Hh; cam.updateProjectionMatrix(); apply(); if (!S.looking) S.home(); };
   const frame = t => { requestAnimationFrame(frame); if (document.hidden) return; const dt = t - last; last = t; tU.value = t / 1000; if (dt > 34 && dt < 300) slow++; else if (slow > 0) slow -= .5; if (slow > 45 && pr > .8 && !S.fast) { pr = Math.max(.75, pr * .8); slow = 0; apply(); }
