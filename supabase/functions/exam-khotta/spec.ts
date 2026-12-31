@@ -14,8 +14,8 @@ export const SPEC_MATH: any = {
  ],
  "document": {
   "title": "وثيقة تقويم تعلم الطلبة في مادة الرياضيات للصفوف (٥–١٠)",
-  "edition": "سبتمبر ٢٠٢٤م",
-  "url": "https://home.moe.gov.om/images/library/file/Book238491.pdf",
+  "edition": "سبتمبر ٢٠٢٦م",
+  "url": "https://home.moe.gov.om/images/library/file/Book598563.pdf",
   "pages_note": "أرقام الصفحات المطبوعة في الوثيقة: الأهداف ٢–٣، الصعوبة ٤، الدرجات ٥، السؤال القصير ٨، الاختبار القصير ١٠–١٢"
  },
  "ao": {

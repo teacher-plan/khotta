@@ -12,13 +12,16 @@ import notation
 import graph
 from exam_lib import (plain, ar, marks_word, load_json, find_config, load_spec, validate, grade_band,
                       LETTERS, TYPE_NAMES, tool_cfg, fields, key_columns, field_value, grid_model,
-                      summary_model, KEY_WIDTHS, item_labels)
+                      summary_model, KEY_WIDTHS, item_labels, _in, _rng)
 
 GRADE_AR = {5: 'الخامس', 6: 'السادس', 7: 'السابع', 8: 'الثامن', 9: 'التاسع', 10: 'العاشر', 11: 'الحادي عشر', 12: 'الثاني عشر'}
 SEM_AR = {1: 'الأول', 2: 'الثاني'}
 SUBJ_AR = {'math': 'الرياضيات', 'science': 'العلوم', 'arabic': 'اللغة العربية', 'english': 'اللغة الإنجليزية',
            'social': 'الدراسات الاجتماعية', 'islamic': 'التربية الإسلامية', 'it': 'تقنية المعلومات',
-           'chemistry': 'الكيمياء', 'physics': 'الفيزياء', 'biology': 'الأحياء'}
+           'chemistry': 'الكيمياء', 'physics': 'الفيزياء', 'biology': 'الأحياء',
+           'environment': 'العلوم البيئية', 'math_basic': 'الرياضيات الأساسية', 'math_advanced': 'الرياضيات المتقدمة',
+           'history': 'التاريخ', 'geography': 'الجغرافيا', 'watani': 'هذا وطني', 'music': 'المهارات الموسيقية',
+           'art': 'الفنون البصرية', 'sport': 'الرياضة المدرسية', 'french': 'اللغة الفرنسية', 'german': 'اللغة الألمانية'}
 
 
 # ═════════════ HTML ═════════════
@@ -376,7 +379,7 @@ def key_cell(exam, spec, it, f, k, dg):
 
 
 def key_html(exam, cfg, spec, dg):
-    tool = tool_cfg(spec, exam['kind'], exam['grade'], exam.get('number'))
+    tool = tool_cfg(spec, exam['kind'], exam['grade'], exam.get('number'), exam.get('semester'))
     body = header_html(exam, cfg, None, dg, key=True)
     lessons = '، '.join(f'{l["code"]} {l.get("title", "")}' if isinstance(l, dict) else l for l in exam['lessons'])
     body += f'<div class="inst">الدروس: {html.escape(lessons)} · المرجع: {html.escape(spec["document"]["title"])}، {html.escape(spec["document"]["edition"])}</div>'
@@ -411,7 +414,7 @@ def summary_table(spec, tool, items):
     def cell(v, want):
         if want is None:
             return f'<td>{ar(v)}</td>'
-        return f'<td class="{"ok" if v == want else "bad"}">{ar(v)} / {ar(want)}</td>'
+        return f'<td class="{"ok" if _in(v, want) else "bad"}">{ar(v)} / {_rng(want)}</td>'
     head = ''.join(f'<th>{html.escape(l)}</th>' for l, _, _ in sm)
     row = ''.join(cell(v, w) for _, v, w in sm)
     return f'<table class="sum" style="margin-top:6px"><tr>{head}</tr><tr>{row}</tr></table>'
@@ -637,7 +640,7 @@ def main():
     exam = resolve_quran(exam, base)
     cfg = {**find_config(base), **exam.get('header', {})}
     spec = load_spec(SKILL, exam.get('spec') or f'{exam.get("subject", "math")}-5-10')
-    tool = tool_cfg(spec, exam['kind'], exam['grade'], exam.get('number')) or {}
+    tool = tool_cfg(spec, exam['kind'], exam['grade'], exam.get('number'), exam.get('semester')) or {}
     if not tool or tool.get('_no_band'):
         print(f'✘ لا مواصفات لـ«{exam["kind"]}» للصف {exam["grade"]} في {spec["id"]}'); sys.exit(1)
     exam.setdefault('total', tool.get('total'))
@@ -663,7 +666,7 @@ def main():
                 errs += [f'النموذج ({form}) المفردة {ar(k)}: الإجابة المرسومة: {e}' for e in graph.check({**ga, **rng})]
             if it.get('graph_answer') and not it.get('graph'):
                 errs.append(f'النموذج ({form}) المفردة {ar(k)}: graph_answer يحتاج graph (الشبكة التي يرسم عليها الطالب)')
-    if not CHOICE_LETTERS:   # البدائل بلا حروف: يطلب السؤال من الطالب أن يحوّط الإجابة
+    if not CHOICE_LETTERS and not spec.get('lang'):   # البدائل بلا حروف: يطلب السؤال من الطالب أن يحوّط الإجابة
         for form, items in exam['forms'].items():
             for lab, it in zip(item_labels([i for i in items if i.get('type') != 'passage']), [i for i in items if i.get('type') != 'passage']):
                 if it.get('type') == 'mcq' and not re.search(r'حو[ّ]?ط', it.get('stem', '')):
