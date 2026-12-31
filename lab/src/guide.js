@@ -1,6 +1,6 @@
 // «خطوات العمل»: خطوة واحدة في كل مرة، ويد متحركة تبيّن من أين تُمسك الأداة وإلى أين تُنقل
 // الخطوات في steps-*.js (أو في missions[i].steps داخل التجربة): قائمة لكل مهمة، وكل خطوة (أو do: S => هذه الحقول حين تتغيّر):
-// { t: نص أو S => نص, ok: S => تمّت؟, from: S => نقطة, to: S => نقطة (بلا to: لمسة), btn: نص الزرّ أو الخيار, sl: اسم المنزلق }
+// { t: نص أو S => نص, ok: S => تمّت؟, from: S => نقطة, to: S => نقطة (بلا to: لمسة), btn: نص الزرّ أو الخيار, sl: اسم المنزلق, low: البطاقة أسفل الشاشة على الهاتف }
 // fix: [{ when: S => خطأ؟, t, btn }] لما يخرج عن الخطوات. وللفاحص tools/lab-steps.cjs: v قيمة المنزلق، hold ثواني الإمساك، auto ما يُضغط ولا يُكشف للمعلّم
 import { T, $, ar } from './stage.js';
 import { STEPS } from './steps.js';
@@ -22,7 +22,7 @@ export function guide(S, E, id, cur) {
   addEventListener('resize', () => { key = ''; }); S.how = () => step;
   return (now, held, rest) => {
     const s = rest || S.looking ? null : find(), k = [on, s && s.t, s && s.btn, s && s.i, cur()].join('|'); if (k === key && s) step = s;
-    if (k !== key) { key = k; step = s; t0 = now; bk.classList.remove('aside'); low = 0; el.hidden = !s; el.classList.toggle('off', !on); document.body.classList.toggle('guided', full && on && !!s); put(); el.classList.toggle('fix', !!s?.fix); x.textContent = on ? 'أخفِ الخطوات' : 'أرني الخطوات'; if (s) { n.textContent = s.fix ? 'انتبه' : s.hint ? 'ابدأ هكذا' : s.n > 1 ? 'الخطوة ' + ar(s.i + 1) + ' من ' + ar(s.n) : 'الخطوة'; p.textContent = s.t; } light(on ? btn(s) : null); }
+    if (k !== key) { key = k; step = s; t0 = now; bk.classList.remove('aside'); low = 0; el.hidden = !s; el.classList.toggle('off', !on); document.body.classList.toggle('guided', full && on && !!s); put(); el.classList.toggle('fix', !!s?.fix); x.textContent = on ? 'أخفِ الخطوات' : 'أرني الخطوات'; if (s) { n.textContent = s.fix ? 'انتبه' : s.hint ? 'ابدأ هكذا' : s.n > 1 ? 'الخطوة ' + ar(s.i + 1) + ' من ' + ar(s.n) : 'الخطوة'; p.textContent = s.t; if (s.low && innerWidth < 760) { low = 1; el.style.top = $('bot').getBoundingClientRect().top - el.offsetHeight - 10 + 'px'; } } light(on ? btn(s) : null); }
     const from = on && step?.from?.(S), to = on && step?.to?.(S); lay.hidden = !from; if (lay.hidden) return;
     const a = px(from), z = to ? px(to) : a; const in4 = (e, m) => { const r = e.getBoundingClientRect(); return [a, z].some(q => q[0] > r.left - m && q[0] < r.right + m && q[1] > r.top - m && q[1] < r.bottom + m); }; if (!bk.hidden && !bk.classList.contains('aside') && in4(bk, 30)) bk.classList.add('aside'); if (!low && in4(el, 20)) { low = 1; el.style.top = $('bot').getBoundingClientRect().top - el.offsetHeight - 10 + 'px'; } // الدفتر والبطاقة لا يغطّيان الأداة المطلوبة
     const c = [(a[0] + z[0]) / 2, Math.min(a[1], z[1]) - 40], at = u => [0, 1].map(j => (1 - u) ** 2 * a[j] + 2 * u * (1 - u) * c[j] + u * u * z[j]);
