@@ -4,6 +4,10 @@ import { board, axes, canvas2, inv } from './kit11.js';
 import { view, tall, lsq, n } from './phys11.js';
 // عبارة تُقرأ من اليسار داخل نصّ عربي (كسر أو أُسّ)
 export const L = s => '\u2066' + s + '\u2069';
+// معادلة بأرقام عربية تُقرأ من اليسار كما في الكتاب
+export const EQ = s => s.replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]).replace(/[×÷=−+()]/g, c => '\u200e' + c + '\u200e');
+// طاولة صغيرة ترفع الأجهزة h عن السطح
+export const riser = (S, h, w, d, x, z) => { const g = new T.Group(); g.position.y = h; S.root.add(g); if (h) [mesh(box(w, .1, d, .03), M.walnut, S.root, x, h - .05, z), mesh(box(w - .3, h - .1, d - .3, .03), std(0x8a6238, .8), S.root, x, (h - .1) / 2, z)]; return g; };
 export const unit = 'الفيزياء، الصف الثاني عشر';
 export const VIEW = view([14.6, 8.4, [0, .3, 1], [-.9, 2.75, 0]], [8.6, 13.2, [0, .3, 1], [0, 4.4, 0]]);
 // السبورة يساراً على الشاشة العريضة، وخلف الأدوات تحت بطاقة الخطوة على الهاتف
