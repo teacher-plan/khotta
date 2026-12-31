@@ -1,0 +1,28 @@
+name: Exam bank load
+# مخزن الأسئلة (tools/exam-bank/bank/items) ← جدول exam_bank_items الذي تقرأ منه أداة الاختبارات القصيرة.
+# بلا نموذج ذكاء اصطناعي ولا تكلفة، ويُعاد تشغيله بأمان (tools/exam-bank/load.py).
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['tools/exam-bank/bank/items/**', 'tools/exam-bank/load.py']
+permissions:
+  contents: read
+concurrency:
+  group: exam-bank-load
+jobs:
+  load:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Load
+        env:
+          TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          REF: mkdsnnfkkdwdkywnwnjh
+        run: |
+          set -euo pipefail
+          SVC=$(curl -s "https://api.supabase.com/v1/projects/$REF/api-keys?reveal=true" -H "Authorization: Bearer $TOKEN" \
+            | jq -r '[.[] | select(.name=="service_role")][0].api_key')
+          echo "::add-mask::$SVC"
+          SVC="$SVC" python3 tools/exam-bank/load.py
