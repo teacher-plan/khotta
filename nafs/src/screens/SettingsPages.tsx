@@ -10,6 +10,8 @@ import { cloud } from '../data/cloud.ts';
 import { ALL_TOOLS } from '../data/schema.ts';
 import type { Rec } from '../data/store.ts';
 import { cleanPhone, loadContact, saveContact } from '../lib/contact.ts';
+import { categoryName } from '../content/money.ts';
+import { rial } from '../lib/money.ts';
 import { digits } from '../lib/days.ts';
 import { ACCOUNT, weakCode } from './Gate.tsx';
 import { Choice } from './Settings.tsx';
@@ -130,14 +132,14 @@ export function Account() {
 }
 
 const NAMES: Partial<Record<Rec['table'], string>> = {
-  checkins: 'متابعة', program_days: 'خطوة في البرنامج', weekly_reviews: 'مراجعة أسبوع', goals: 'هدف', activities: 'نشاط', moments: 'موقف', plan: 'خطتي', duas: 'دعاء',
+  checkins: 'متابعة', program_days: 'خطوة في البرنامج', weekly_reviews: 'مراجعة أسبوع', goals: 'هدف', activities: 'نشاط', moments: 'موقف', plan: 'خطتي', duas: 'دعاء', money_entries: 'مصروف أو دخل', money_fixed: 'التزام أو دخل ثابت', money_goals: 'دين أو ادخار', money_moves: 'دفعة',
 };
 /** يعرض ما اختلف بين النسختين بنصّه، ليختار المستخدم وهو يرى. */
 function describe(r: Rec, data: object): string {
   const other = (data === r.data ? r.conflict!.data : r.data) as unknown as Record<string, unknown>;
   const parts = Object.entries(data)
     .filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(other[k]))
-    .map(([, v]) => (typeof v === 'string' ? v : typeof v === 'number' ? digits(v) : v === true ? 'نعم' : v === false ? 'لا' : Array.isArray(v) ? `${digits(v.length)} اختيارات` : 'بلا إجابة'));
+    .map(([k, v]) => (k === 'category' ? categoryName(String(v)) : k === 'amount' || k === 'total' ? rial(Number(v)) : typeof v === 'string' ? v : typeof v === 'number' ? digits(v) : v === true ? 'نعم' : v === false ? 'لا' : Array.isArray(v) ? `${digits(v.length)} اختيارات` : 'بلا إجابة'));
   return parts.join('، ');
 }
 export function Conflicts() {

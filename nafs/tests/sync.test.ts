@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { openDisk } from '../src/data/idb.ts';
-import { checkinId, newId, newProgramId, programDayId, REASON_ID, SETTINGS_ID, worshipId } from '../src/data/ids.ts';
+import { checkinId, newId, newProgramId, programDayId, MONEY_ID, REASON_ID, SETTINGS_ID, worshipId } from '../src/data/ids.ts';
 import { DEFAULT_SETTINGS, type Tables } from '../src/data/schema.ts';
 import { Store } from '../src/data/store.ts';
 import { syncOnce, type Remote } from '../src/data/sync.ts';
@@ -68,13 +68,18 @@ describe('المزامنة', () => {
     await phone.put('plan', REASON_ID, { when: null, text: 'سبب وهمي' });
     await phone.put('plan', newId(), { when: 'سهرت', text: 'أنام' });
     await phone.put('worship', worshipId('2030-01-05', 'fajr'), { day: '2030-01-05', item: 'fajr', how: 'group' });
+    await phone.put('money_setup', MONEY_ID, { payday: 25 });
+    await phone.put('money_entries', newId(), { day: '2030-01-05', kind: 'out', amount: 2500, category: 'food', note: null });
+    await phone.put('money_fixed', newId(), { title: 'وهمي', kind: 'out', amount: 1000, from: '2030-01-01', until: null });
+    await phone.put('money_goals', newId(), { title: 'وهمي', kind: 'save', total: 9000 });
+    await phone.put('money_moves', newId(), { goal_id: newId(), kind: 'save', day: '2030-01-05', amount: 100, counted: true });
     await phone.put('duas', newId(), { text: 'دعاء وهمي' });
     await phone.put('weekly_reviews', newId(), { week_start: '2030-01-06', went_well: null, was_hard: null, next_focus: 'x' });
     await syncOnce(phone, remote);
     await syncOnce(tablet, remote);
     expect(phone.rawAll().filter((r) => r.dirty)).toEqual([]);
     expect(JSON.parse(tablet.export()).tables).toEqual(expect.objectContaining({ checkins: [{ id: ID, ...checkin({ helped: ['walk'] }) }] }));
-    expect(tablet.rawAll()).toHaveLength(13);
+    expect(tablet.rawAll()).toHaveLength(18);
     // مزامنة ثانية لا تغيّر شيئًا
     const v = tablet.export(new Date(0));
     await syncOnce(tablet, remote);

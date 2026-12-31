@@ -113,6 +113,9 @@ try {
   await phone.axe('help');
   await phone.tap('أغلق');
   await phone.checkin('وهمي ١');
+  await phone.to('money');
+  await phone.page.getByLabel('المبلغ بالريال').fill('٧٫٣٥٠');
+  await phone.tap('احفظ المصروف');
   await phone.to('worship');
   await phone.page.getByRole('group', { name: 'الفجر' }).getByRole('button', { name: 'في جماعة' }).click();
   await phone.sync();
@@ -130,6 +133,8 @@ try {
   await tablet.page.getByText('متابعة المساء').waitFor();
   await tablet.sync();
   assert.equal(await tablet.note(), 'وهمي ١');
+  await tablet.to('money');
+  await tablet.page.getByText('٧٫٣٥٠ ر.ع').waitFor();
   await tablet.to('worship');
   await tablet.page.getByText('في جماعة: ١ من ١ سجّلتها.').waitFor();
   await tablet.to('plan');

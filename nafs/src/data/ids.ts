@@ -11,6 +11,7 @@ const fixed = (day: string, type: number, n = 0) =>
 
 export const SETTINGS_ID = fixed('00000000', 1);
 export const REASON_ID = fixed('00000000', 4);
+export const MONEY_ID = fixed('00000000', 6);
 export const checkinId = (day: string, kind: CheckinKind) => fixed(day, 2, kind === 'morning' ? 1 : 2);
 const WORSHIP = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha', 'morning', 'evening'] as const;
 export const worshipId = (day: string, item: Tables['worship']['item']) => fixed(day, 5, WORSHIP.indexOf(item) + 1);

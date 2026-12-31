@@ -1,3 +1,5 @@
+import type { Category } from '../content/money.ts';
+
 /** أشكال البيانات. أسماء الحقول هي أسماء الأعمدة نفسها، فلا تحويل عند المزامنة. */
 
 export type Situation = 'seen' | 'memory' | 'urge' | 'talk' | 'stress';
@@ -59,6 +61,14 @@ export interface Tables {
   worship: { day: string; item: Prayer | CheckinKind; how: 'group' | 'alone' | 'late' | 'done' };
   /** أدعية كتبها بكلماته. */
   duas: { text: string };
+  /** المال. المبالغ بالبيسة. */
+  money_setup: { payday: number };
+  money_entries: { day: string; kind: 'in' | 'out'; amount: number; category: Category; note: string | null };
+  /** دخل أو التزام يتكرّر كل شهر من from حتى until (ولا تدخل فيه)، فتغييره لا يغيّر ما مضى. */
+  money_fixed: { title: string; kind: 'in' | 'out'; amount: number; from: string; until: string | null };
+  money_goals: { title: string; kind: 'owe' | 'owed' | 'save'; total: number };
+  /** kind منسوخ من الدين أو الهدف، فيبقى الحساب صحيحًا بعد حذفه. والسحب من الادخار سالب. */
+  money_moves: { goal_id: string; kind: 'owe' | 'owed' | 'save'; day: string; amount: number; counted: boolean };
   weekly_reviews: {
     week_start: string;
     went_well: string | null;
@@ -72,7 +82,8 @@ export type TableName = keyof Tables;
 /** بترتيب الإدخال: الأصل قبل ما يعتمد عليه. والحذف بعكسه. */
 export const TABLES = [
   'settings', 'checkins', 'moments', 'help_sessions', 'programs',
-  'program_days', 'goals', 'activities', 'plan', 'worship', 'duas', 'weekly_reviews',
+  'program_days', 'goals', 'activities', 'plan', 'worship', 'duas',
+  'money_setup', 'money_entries', 'money_fixed', 'money_goals', 'money_moves', 'weekly_reviews',
 ] as const satisfies readonly TableName[];
 
 export const ALL_TOOLS: Tool[] = ['breath', 'senses', 'wave', 'activity', 'contact', 'reminder'];
@@ -85,4 +96,4 @@ export const DEFAULT_SETTINGS: Tables['settings'] = {
   help_tools: ALL_TOOLS,
 };
 
-export const LIMITS = { note: 500, intention: 200, next_step: 200, goal: 120, activity: 80, review: 300, reason: 200, plan: 120, dua: 300 } as const;
+export const LIMITS = { note: 500, intention: 200, next_step: 200, goal: 120, activity: 80, review: 300, reason: 200, plan: 120, dua: 300, money: 80 } as const;

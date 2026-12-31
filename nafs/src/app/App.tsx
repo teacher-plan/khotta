@@ -10,6 +10,7 @@ import { Gate } from '../screens/Gate.tsx';
 import { Help } from '../screens/Help.tsx';
 import { Lapse, Situation } from '../screens/Moment.tsx';
 import { Plan } from '../screens/Plan.tsx';
+import { EntryPage, FixedPage, GoalPage, Goals, Money, Month } from '../screens/Money.tsx';
 import { Program, ProgramDayPage } from '../screens/Program.tsx';
 import { Settings } from '../screens/Settings.tsx';
 import { Account, Conflicts, HelpSettings, ReminderSettings } from '../screens/SettingsPages.tsx';
@@ -63,6 +64,13 @@ export function App() {
       if (b === 'morning' || b === 'evening') return <Adhkar kind={b} today={today} />;
       if (b === 'duas') return <Duas today={today} />;
       return <Worship today={today} day={isDayKey(b) && b <= today ? b : today} />;
+    }
+    if (a === 'money') {
+      if (b === 'fixed') return <FixedPage today={today} />;
+      if (b === 'goals') return c ? <GoalPage id={c} today={today} /> : <Goals />;
+      if (b === 'month') return <Month today={today} day={isDayKey(c) && c <= today ? c : today} />;
+      if (b === 'entry' && c) return <EntryPage id={c} today={today} />;
+      return <Money today={today} />;
     }
     if (a === 'moment') return <Situation today={today} />;
     if (a === 'lapse') return <Lapse today={today} />;

@@ -126,7 +126,7 @@ export function TextArea(p: { label: string; hint?: string; value: string; max: 
   );
 }
 export function TextInput(p: {
-  label: string; value: string; max?: number; type?: string; ltr?: boolean; autoComplete?: string; onChange: (v: string) => void;
+  label: string; value: string; max?: number; type?: string; ltr?: boolean; decimal?: boolean; hint?: string | undefined; autoComplete?: string; onChange: (v: string) => void;
 }) {
   const id = useId();
   return (
@@ -134,8 +134,10 @@ export function TextInput(p: {
       <label htmlFor={id} className="font-semibold">{p.label}</label>
       <input
         id={id} type={p.type ?? 'text'} value={p.value} maxLength={p.max} dir={p.ltr ? 'ltr' : undefined}
-        autoComplete={p.autoComplete ?? 'off'} onChange={(e) => p.onChange(e.target.value)} className={`${FIELD} min-h-12`}
+        autoComplete={p.autoComplete ?? 'off'} onChange={(e) => p.onChange(e.target.value)} className={`${FIELD} min-h-12 ${p.decimal ? 'text-2xl' : ''}`}
+        inputMode={p.decimal ? 'decimal' : undefined} aria-describedby={p.hint ? `${id}h` : undefined}
       />
+      {p.hint && <p id={`${id}h`} className="mt-1 text-soft">{p.hint}</p>}
     </div>
   );
 }

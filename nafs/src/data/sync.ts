@@ -78,7 +78,7 @@ function merge(local: Rec | undefined, table: TableName, row: RemoteRow): Rec | 
   // حُذف هنا وعُدّل هناك: التعديل أحدث، فيعود ولا يضيع
   if (!local.dirty || local.deleted || same(local.data, row.data)) return clean;
   // الإعدادات وعلامات الصلاة ليست نصوصًا تضيع: آخر اختيار على هذا الجهاز يكفي
-  if (table === 'settings' || table === 'worship') return { ...local, rev: row.rev };
+  if (['settings', 'worship', 'money_setup'].includes(table)) return { ...local, rev: row.rev };
   return { ...local, conflict: { data: row.data, rev: row.rev } };
 }
 
