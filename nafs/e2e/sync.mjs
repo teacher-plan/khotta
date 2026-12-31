@@ -113,6 +113,8 @@ try {
   await phone.axe('help');
   await phone.tap('أغلق');
   await phone.checkin('وهمي ١');
+  await phone.to('worship');
+  await phone.page.getByRole('group', { name: 'الفجر' }).getByRole('button', { name: 'في جماعة' }).click();
   await phone.sync();
   step('«خطتي» تُحفظ وتظهر أول المساعدة');
 
@@ -128,6 +130,8 @@ try {
   await tablet.page.getByText('متابعة المساء').waitFor();
   await tablet.sync();
   assert.equal(await tablet.note(), 'وهمي ١');
+  await tablet.to('worship');
+  await tablet.page.getByText('في جماعة: ١ من ١ سجّلتها.').waitFor();
   await tablet.to('plan');
   await tablet.page.getByText('إذا سهرت وحدي، فسوف أقرأ صفحتين', { exact: true }).waitFor();
   step('الجهاز الثاني لا يرى شيئًا قبل الرمز، وبعده تظهر البيانات');

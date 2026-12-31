@@ -15,6 +15,7 @@ import { Settings } from '../screens/Settings.tsx';
 import { Account, Conflicts, HelpSettings, ReminderSettings } from '../screens/SettingsPages.tsx';
 import { Support } from '../screens/Support.tsx';
 import { Today } from '../screens/Today.tsx';
+import { Adhkar, Duas, Worship } from '../screens/Worship.tsx';
 import { Activities, Log, Review, Week } from '../screens/Week.tsx';
 import { useGate } from './hooks.ts';
 import { useRoute } from './route.ts';
@@ -58,6 +59,11 @@ export function App() {
     if (a === 'checkin' && (b === 'morning' || b === 'evening'))
       return <CheckinForm kind={b} day={isDayKey(c) && c <= today ? c : today} today={today} />;
     if (a === 'plan') return <Plan />;
+    if (a === 'worship') {
+      if (b === 'morning' || b === 'evening') return <Adhkar kind={b} today={today} />;
+      if (b === 'duas') return <Duas today={today} />;
+      return <Worship today={today} day={isDayKey(b) && b <= today ? b : today} />;
+    }
     if (a === 'moment') return <Situation today={today} />;
     if (a === 'lapse') return <Lapse today={today} />;
     if (a === 'program') {

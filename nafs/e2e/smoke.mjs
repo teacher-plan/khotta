@@ -53,7 +53,7 @@ const jobs = [];
 const check = (name, run) => jobs.push([name, run]);
 const clean = (t) => assert.deepEqual(t.problems, []);
 
-const ROUTES = ['today', 'checkin/morning', 'checkin/evening', 'moment', 'lapse', 'program', 'program/9', 'plan', 'week', 'week/activities', 'week/review', 'week/log', 'help', 'support', 'settings', 'settings/help', 'settings/reminders', 'settings/account', 'settings/conflicts'];
+const ROUTES = ['today', 'checkin/morning', 'checkin/evening', 'moment', 'lapse', 'program', 'program/9', 'plan', 'worship', 'worship/morning', 'worship/evening', 'worship/duas', 'week', 'week/activities', 'week/review', 'week/log', 'help', 'support', 'settings', 'settings/help', 'settings/reminders', 'settings/account', 'settings/conflicts'];
 
 for (const [name, width, height, large] of [['SE1', 320, 568, true], ['SE3', 375, 667, false], ['15', 393, 852, false], ['ProMax', 440, 956, true], ['landscape', 852, 393, false]])
   check(`المقاس ${name} ${width}×${height}${large ? ' بالخط الكبير' : ''}: كل الشاشات`, async () => {
@@ -121,6 +121,55 @@ check('دقيقة التنفّس: تبدأ وتنتهي، ويمكن إيقاف�
   await t.page.getByText('شهيق', { exact: true }).waitFor();
   await disc.click();
   await t.page.getByText('نَفْس', { exact: true }).waitFor();
+  await t.context.close();
+});
+
+check('الصلاة والأذكار والأدعية: تسجيل وإلغاء ويوم سابق وعدّ ودعاء خاص', async () => {
+  const t = await open(); // جمعة
+  await t.to('worship');
+  const mark = (prayer, how) => t.page.getByRole('group', { name: prayer, exact: true }).getByRole('button', { name: how });
+  await mark('الفجر', 'في جماعة').click();
+  await mark('الجمعة', 'في جماعة').click();
+  await mark('العصر', 'منفردًا').click();
+  await t.page.getByText('في جماعة: ٢ من ٣ سجّلتها.').waitFor();
+  await mark('العصر', 'منفردًا').click();
+  await t.page.getByText('في جماعة: ٢ من ٢ سجّلتها.').waitFor();
+  await t.tap('اليوم السابق', 'link');
+  await mark('الظهر', 'قضاءً').click();
+  await t.tap('اليوم التالي', 'link');
+  await t.page.getByText('في جماعة: ٢ من ٣ سجّلتها.').waitFor();
+  assert.equal(await t.page.getByRole('link', { name: 'اليوم التالي' }).count(), 0);
+  await t.page.getByText('سبعة أيام').scrollIntoViewIfNeeded();
+  await t.shot('worship-week');
+  await t.to('today');
+  await t.page.getByText('سجّلت ٢ من ٥ صلوات').waitFor();
+  await t.to('worship/morning');
+  await t.page.getByRole('button', { name: 'مرة واحدة' }).first().click();
+  const three = t.page.getByRole('button', { name: '٠ من ٣', exact: true }).first();
+  await three.click();
+  await t.page.getByRole('button', { name: '١ من ٣' }).click();
+  await t.page.getByRole('button', { name: '٢ من ٣' }).click();
+  assert.equal(await t.page.getByRole('button', { name: 'قرأته' }).count(), 2);
+  await t.shot('adhkar-count');
+  await t.leaveBy('أتممت أذكار الصباح');
+  await t.page.getByText('أتممتها اليوم').waitFor();
+  await t.to('worship/duas');
+  await t.page.getByLabel('اكتب دعاءك').fill(SECRET);
+  await t.tap('احفظ الدعاء');
+  await t.saved();
+  await t.page.getByRole('button', { name: /المغفرة/ }).click();
+  await t.page.getByText('سورة الأعراف: ٢٣').waitFor();
+  await t.page.reload();
+  await t.page.getByText(SECRET).first().waitFor();
+  await t.tap(`احذف ${SECRET}`);
+  await t.page.getByText(SECRET).first().waitFor({ state: 'detached' });
+  await t.to('help');
+  await t.tap('خذني إلى الأدوات مباشرة');
+  await t.page.getByRole('button', { name: /تذكير/ }).click();
+  await t.tap('أريد دعاءً للصبر');
+  await t.page.getByRole('heading', { name: 'ادعُ الله' }).waitFor();
+  await t.shot('help-dua');
+  clean(t);
   await t.context.close();
 });
 

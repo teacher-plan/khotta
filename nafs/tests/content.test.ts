@@ -1,6 +1,8 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { FEELINGS, HELPED, SITUATIONS } from '../src/content/help.ts';
+import adhkar from '../src/content/adhkar.json';
+import { adhkarOf, DUA_TOPICS, duaOfDay, duasIn } from '../src/content/adhkar.ts';
 import data from '../src/content/library.json';
 import { REMINDERS, TOPICS, visibleReminders } from '../src/content/library.ts';
 import { PHASES, PROGRAM } from '../src/content/program.ts';
@@ -38,6 +40,37 @@ describe('المكتبة', () => {
     expect(visibleReminders(REMINDERS.map((r) => r.id), ['hope'])).toEqual([]);
     expect(visibleReminders(['zumar-53'], ['hope']).map((r) => r.id)).not.toContain('zumar-53');
     for (const r of REMINDERS) expect(TOPICS.map(([t]) => t)).toContain(r.topic);
+  });
+});
+
+describe('الأذكار والأدعية', () => {
+  it.skipIf(!existsSync(TANZIL))('كل آية من نصّ تنزيل', () => {
+    const quran = new Map([...readFileSync(TANZIL, 'utf8').matchAll(/^(?:export const QURAN_TEXT = `)?(\d+\|\d+)\|(.+)$/gm)].map((m) => [m[1]!, m[2]!]));
+    const verses = adhkar.items.filter((i) => i.kind === 'quran');
+    expect(verses.length).toBeGreaterThan(15);
+    for (const v of verses) {
+      const full = v.ayat!.map((a) => quran.get(`${v.surah}|${a}`)!).join(' ۝ ');
+      // المقتطف يمتدّ إلى آخر الآية، ولا يختلف إلا بشدّة وصلٍ في أوله
+      const start = full.length - v.text.length;
+      expect(full.endsWith(v.text) || (full[start - 1] === v.text[0] && full[start] === '\u0651' && full.endsWith(v.text.slice(1))), v.id).toBe(true);
+    }
+  });
+  it('لكل نصّ مصدر ودرجة وعدد، ولا تكرار', () => {
+    expect(new Set(adhkar.items.map((i) => i.id)).size).toBe(adhkar.items.length);
+    for (const i of adhkar.items) {
+      expect(i.source).toMatch(/^https:\/\/(tanzil\.net|hadeethenc\.com|sunnah\.com)/);
+      expect(i.reference, i.id).toMatch(i.kind === 'quran' ? /^سورة .+: [٠-٩–]+$/ : /(رواه|متفق عليه).*(صحيح|حسن|حسّنه الألباني)$/);
+      expect(i.text, i.id).not.toMatch(/[«»"{}\-]|\s\s|\s[ً-ْ]/);
+      expect(i.times).toBeGreaterThan(0);
+    }
+    for (const k of ['morning', 'evening'] as const) expect(adhkarOf(k).length).toBeGreaterThan(10);
+    for (const [t] of DUA_TOPICS) expect(duasIn(t).length).toBeGreaterThan(3);
+    expect(adhkarOf('morning').some((d) => /أمسى الملك|هذه الليلة/.test(d.text))).toBe(false);
+  });
+  it('دعاء اليوم ثابت في يومه، ويتغيّر في الغد', () => {
+    expect(duaOfDay('2030-01-05')).toEqual(duaOfDay('2030-01-05'));
+    expect(duaOfDay('2030-01-05').dhikr.id).not.toBe(duaOfDay('2030-01-06').dhikr.id);
+    expect(duaOfDay('2030-01-05').plain).not.toBe(duaOfDay('2030-01-06').plain);
   });
 });
 

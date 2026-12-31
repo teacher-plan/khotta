@@ -8,7 +8,9 @@ import { go } from '../app/route.ts';
 import { Breath } from '../components/Breath.tsx';
 import { ReminderText } from '../components/ReminderText.tsx';
 import { ACTIVITIES, FEELINGS, SENSES, SITUATIONS, situationOf, TOOL_LABELS, WAVE } from '../content/help.ts';
+import { duasIn } from '../content/adhkar.ts';
 import { visibleReminders } from '../content/library.ts';
+import { DhikrText } from '../components/DhikrText.tsx';
 import { newId, REASON_ID } from '../data/ids.ts';
 import type { Situation, Tables, Tool } from '../data/schema.ts';
 import { loadContact } from '../lib/contact.ts';
@@ -273,11 +275,24 @@ function ReminderTool({ topics, hidden, back }: { topics: string[] | undefined; 
   const [list] = useState(() => visibleReminders(hidden, topics));
   const [i, setI] = useState(() => Math.floor(Math.random() * Math.max(1, list.length)));
   const item = list[i % Math.max(1, list.length)];
+  const duas = duasIn('patience');
+  const [dua, setDua] = useState<number | null>(null);
+  if (dua !== null)
+    return (
+      <Stage key="dua" title="ادعُ الله">
+        <div aria-live="polite" className="mt-6"><DhikrText item={duas[dua % duas.length]!} /></div>
+        <Actions>
+          <Big onClick={() => setDua(dua + 1)}>دعاء آخر</Big>
+          {back}
+        </Actions>
+      </Stage>
+    );
   return (
     <Stage title="تذكير">
       <div aria-live="polite" className="mt-6">{item ? <ReminderText item={item} /> : <Lead>أخفيت كل التذكيرات. يمكنك إظهارها من الإعدادات.</Lead>}</div>
       <Actions>
         {list.length > 1 && <Big onClick={() => setI(i + 1)}>تذكير آخر</Big>}
+        <Option onClick={() => setDua(0)}>أريد دعاءً للصبر</Option>
         {back}
       </Actions>
     </Stage>

@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { openDisk } from '../src/data/idb.ts';
-import { checkinId, newId, newProgramId, programDayId, REASON_ID, SETTINGS_ID } from '../src/data/ids.ts';
+import { checkinId, newId, newProgramId, programDayId, REASON_ID, SETTINGS_ID, worshipId } from '../src/data/ids.ts';
 import { DEFAULT_SETTINGS, type Tables } from '../src/data/schema.ts';
 import { Store } from '../src/data/store.ts';
 import { syncOnce, type Remote } from '../src/data/sync.ts';
@@ -67,12 +67,14 @@ describe('المزامنة', () => {
     await phone.put('activities', newId(), { title: 'مشي', weekday: 5, part: 'evening' });
     await phone.put('plan', REASON_ID, { when: null, text: 'سبب وهمي' });
     await phone.put('plan', newId(), { when: 'سهرت', text: 'أنام' });
+    await phone.put('worship', worshipId('2030-01-05', 'fajr'), { day: '2030-01-05', item: 'fajr', how: 'group' });
+    await phone.put('duas', newId(), { text: 'دعاء وهمي' });
     await phone.put('weekly_reviews', newId(), { week_start: '2030-01-06', went_well: null, was_hard: null, next_focus: 'x' });
     await syncOnce(phone, remote);
     await syncOnce(tablet, remote);
     expect(phone.rawAll().filter((r) => r.dirty)).toEqual([]);
     expect(JSON.parse(tablet.export()).tables).toEqual(expect.objectContaining({ checkins: [{ id: ID, ...checkin({ helped: ['walk'] }) }] }));
-    expect(tablet.rawAll()).toHaveLength(11);
+    expect(tablet.rawAll()).toHaveLength(13);
     // مزامنة ثانية لا تغيّر شيئًا
     const v = tablet.export(new Date(0));
     await syncOnce(tablet, remote);
@@ -170,5 +172,21 @@ describe('المزامنة', () => {
     expect(await syncOnce(tablet, remote)).toBe(0);
     await syncOnce(phone, remote);
     expect(phone.get('settings', SETTINGS_ID)?.delay_minutes).toBe(20);
+  });
+  it('بعد إضافة جدول يُقرأ كل شيء من جديد، فلا يضيع ما تجاهلته النسخة السابقة', async () => {
+    globalThis.indexedDB = new IDBFactory();
+    const disk = await openDisk();
+    await disk.write([], [], 7);
+    expect(await disk.getCursor()).toBe(7);
+    const db = await new Promise<IDBDatabase>((ok) => {
+      const r = indexedDB.open('nafs');
+      r.onsuccess = () => ok(r.result);
+    });
+    await new Promise<void>((ok) => {
+      const tx = db.transaction('meta', 'readwrite');
+      tx.objectStore('meta').put(11, 'tables');
+      tx.oncomplete = () => ok();
+    });
+    expect(await disk.getCursor()).toBe(0);
   });
 });

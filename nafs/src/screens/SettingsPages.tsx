@@ -130,7 +130,7 @@ export function Account() {
 }
 
 const NAMES: Partial<Record<Rec['table'], string>> = {
-  checkins: 'متابعة', program_days: 'خطوة في البرنامج', weekly_reviews: 'مراجعة أسبوع', goals: 'هدف', activities: 'نشاط', moments: 'موقف', plan: 'خطتي',
+  checkins: 'متابعة', program_days: 'خطوة في البرنامج', weekly_reviews: 'مراجعة أسبوع', goals: 'هدف', activities: 'نشاط', moments: 'موقف', plan: 'خطتي', duas: 'دعاء',
 };
 /** يعرض ما اختلف بين النسختين بنصّه، ليختار المستخدم وهو يرى. */
 function describe(r: Rec, data: object): string {

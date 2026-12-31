@@ -6,6 +6,7 @@ import { checkinId } from '../data/ids.ts';
 import { PROGRAM } from '../content/program.ts';
 import { MOODS, STRESS } from './Checkin.tsx';
 import type { Preferences } from '../lib/preferences.ts';
+import { prayersOn } from '../lib/worship.ts';
 import { programState } from '../lib/program.ts';
 import { digits } from '../lib/days.ts';
 import { arabicDate, greetingAt } from '../lib/scene.ts';
@@ -21,6 +22,7 @@ export function Today({ now, today, prefs, onChange }: Props) {
   const store = useStore();
   const morning = store.get('checkins', checkinId(today, 'morning'));
   const evening = store.get('checkins', checkinId(today, 'evening'));
+  const prayers = prayersOn(store.list('worship'), today);
   const late = now.getHours() >= 16 || now.getHours() < 4;
 
   const rows = [
@@ -48,6 +50,8 @@ export function Today({ now, today, prefs, onChange }: Props) {
         <ul className="mt-5 divide-y divide-on-ridge/20">
           <TaskRow today={today} />
           {late ? rows.reverse() : rows}
+          <RowLink to="worship" title="صلاتي وأذكاري" detail={prayers ? `سجّلت ${digits(prayers)} من ${digits(5)} صلوات` : 'الصلوات، وأذكار الصباح والمساء'} />
+          <RowLink to="worship/duas" title="دعاء اليوم" detail="للصبر والعون" />
           <RowLink to="moment" title="سجّل موقفًا" detail="إن أردت أن تفهمه لاحقًا" />
         </ul>
         <Summary today={today} open={prefs.showSummary} onToggle={() => onChange({ showSummary: !prefs.showSummary })} />

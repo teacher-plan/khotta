@@ -77,8 +77,8 @@ function merge(local: Rec | undefined, table: TableName, row: RemoteRow): Rec | 
   if (local.rev === row.rev) return null;
   // حُذف هنا وعُدّل هناك: التعديل أحدث، فيعود ولا يضيع
   if (!local.dirty || local.deleted || same(local.data, row.data)) return clean;
-  // الإعدادات ليست سجلات: آخر اختيار على هذا الجهاز يكفي
-  if (table === 'settings') return { ...local, rev: row.rev };
+  // الإعدادات وعلامات الصلاة ليست نصوصًا تضيع: آخر اختيار على هذا الجهاز يكفي
+  if (table === 'settings' || table === 'worship') return { ...local, rev: row.rev };
   return { ...local, conflict: { data: row.data, rev: row.rev } };
 }
 

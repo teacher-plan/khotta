@@ -1,4 +1,6 @@
 /** غلاف صغير لـ IndexedDB: مخزن للسجلات ومخزن لمؤشّر المزامنة. */
+import { TABLES } from './schema.ts';
+
 const NAME = 'nafs';
 
 const wait = <T>(r: IDBRequest<T>) =>
@@ -36,8 +38,12 @@ export async function openDisk(): Promise<Disk> {
 
   return {
     all: () => wait(db.transaction('records').objectStore('records').getAll()),
-    getCursor: async () =>
-      ((await wait(db.transaction('meta').objectStore('meta').get('cursor'))) as number | undefined) ?? 0,
+    getCursor: async () => {
+      const meta = db.transaction('meta').objectStore('meta');
+      const [cursor, tables] = await Promise.all([wait(meta.get('cursor')), wait(meta.get('tables'))]);
+      // النسخة السابقة تجاهلت صفوف الجداول التي لا تعرفها، فنقرأ من البداية بعد إضافة جدول
+      return tables === TABLES.length ? ((cursor as number | undefined) ?? 0) : 0;
+    },
     getVault: async () => (await wait(db.transaction('meta').objectStore('meta').get('vault'))) ?? null,
     setVault: (vault) => commit((tx) => void (vault ? tx.objectStore('meta').put(vault, 'vault') : tx.objectStore('meta').delete('vault'))),
     write: (puts, deletes, cursor) =>
@@ -45,7 +51,10 @@ export async function openDisk(): Promise<Disk> {
         const s = tx.objectStore('records');
         for (const p of puts) s.put(p);
         for (const k of deletes) s.delete(k);
-        if (cursor !== undefined) tx.objectStore('meta').put(cursor, 'cursor');
+        if (cursor !== undefined) {
+          tx.objectStore('meta').put(cursor, 'cursor');
+          tx.objectStore('meta').put(TABLES.length, 'tables');
+        }
       }),
     clear: () =>
       commit((tx) => {

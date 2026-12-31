@@ -4,6 +4,7 @@ import type { Tables } from '../src/data/schema.ts';
 import { Store } from '../src/data/store.ts';
 import { cleanPhone } from '../src/lib/contact.ts';
 import { addDays, isDayKey, logicalDay, weekStart } from '../src/lib/days.ts';
+import { prayersOn, prayerWeek } from '../src/lib/worship.ts';
 import { lastDays, suggestSupport, weekendPattern, weekSummary } from '../src/lib/insights.ts';
 import { programState } from '../src/lib/program.ts';
 import { clock, parseTimer } from '../src/lib/timer.ts';
@@ -49,6 +50,18 @@ describe('المؤشّرات', () => {
     expect(suggestSupport([c(TODAY, { stress: 3 })], [], TODAY)).toBe(false);
     expect(suggestSupport([0, 1, 2].map((n) => c(addDays(TODAY, -n), { stress: 3 })), [], TODAY)).toBe(true);
     expect(suggestSupport([0, 1, 2].map((n) => c(addDays(TODAY, -n - 20), { stress: 3 })), [], TODAY)).toBe(false);
+  });
+});
+
+describe('الصلاة', () => {
+  it('تُحسب من المسجَّل وحده، والأذكار لا تُعدّ صلاة', () => {
+    const marks = [
+      { day: '2030-01-05', item: 'fajr', how: 'group' }, { day: '2030-01-05', item: 'asr', how: 'late' },
+      { day: '2030-01-05', item: 'morning', how: 'done' }, { day: '2029-12-30', item: 'fajr', how: 'group' }, { day: '2029-12-29', item: 'fajr', how: 'group' },
+    ] as const;
+    const w = prayerWeek([...marks], '2030-01-05');
+    expect([w.recorded, w.group, w.days[0], prayersOn([...marks], '2030-01-05')]).toEqual([3, 2, '2029-12-30', 2]);
+    expect(w.rows[0]!.marks).toEqual(['group', null, null, null, null, null, 'group']);
   });
 });
 

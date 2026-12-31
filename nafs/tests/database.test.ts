@@ -8,8 +8,8 @@ beforeAll(async () => {
   db = await freshDb();
 });
 const id = (n: number) => `10000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-// «خطتي» أُضيفت بعد الانتقال إلى خزنة Cloudflare، فلا جدول لها هنا
-const OLD = TABLES.filter((t) => t !== 'plan');
+// أُضيفت بعد الانتقال إلى خزنة Cloudflare، فلا جداول لها هنا
+const OLD = TABLES.filter((t) => !['plan', 'worship', 'duas'].includes(t));
 const EVERY = [...OLD, 'technical_events', 'deletions'];
 
 describe('الوصول', () => {

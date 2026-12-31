@@ -50,6 +50,7 @@ export function Week({ today }: { today: string }) {
       <Trends today={today} weekend={weekend} />
 
       <ul className="mt-8 divide-y divide-line border-y border-line">
+        <RowLink to="worship" title="صلاتي وأذكاري" detail="وآخر سبعة أيام" />
         <RowLink to="week/review" title="مراجعة الأسبوع" detail="ثلاثة أسئلة قصيرة" />
         <RowLink to="week/log" title="تسجيلاتي" detail="للتعديل أو الحذف" />
       </ul>
