@@ -10,6 +10,7 @@ export function useStore() {
   return store;
 }
 export const useCloud = () => useSyncExternalStore(cloud.subscribe, () => cloud.state);
+export const useGate = () => useSyncExternalStore(cloud.subscribe, () => cloud.gate);
 
 export function useSettings() {
   const s = useStore();

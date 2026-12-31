@@ -1,15 +1,13 @@
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
-import type { PGlite } from '@electric-sql/pglite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { openDisk } from '../src/data/idb.ts';
-import { checkinId, newId, newProgramId, programDayId, SETTINGS_ID } from '../src/data/ids.ts';
+import { checkinId, newId, newProgramId, programDayId, REASON_ID, SETTINGS_ID } from '../src/data/ids.ts';
 import { DEFAULT_SETTINGS, type Tables } from '../src/data/schema.ts';
 import { Store } from '../src/data/store.ts';
 import { syncOnce, type Remote } from '../src/data/sync.ts';
-import { as, freshDb, OWNER, remoteOn, STRANGER } from './db.ts';
+import { client } from './vault.ts';
 
-let db: PGlite;
 let remote: Remote;
 let phone: Store;
 let tablet: Store;
@@ -28,11 +26,10 @@ const checkin = (over: Partial<Tables['checkins']> = {}): Tables['checkins'] => 
 const ID = checkinId('2030-01-05', 'morning');
 
 beforeEach(async () => {
-  db = await freshDb();
-  remote = remoteOn(db, OWNER);
+  remote = (await client()).remote;
   phone = await device();
   tablet = await device();
-}, 30_000);
+});
 
 describe('التخزين على الجهاز', () => {
   it('يبقى بعد إعادة الفتح', async () => {
@@ -68,12 +65,14 @@ describe('المزامنة', () => {
     await phone.put('help_sessions', newId(), { day: '2030-01-05', situation: 'seen', tools: ['wave'], minutes: 12, outcome: 'lower' });
     await phone.put('goals', newId(), { title: 'هدف', done: false });
     await phone.put('activities', newId(), { title: 'مشي', weekday: 5, part: 'evening' });
+    await phone.put('plan', REASON_ID, { when: null, text: 'سبب وهمي' });
+    await phone.put('plan', newId(), { when: 'سهرت', text: 'أنام' });
     await phone.put('weekly_reviews', newId(), { week_start: '2030-01-06', went_well: null, was_hard: null, next_focus: 'x' });
     await syncOnce(phone, remote);
     await syncOnce(tablet, remote);
     expect(phone.rawAll().filter((r) => r.dirty)).toEqual([]);
     expect(JSON.parse(tablet.export()).tables).toEqual(expect.objectContaining({ checkins: [{ id: ID, ...checkin({ helped: ['walk'] }) }] }));
-    expect(tablet.rawAll()).toHaveLength(9);
+    expect(tablet.rawAll()).toHaveLength(11);
     // مزامنة ثانية لا تغيّر شيئًا
     const v = tablet.export(new Date(0));
     await syncOnce(tablet, remote);
@@ -88,7 +87,7 @@ describe('المزامنة', () => {
     expect(tablet.get('checkins', ID)?.mood).toBe(5);
     expect(tablet.raw('checkins', ID)?.conflict?.data.mood).toBe(2);
     await syncOnce(tablet, remote);
-    expect((await as(db, OWNER, 'select mood from public.checkins'))[0]).toEqual({ mood: 2 });
+    expect((await remote.get('checkins', ID))?.data).toMatchObject({ mood: 2 });
     await tablet.resolve('checkins', ID, 'mine');
     await syncOnce(tablet, remote);
     await syncOnce(phone, remote);
@@ -171,12 +170,5 @@ describe('المزامنة', () => {
     expect(await syncOnce(tablet, remote)).toBe(0);
     await syncOnce(phone, remote);
     expect(phone.get('settings', SETTINGS_ID)?.delay_minutes).toBe(20);
-  });
-  it('حساب غير المالك لا يرفع ولا يسحب شيئًا', async () => {
-    await phone.put('checkins', ID, checkin());
-    await syncOnce(phone, remote);
-    await tablet.put('goals', newId(), { title: 'أ', done: false });
-    await expect(syncOnce(tablet, remoteOn(db, STRANGER))).rejects.toThrow('row-level security');
-    expect(tablet.get('checkins', ID)).toBeUndefined();
   });
 });

@@ -10,6 +10,8 @@ const wait = <T>(r: IDBRequest<T>) =>
 export interface Disk {
   all(): Promise<unknown[]>;
   getCursor(): Promise<number>;
+  getVault(): Promise<unknown>;
+  setVault(vault: object | null): Promise<void>;
   write(puts: { key: string }[], deletes: string[], cursor?: number): Promise<void>;
   clear(): Promise<void>;
 }
@@ -36,6 +38,8 @@ export async function openDisk(): Promise<Disk> {
     all: () => wait(db.transaction('records').objectStore('records').getAll()),
     getCursor: async () =>
       ((await wait(db.transaction('meta').objectStore('meta').get('cursor'))) as number | undefined) ?? 0,
+    getVault: async () => (await wait(db.transaction('meta').objectStore('meta').get('vault'))) ?? null,
+    setVault: (vault) => commit((tx) => void (vault ? tx.objectStore('meta').put(vault, 'vault') : tx.objectStore('meta').delete('vault'))),
     write: (puts, deletes, cursor) =>
       commit((tx) => {
         const s = tx.objectStore('records');

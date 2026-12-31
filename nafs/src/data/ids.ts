@@ -10,6 +10,7 @@ const fixed = (day: string, type: number, n = 0) =>
   `${day.replaceAll('-', '')}-${String(type).padStart(4, '0')}-8000-8000-${String(n).padStart(12, '0')}`;
 
 export const SETTINGS_ID = fixed('00000000', 1);
+export const REASON_ID = fixed('00000000', 4);
 export const checkinId = (day: string, kind: CheckinKind) => fixed(day, 2, kind === 'morning' ? 1 : 2);
 export const reviewId = (weekStart: string) => fixed(weekStart, 3);
 

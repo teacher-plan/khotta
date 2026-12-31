@@ -52,6 +52,8 @@ export interface Tables {
   };
   goals: { title: string; done: boolean };
   activities: { title: string; weekday: number; part: DayPart };
+  /** «خطتي»: سبب واحد (when فارغ)، وجمل «إذا… فسوف…». */
+  plan: { when: string | null; text: string };
   weekly_reviews: {
     week_start: string;
     went_well: string | null;
@@ -65,7 +67,7 @@ export type TableName = keyof Tables;
 /** بترتيب الإدخال: الأصل قبل ما يعتمد عليه. والحذف بعكسه. */
 export const TABLES = [
   'settings', 'checkins', 'moments', 'help_sessions', 'programs',
-  'program_days', 'goals', 'activities', 'weekly_reviews',
+  'program_days', 'goals', 'activities', 'plan', 'weekly_reviews',
 ] as const satisfies readonly TableName[];
 
 export const ALL_TOOLS: Tool[] = ['breath', 'senses', 'wave', 'activity', 'contact', 'reminder'];
@@ -78,4 +80,4 @@ export const DEFAULT_SETTINGS: Tables['settings'] = {
   help_tools: ALL_TOOLS,
 };
 
-export const LIMITS = { note: 500, intention: 200, next_step: 200, goal: 120, activity: 80, review: 300 } as const;
+export const LIMITS = { note: 500, intention: 200, next_step: 200, goal: 120, activity: 80, review: 300, reason: 200, plan: 120 } as const;

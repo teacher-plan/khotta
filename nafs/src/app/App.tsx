@@ -6,14 +6,17 @@ import { loadPreferences, savePreferences, type Preferences } from '../lib/prefe
 import { isDayKey, logicalDay } from '../lib/days.ts';
 import { resolveScene } from '../lib/scene.ts';
 import { CheckinForm } from '../screens/Checkin.tsx';
+import { Gate } from '../screens/Gate.tsx';
 import { Help } from '../screens/Help.tsx';
 import { Lapse, Situation } from '../screens/Moment.tsx';
+import { Plan } from '../screens/Plan.tsx';
 import { Program, ProgramDayPage } from '../screens/Program.tsx';
 import { Settings } from '../screens/Settings.tsx';
 import { Account, Conflicts, HelpSettings, ReminderSettings } from '../screens/SettingsPages.tsx';
 import { Support } from '../screens/Support.tsx';
 import { Today } from '../screens/Today.tsx';
 import { Activities, Log, Review, Week } from '../screens/Week.tsx';
+import { useGate } from './hooks.ts';
 import { useRoute } from './route.ts';
 import { useNow } from './useNow.ts';
 
@@ -26,8 +29,11 @@ export function App() {
   const today = logicalDay(now);
   const sw = useRegisterSW();
   const covered = useCovered();
+  const gate = useGate();
+  // المساعدة لا تنتظر الرمز أبدًا
+  const gated = gate !== 'open' && route[0] !== 'help';
   const path = route.join('/');
-  const onSky = path === 'today' || route[0] === 'help';
+  const onSky = gated || path === 'today' || route[0] === 'help';
 
   useLayoutEffect(() => {
     const root = document.documentElement;
@@ -46,10 +52,12 @@ export function App() {
 
   const [a, b, c] = route;
   const screen = () => {
+    if (gated) return <Gate gate={gate} />;
     if (a === 'help') return <Help now={now} today={today} />;
     if (a === 'support') return <Support />;
     if (a === 'checkin' && (b === 'morning' || b === 'evening'))
       return <CheckinForm kind={b} day={isDayKey(c) && c <= today ? c : today} today={today} />;
+    if (a === 'plan') return <Plan />;
     if (a === 'moment') return <Situation today={today} />;
     if (a === 'lapse') return <Lapse today={today} />;
     if (a === 'program') {
@@ -83,11 +91,11 @@ export function App() {
   return (
     <div className="flex h-dvh flex-col">
       {/* المفتاح يعيد بناء الشاشة، فيبدأ التمرير من أعلاها */}
-      <div key={path} className="contents">
+      <div key={gated ? 'gate' : path} className="contents">
         {screen()}
       </div>
       <Notice />
-      {a !== 'help' && <TabBar active={a!} />}
+      {a !== 'help' && !gated && <TabBar active={a!} />}
       {covered && <div className="fixed inset-0 z-50 bg-linear-to-b from-sky to-horizon" data-testid="cover" />}
     </div>
   );

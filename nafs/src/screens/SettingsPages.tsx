@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { say, useCloud, useSettings, useStore } from '../app/hooks.ts';
+import { go } from '../app/route.ts';
 import { ReminderText } from '../components/ReminderText.tsx';
-import { Button, Page, PickMany, Switch, TextInput } from '../components/ui.tsx';
+import { Button, ConfirmButton, Page, PickMany, Switch, TextInput } from '../components/ui.tsx';
 import { TOOL_LABELS } from '../content/help.ts';
 import { REMINDERS, TOPICS } from '../content/library.ts';
 import { WEEKDAYS } from '../content/week.ts';
@@ -10,6 +11,7 @@ import { ALL_TOOLS } from '../data/schema.ts';
 import type { Rec } from '../data/store.ts';
 import { cleanPhone, loadContact, saveContact } from '../lib/contact.ts';
 import { digits } from '../lib/days.ts';
+import { ACCOUNT, weakCode } from './Gate.tsx';
 import { Choice } from './Settings.tsx';
 
 export function HelpSettings() {
@@ -80,47 +82,55 @@ export function ReminderSettings() {
 
 export function Account() {
   const state = useCloud();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const signIn = async () => {
+  const change = async () => {
+    const weak = weakCode(code);
+    if (weak) return setError(weak);
     setBusy(true);
-    const r = await cloud.signIn(email.trim(), password);
+    const ok = await cloud.changeCode(code);
     setBusy(false);
-    setPassword('');
-    setError(r === 'wrong' ? 'البريد أو كلمة المرور غير صحيحة.' : r === 'unreachable' ? 'تعذّر الاتصال. أعد المحاولة بعد قليل.' : '');
+    setError(ok ? '' : 'تعذّر تغيير الرمز. تأكّد من الاتصال ثم أعد المحاولة.');
+    if (!ok) return;
+    setCode('');
+    say('تغيّر رمزك');
   };
+  if (!cloud.linked)
+    return (
+      <Page title="الرمز والمزامنة" back="settings">
+        <p className="mt-3">تعذّر الوصول إلى التخزين المشترك، فكل شيء على هذا الجهاز وحده. حين يعود الاتصال يُطلب منك الرمز وتكتمل المزامنة.</p>
+      </Page>
+    );
   return (
-    <Page title="المزامنة" back="settings">
-      {state === 'off' ? (
-        <p className="mt-3">لم تُربط قاعدة بيانات بعد. التطبيق يعمل كاملًا على هذا الجهاز، لكن فقدان الهاتف أو حذف التطبيق يعني فقدان التسجيلات. صدّر نسخة من الإعدادات بين وقت وآخر.</p>
-      ) : state === 'signed-out' ? (
-        <>
-          <p className="mt-3 text-soft">حساب واحد هو حسابك، ولا يمكن إنشاء غيره من هنا.</p>
-          <form onSubmit={(e) => { e.preventDefault(); if (!busy) void signIn(); }}>
-            <TextInput label="البريد" type="email" ltr autoComplete="username" value={email} onChange={setEmail} />
-            <TextInput label="كلمة المرور" type="password" ltr autoComplete="current-password" value={password} onChange={setPassword} />
-            {error && <p role="alert" className="mt-4">{error}</p>}
-            <button type="submit" disabled={busy} className="mt-6 min-h-14 w-full rounded-full bg-ridge text-lg font-semibold text-on-ridge">{busy ? 'لحظة' : 'سجّل الدخول'}</button>
-          </form>
-        </>
-      ) : (
-        <>
-          <p className="mt-3">{{ syncing: 'تجري المزامنة الآن.', synced: 'كل شيء متزامن.', offline: 'لا يوجد اتصال. تسجيلاتك محفوظة على الجهاز.', failed: 'تعذّرت المزامنة. تسجيلاتك محفوظة على الجهاز.' }[state]}</p>
-          <div className="mt-6 flex flex-col items-center gap-3">
-            <Button kind="plain" onClick={() => void cloud.sync()}>زامن الآن</Button>
-            <Button kind="quiet" onClick={() => void cloud.signOut()}>سجّل الخروج</Button>
-            <p className="text-soft">الخروج يوقف المزامنة، وتبقى نسخة الجهاز كما هي.</p>
-          </div>
-        </>
-      )}
+    <Page title="الرمز والمزامنة" back="settings">
+      <p className="mt-3" role="status">{{ off: 'لم تبدأ المزامنة بعد.', syncing: 'تجري المزامنة الآن.', synced: 'كل شيء متزامن.', offline: 'لا يوجد اتصال. تسجيلاتك محفوظة على الجهاز.', failed: 'تعذّرت المزامنة. تسجيلاتك محفوظة على الجهاز.' }[state]}</p>
+      <p className="mt-2 text-soft">لتفتح بياناتك على جهاز آخر، افتح الرابط نفسه عليه وأدخل رمزك.</p>
+      <div className="mt-6 flex flex-col gap-3">
+        <Button kind="plain" onClick={() => void cloud.sync()}>زامن الآن</Button>
+        <Button kind="plain" onClick={() => cloud.lock()}>اقفل الآن</Button>
+      </div>
+      <form className="mt-10" onSubmit={(e) => { e.preventDefault(); if (!busy) void change(); }}>
+        <h2 className="font-display text-2xl">غيّر الرمز</h2>
+        <p className="text-soft">تُطلب إعادة الدخول بالرمز الجديد على أجهزتك الأخرى.</p>
+        <input type="text" name="username" autoComplete="username" value={ACCOUNT} readOnly hidden />
+        <TextInput label="الرمز الجديد" type="password" ltr autoComplete="new-password" value={code} max={100} onChange={setCode} />
+        {error && <p role="alert" className="mt-3">{error}</p>}
+        <button type="submit" disabled={busy} className="mt-5 min-h-14 w-full rounded-full bg-ridge text-lg font-semibold text-on-ridge">{busy ? 'لحظة' : 'غيّر الرمز'}</button>
+      </form>
+      <div className="mt-10 flex flex-col items-center">
+        <ConfirmButton
+          label="اخرج من هذا الجهاز" yes="نعم، اخرج"
+          confirm="تُمسح نسخة هذا الجهاز، وتبقى بياناتك في التخزين المشترك وعلى أجهزتك الأخرى. هل تريد ذلك؟"
+          onConfirm={() => void cloud.leave().then((ok) => (ok ? go('today') : say('بقي ما لم يُزامَن، فلم يُمسح شيء')))}
+        />
+      </div>
     </Page>
   );
 }
 
 const NAMES: Partial<Record<Rec['table'], string>> = {
-  checkins: 'متابعة', program_days: 'خطوة في البرنامج', weekly_reviews: 'مراجعة أسبوع', goals: 'هدف', activities: 'نشاط', moments: 'موقف',
+  checkins: 'متابعة', program_days: 'خطوة في البرنامج', weekly_reviews: 'مراجعة أسبوع', goals: 'هدف', activities: 'نشاط', moments: 'موقف', plan: 'خطتي',
 };
 /** يعرض ما اختلف بين النسختين بنصّه، ليختار المستخدم وهو يرى. */
 function describe(r: Rec, data: object): string {
@@ -135,7 +145,6 @@ export function Conflicts() {
   const list = store.rawAll().filter((r) => r.conflict);
   const pick = (r: Rec, keep: 'mine' | 'theirs') => {
     void store.resolve(r.table, r.id, keep);
-    cloud.log('conflict_resolved');
   };
   return (
     <Page title="نسختان مختلفتان" back="settings">

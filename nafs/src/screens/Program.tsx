@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { saySaved, useDraft, useSettings, useStore } from '../app/hooks.ts';
 import { go } from '../app/route.ts';
 import { ReminderText } from '../components/ReminderText.tsx';
-import { Button, ConfirmButton, Page, TextArea, TextInput } from '../components/ui.tsx';
+import { Button, ConfirmButton, Page, TextArea, TextInput, RowLink } from '../components/ui.tsx';
 import { REMINDERS } from '../content/library.ts';
 import { PHASES, phaseOf, PROGRAM } from '../content/program.ts';
 import { newId, newProgramId, programDayId } from '../data/ids.ts';
@@ -32,6 +32,10 @@ export function Program({ today }: { today: string }) {
           مررت بالخطوات الثلاثين، وأكملت منها {digits(p.done)}. هذه ليست نهاية الطريق ولا ضمانًا، لكن معك الآن أدوات تعرفها. ارجع إلى أي خطوة متى احتجت.
         </p>
       )}
+
+      <ul className="mt-6 border-y border-line">
+        <RowLink to="plan" title="خطتي" detail="سببك، وما ستفعله حين يصعب الأمر" />
+      </ul>
 
       {PHASES.map((phase) => (
         <section key={phase.from} className="mt-9">

@@ -53,7 +53,7 @@ const jobs = [];
 const check = (name, run) => jobs.push([name, run]);
 const clean = (t) => assert.deepEqual(t.problems, []);
 
-const ROUTES = ['today', 'checkin/morning', 'checkin/evening', 'moment', 'lapse', 'program', 'program/9', 'week', 'week/activities', 'week/review', 'week/log', 'help', 'support', 'settings', 'settings/help', 'settings/reminders', 'settings/account', 'settings/conflicts'];
+const ROUTES = ['today', 'checkin/morning', 'checkin/evening', 'moment', 'lapse', 'program', 'program/9', 'plan', 'week', 'week/activities', 'week/review', 'week/log', 'help', 'support', 'settings', 'settings/help', 'settings/reminders', 'settings/account', 'settings/conflicts'];
 
 for (const [name, width, height, large] of [['SE1', 320, 568, true], ['SE3', 375, 667, false], ['15', 393, 852, false], ['ProMax', 440, 956, true], ['landscape', 852, 393, false]])
   check(`المقاس ${name} ${width}×${height}${large ? ' بالخط الكبير' : ''}: كل الشاشات`, async () => {
@@ -344,6 +344,7 @@ check('التخصيص: المدة والأدوات والشخص الموثوق �
   await t.page.getByRole('switch').first().click();
   await new Promise((r) => setTimeout(r, 200)); // كتابة الجهاز لا متزامنة
   await t.page.reload();
+  await t.page.getByRole('switch').first().waitFor();
   assert.equal(await t.page.getByRole('switch').count(), 1);
   await t.to('help');
   await t.tap('أغلقته');

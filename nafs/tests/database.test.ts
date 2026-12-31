@@ -8,7 +8,9 @@ beforeAll(async () => {
   db = await freshDb();
 });
 const id = (n: number) => `10000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-const EVERY = [...TABLES, 'technical_events', 'deletions'];
+// «خطتي» أُضيفت بعد الانتقال إلى خزنة Cloudflare، فلا جدول لها هنا
+const OLD = TABLES.filter((t) => t !== 'plan');
+const EVERY = [...OLD, 'technical_events', 'deletions'];
 
 describe('الوصول', () => {
   it('RLS مفعّل على كل جدول في public وprivate', async () => {
@@ -92,7 +94,7 @@ describe('القيود', () => {
 describe('الحذف', () => {
   it('حذف كل البيانات يفرّغ الجداول، وحذف الحساب لا يترك أثرًا', async () => {
     await as(db, OWNER, `select public.delete_my_data()`);
-    for (const t of TABLES) expect(await as(db, OWNER, `select * from public.${t}`), t).toEqual([]);
+    for (const t of OLD) expect(await as(db, OWNER, `select * from public.${t}`), t).toEqual([]);
     await as(db, OWNER, `insert into public.goals (id, title) values ($1, 'أ')`, [id(40)]);
     await db.query(`delete from auth.users where id = $1`, [OWNER]);
     for (const t of EVERY) expect((await db.query(`select * from public.${t}`)).rows, t).toEqual([]);

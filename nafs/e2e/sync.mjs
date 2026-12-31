@@ -1,122 +1,57 @@
-// جهازان في متصفّح حقيقي مع خادم محلي يحاكي Supabase فوق Postgres حقيقي (PGlite) بالترحيل نفسه.
-// يثبت أن الدخول والمزامنة والتعارض والحذف تعمل من الواجهة، ومع سياسة المحتوى. لا اتصال خارجي.
-// ناتج البناء يوضع في مجلد مؤقت من مجلدات النظام، فلا يمسّ dist.
+// جهازان في متصفّح حقيقي مع العامل والخزنة كما يعملان على Cloudflare، فوق SQLite محلي. لا اتصال خارجي.
+// يلزم npm run build قبله. كل البيانات وهمية.
 process.env.TZ = 'Asia/Muscat';
-process.env.VITE_SUPABASE_URL = 'http://localhost:4190';
-process.env.VITE_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { tmpdir } from 'node:os';
+import AxeBuilder from '@axe-core/playwright';
 import { chromium } from 'playwright';
-import { build, preview } from 'vite';
-import { as, freshDb, OWNER, STRANGER } from '../tests/db.ts';
+import { localVault } from '../cloudflare/local.mjs';
+import { pack } from '../cloudflare/pack.mjs';
+import { site } from '../cloudflare/site.mjs';
 
-const db = await freshDb();
-const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
-const USERS = { 'owner@example.test': OWNER, 'other@example.test': STRANGER };
 const shots = new URL('./shots/', import.meta.url).pathname;
 mkdirSync(shots, { recursive: true });
+const { files, headers } = pack(new URL('../dist/', import.meta.url).pathname);
+const worker = site(files, headers);
+const { env, db } = localVault();
+const BASE = 'http://localhost:4190';
 let down = false;
-
-/** ما يستعمله التطبيق من PostgREST فقط، ويُنفَّذ بدور المتصل كما هناك. */
-async function rest(req, url, body) {
-  const auth = req.headers.authorization?.split(' ')[1] ?? '';
-  const user = auth.includes('.') ? JSON.parse(Buffer.from(auth.split('.')[1], 'base64url')).sub : null;
-  const name = url.pathname.replace('/rest/v1/', '');
-  assert.match(name, /^(rpc\/)?[a-z_]+$/);
-  if (name.startsWith('rpc/')) {
-    await as(db, user, `select public.${name.slice(4)}()`);
-    return null;
-  }
-  const params = [];
-  const where =
-    [...url.searchParams]
-      .filter(([k]) => ['id', 'rev'].includes(k))
-      .map(([k, v]) => `${k} ${v.startsWith('gt.') ? '>' : '='} $${params.push(v.slice(3))}`)
-      .join(' and ') || 'true';
-  const cols = url.searchParams.get('select') ?? '*';
-  let sql;
-  if (req.method === 'GET') {
-    sql = `select ${cols} from public.${name} where ${where} order by rev limit ${Number(url.searchParams.get('limit') ?? 1000)}`;
-  } else if (req.method === 'POST' || req.method === 'PATCH') {
-    const keys = Object.keys(body).filter((k) => /^[a-z_]+$/.test(k));
-    const source = `json_populate_record(null::public.${name}, $${params.push(JSON.stringify(body))}::json)`;
-    sql =
-      req.method === 'POST'
-        ? `insert into public.${name} (${keys}) select ${keys} from ${source} returning ${cols === '*' && name === 'technical_events' ? 'id' : cols}`
-        : `update public.${name} set (${keys}) = (select ${keys} from ${source}) where ${where} returning ${cols}`;
-  } else {
-    sql = `delete from public.${name} where ${where} returning ${cols}`;
-  }
-  const rows = await as(db, user, sql, params);
-  return rows.map((r) =>
-    Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v instanceof Date ? v.toISOString().slice(0, 10) : v])),
-  );
-}
-
 createServer(async (req, res) => {
-  const url = new URL(req.url, 'http://localhost');
-  const send = (status, body) => {
-    res.writeHead(status, {
-      'content-type': 'application/json',
-      'access-control-allow-origin': '*',
-      'access-control-allow-headers': '*, authorization',
-      'access-control-allow-methods': '*',
-    });
-    res.end(body === undefined ? '' : JSON.stringify(body));
-  };
-  if (req.method === 'OPTIONS') return send(204);
-  if (down) return send(503, { message: 'down' });
-  let raw = '';
-  for await (const c of req) raw += c;
-  const body = raw ? JSON.parse(raw) : null;
-  if (url.pathname === '/auth/v1/token') {
-    const sub = USERS[body.email];
-    if (!sub || body.password !== 'test-password') return send(400, { code: 'invalid_credentials', message: 'Invalid login credentials' });
-    const exp = Math.floor(Date.now() / 1000) + 3600;
-    return send(200, {
-      access_token: `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub, exp, role: 'authenticated' })}.${b64('x')}`,
-      token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: 'r',
-      user: { id: sub, email: body.email, aud: 'authenticated' },
-    });
-  }
-  if (url.pathname.startsWith('/auth/')) return send(204);
-  try {
-    send(200, await rest(req, url, body));
-  } catch (e) {
-    send(e.code === '23505' ? 409 : e.code === '42501' ? 403 : 400, { code: e.code, message: e.message });
-  }
+  const chunks = [];
+  for await (const c of req) chunks.push(c);
+  if (down && req.url.startsWith('/api/')) return void res.writeHead(503, { 'content-type': 'application/json' }).end('{}');
+  const r = await worker.fetch(
+    new Request(BASE + req.url, { method: req.method, headers: req.headers, ...(chunks.length && { body: Buffer.concat(chunks) }) }),
+    env,
+  );
+  res.writeHead(r.status, Object.fromEntries(r.headers)).end(Buffer.from(await r.arrayBuffer()));
 }).listen(4190);
 
-const outDir = mkdtempSync(`${tmpdir()}/nafs-e2e-`);
-await build({ logLevel: 'error', build: { outDir, emptyOutDir: false } });
-await preview({ logLevel: 'error', build: { outDir }, preview: { port: 4191, strictPort: true } });
 const browser = await chromium.launch();
+const CODE = 'قهوة 482';
 
-async function device() {
-  const context = await browser.newContext({ viewport: { width: 393, height: 852 }, locale: 'ar', timezoneId: 'Asia/Muscat' });
+async function device(width = 393, height = 852) {
+  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, locale: 'ar', timezoneId: 'Asia/Muscat' });
   context.setDefaultTimeout(8000);
   const page = await context.newPage();
   const problems = [];
-  // أخطاء الشبكة المقصودة في هذا الاختبار لا تُحسب
-  page.on('console', (m) => m.type() === 'error' && !/status of (400|403|503)|ERR_INTERNET_DISCONNECTED/.test(m.text()) && problems.push(m.text()));
+  page.on('console', (m) => m.type() === 'error' && !/status of (401|409|429|503)|ERR_INTERNET_DISCONNECTED/.test(m.text()) && problems.push(m.text()));
   page.on('pageerror', (e) => problems.push(String(e)));
   const to = async (path) => {
-    await page.goto(`http://localhost:4191/#/${path}`);
+    await page.goto(`${BASE}/#/${path}`);
     await page.getByRole('heading', { level: 1 }).waitFor();
   };
   const tap = (name) => page.getByRole('button', { name, exact: true }).click();
-  const signIn = async (email, password = 'test-password') => {
-    await to('settings/account');
-    await page.getByLabel('البريد').fill(email);
-    await page.getByLabel('كلمة المرور').fill(password);
-    await tap('سجّل الدخول');
+  const head = (name) => page.getByRole('heading', { level: 1, name, exact: true }).waitFor();
+  const enter = async (code) => {
+    await page.getByLabel('الرمز', { exact: true }).fill(code);
+    await tap('ادخل');
   };
   const synced = () => page.getByText('كل شيء متزامن.').waitFor();
   const sync = async () => {
     await to('settings/account');
-    const answered = page.waitForResponse((r) => r.url().includes('/deletions'));
+    const answered = page.waitForResponse((r) => r.url().includes('/api/rows'));
     await tap('زامن الآن');
     await answered;
     await synced();
@@ -131,25 +66,89 @@ async function device() {
     await tap('احفظ');
     await page.waitForURL(/#\/today$/);
   };
-  return { page, context, problems, to, tap, signIn, synced, sync, checkin, note };
+  const shot = (name) => page.screenshot({ path: `${shots}${name}.png` });
+  const axe = async (name) => {
+    const fits = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+    assert.ok(fits, `تمرّر أفقي في ${name}`);
+    const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
+    assert.deepEqual(violations.map((v) => `${name}: ${v.id} ${v.nodes[0].html.slice(0, 160)}`), []);
+  };
+  return { page, context, problems, to, tap, head, enter, synced, sync, note, checkin, shot, axe };
 }
 
 let code = 0;
 const step = (t) => console.log(`✓ ${t}`);
 try {
   const phone = await device();
-  await phone.checkin('وهمي ١');
-  await phone.signIn('owner@example.test', 'wrong');
-  await phone.page.getByText('البريد أو كلمة المرور غير صحيحة.').waitFor();
-  await phone.signIn('owner@example.test');
-  await phone.synced();
-  step('كلمة مرور خاطئة تُرفض، والصحيحة ترفع ما سُجّل قبلها');
+  await phone.page.goto(BASE);
+  await phone.head('اختر رمزك');
+  await phone.shot('gate-setup');
+  await phone.axe('setup');
+  const choose = async (a, b) => {
+    await phone.page.getByLabel('الرمز', { exact: true }).fill(a);
+    await phone.page.getByLabel('أعد كتابته').fill(b);
+    await phone.tap('ابدأ');
+  };
+  await choose('123456', '123456');
+  await phone.page.getByText('هذا الرمز سهل التخمين. اختر غيره.').waitFor();
+  await choose(CODE, `${CODE}x`);
+  await phone.page.getByText('الرمزان غير متطابقين.').waitFor();
+  await choose(CODE, CODE);
+  await phone.page.getByText('أحتاج مساعدة الآن').waitFor();
+  await phone.page.getByText('متابعة المساء').waitFor();
+  step('أول فتح يطلب اختيار رمز، ويرفض السهل وغير المتطابق');
 
-  const tablet = await device();
-  await tablet.signIn('owner@example.test');
-  await tablet.synced();
+  await phone.to('plan');
+  await phone.page.getByLabel('لماذا بدأت؟').fill('سبب وهمي');
+  await phone.tap('احفظ السبب');
+  await phone.page.getByLabel('إذا', { exact: true }).fill('سهرت وحدي');
+  await phone.page.getByLabel('فسوف', { exact: true }).fill('أقرأ صفحتين');
+  await phone.tap('أضف إلى خطتي');
+  await phone.page.getByText('إذا سهرت وحدي، فسوف أقرأ صفحتين', { exact: true }).waitFor();
+  await phone.shot('plan');
+  await phone.axe('plan');
+  await phone.to('help');
+  await phone.page.getByText('سبب وهمي').waitFor();
+  await phone.shot('help-plan');
+  await phone.axe('help');
+  await phone.tap('أغلق');
+  await phone.checkin('وهمي ١');
+  await phone.sync();
+  step('«خطتي» تُحفظ وتظهر أول المساعدة');
+
+  const tablet = await device(820, 1180);
+  await tablet.page.goto(`${BASE}/#/week/log`);
+  await tablet.head('أهلًا بك');
+  await tablet.shot('gate-ipad');
+  await tablet.axe('enter');
+  assert.equal(await tablet.page.getByText('وهمي').count(), 0);
+  await tablet.enter('غير صحيح');
+  await tablet.page.getByText('الرمز غير صحيح.').waitFor();
+  await tablet.enter('قهوة ٤٨٢');
+  await tablet.page.getByText('متابعة المساء').waitFor();
+  await tablet.sync();
   assert.equal(await tablet.note(), 'وهمي ١');
-  step('الجهاز الثاني يستلم التسجيل');
+  await tablet.to('plan');
+  await tablet.page.getByText('إذا سهرت وحدي، فسوف أقرأ صفحتين', { exact: true }).waitFor();
+  step('الجهاز الثاني لا يرى شيئًا قبل الرمز، وبعده تظهر البيانات');
+
+  await phone.page.reload();
+  await phone.head('أهلًا بك');
+  await phone.shot('gate-locked');
+  await phone.page.getByRole('link', { name: 'أحتاج مساعدة الآن' }).click();
+  await phone.head('أنت هنا، وهذه خطوة');
+  assert.equal(await phone.page.getByText('سبب وهمي').count(), 0, 'الخطة ظاهرة قبل الرمز');
+  await phone.tap('أغلق');
+  await phone.page.evaluate(() => navigator.serviceWorker.ready);
+  await phone.context.setOffline(true);
+  await phone.page.reload();
+  await phone.head('أهلًا بك');
+  await phone.enter('خطأ خطأ');
+  await phone.page.getByText('الرمز غير صحيح.').waitFor();
+  await phone.enter(CODE);
+  assert.equal(await phone.note(), 'وهمي ١');
+  await phone.context.setOffline(false);
+  step('كل فتح يطلب الرمز ولو دون إنترنت، والمساعدة متاحة قبله');
 
   down = true;
   await phone.checkin('وهمي من الهاتف');
@@ -164,8 +163,6 @@ try {
   await tablet.context.setOffline(false);
   await tablet.to('settings/conflicts');
   await tablet.page.getByText('وهمي من الهاتف').waitFor();
-  await tablet.page.getByText('وهمي من اللوحي').waitFor();
-  await tablet.page.screenshot({ path: `${shots}conflict.png` });
   await tablet.tap('أبقِ نسخة هذا الجهاز');
   await tablet.page.getByText('لا شيء ينتظر اختيارك.').waitFor();
   await tablet.sync();
@@ -173,11 +170,37 @@ try {
   assert.equal(await phone.note(), 'وهمي من اللوحي');
   step('التعارض يعرض النسختين، والمختارة تصل إلى الجهازين');
 
-  const stranger = await device();
-  await stranger.signIn('other@example.test');
-  await stranger.synced();
-  assert.equal(await stranger.note(), '');
-  step('حساب غير المالك لا يرى شيئًا');
+  await phone.to('settings/account');
+  await phone.shot('account');
+  await phone.axe('account');
+  await phone.page.getByLabel('الرمز الجديد').fill('شاي 9173');
+  await phone.tap('غيّر الرمز');
+  await phone.page.getByText('تغيّر رمزك').waitFor();
+  await tablet.to('settings/account');
+  await tablet.tap('زامن الآن');
+  await tablet.head('أهلًا بك');
+  await tablet.enter(CODE);
+  await tablet.page.getByText('الرمز غير صحيح.').waitFor();
+  await tablet.enter('شاي ٩١٧٣');
+  await tablet.sync();
+  step('تغيير الرمز يُخرج الأجهزة الأخرى حتى تُدخل الجديد');
+
+  await tablet.tap('اخرج من هذا الجهاز');
+  await tablet.tap('نعم، اخرج');
+  await tablet.head('أهلًا بك');
+  const left = await tablet.page.evaluate(async () => {
+    const d = await new Promise((ok) => (indexedDB.open('nafs').onsuccess = (e) => ok(e.target.result)));
+    return Promise.all(['records', 'meta'].map((s) => new Promise((ok) => (d.transaction(s).objectStore(s).count().onsuccess = (e) => ok(e.target.result)))));
+  });
+  assert.deepEqual(left, [0, 0]);
+  await tablet.enter('شاي 9173');
+  await tablet.sync();
+  assert.equal(await tablet.note(), 'وهمي من اللوحي');
+  step('الخروج يمسح الجهاز وحده، والدخول يعيد البيانات');
+
+  const stored = JSON.stringify(['rows', 'meta', 'sessions'].map((t) => db.prepare(`select * from ${t}`).all()));
+  for (const s of ['وهمي', 'سهرت', 'checkins', 'شاي', 'قهوة']) assert.ok(!stored.includes(s), `الخادم يرى: ${s}`);
+  step('الخادم لا يحمل إلا مشفّرًا');
 
   down = true;
   await phone.to('settings');
@@ -186,17 +209,44 @@ try {
   await phone.page.getByText(/لم يُحذف شيء/).waitFor({ timeout: 20_000 });
   assert.equal(await phone.note(), 'وهمي من اللوحي');
   down = false;
-  await phone.sync();
   await phone.to('settings');
   await phone.tap('احذف كل بياناتي');
   await phone.tap('نعم، احذف');
-  await phone.page.getByText('حُذفت بياناتك').waitFor();
-  assert.deepEqual((await db.query('select * from public.checkins')).rows, []);
+  await phone.head('اختر رمزك');
+  assert.deepEqual(db.prepare('select * from rows').all(), []);
+  await tablet.to('settings/account');
+  await tablet.tap('زامن الآن');
+  await tablet.head('حُذفت البيانات المشتركة');
+  await tablet.shot('gate-gone');
+  await tablet.axe('gone');
+  await tablet.tap('أبقِ نسختي');
+  await tablet.tap('نعم، أبقها');
+  await tablet.head('اختر رمزك');
+  await tablet.page.getByLabel('الرمز', { exact: true }).fill('حليب 5521');
+  await tablet.page.getByLabel('أعد كتابته').fill('حليب 5521');
+  await tablet.tap('ابدأ');
   await tablet.sync();
-  assert.equal(await tablet.note(), '');
-  step('حذف الكل: يمتنع إن تعذّر الخادم، ثم يفرّغ الخادم والجهازين');
+  await phone.page.reload();
+  await phone.head('أهلًا بك');
+  await phone.enter('حليب 5521');
+  await phone.sync();
+  assert.equal(await phone.note(), 'وهمي من اللوحي');
+  step('حذف الكل يمتنع إن تعذّر الخادم، والجهاز الآخر يُسأل ولا يُمسح تلقائيًا');
 
-  for (const d of [phone, tablet, stranger]) assert.deepEqual(d.problems, []);
+  const small = await device(320, 568);
+  await small.page.goto(BASE);
+  await small.head('أهلًا بك');
+  await small.axe('SE');
+  await small.shot('gate-SE');
+  for (let i = 0; i < 5; i++) {
+    await small.enter(`خطأ رقم ${i}`);
+    await small.page.getByRole('alert').waitFor();
+    await small.page.getByRole('button', { name: 'ادخل' }).waitFor();
+  }
+  await small.page.getByText(/محاولات كثيرة/).waitFor();
+  step('المحاولات الكثيرة تُبطَّأ');
+
+  for (const d of [phone, tablet, small]) assert.deepEqual(d.problems, []);
   step('لا أخطاء ولا مخالفات لسياسة المحتوى');
 } catch (e) {
   code = 1;

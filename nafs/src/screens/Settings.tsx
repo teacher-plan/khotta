@@ -7,8 +7,7 @@ import { dayKey, digits } from '../lib/days.ts';
 import { DEFAULTS, type Preferences } from '../lib/preferences.ts';
 
 const CLOUD: Record<CloudState, string> = {
-  off: 'غير مربوطة. كل شيء على هذا الجهاز وحده.',
-  'signed-out': 'متوقّفة حتى تسجّل الدخول.',
+  off: 'متوقّفة الآن. كل شيء على هذا الجهاز وحده.',
   syncing: 'تجري الآن',
   synced: 'كل شيء متزامن',
   offline: 'لا يوجد اتصال. تكتمل تلقائيًا عند عودته.',
@@ -41,7 +40,6 @@ export function Settings({ prefs, onChange, saveFailed, offlineReady, onUpdate }
     a.download = `backup-${dayKey(new Date())}.json`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    cloud.log('export');
   };
   const deleteAll = async () => {
     const ok = await cloud.deleteEverything();
@@ -70,15 +68,16 @@ export function Settings({ prefs, onChange, saveFailed, offlineReady, onUpdate }
       <ul className="mt-9 divide-y divide-line border-y border-line">
         {conflicts > 0 && <RowLink to="settings/conflicts" title="نسختان مختلفتان" detail={`${digits(conflicts)} تنتظر اختيارك`} />}
         <RowLink to="settings/help" title="المساعدة ونهاية الأسبوع" detail="المدة والأدوات والشخص الموثوق" />
+        <RowLink to="plan" title="خطتي" detail="سببك، وما ستفعله حين يصعب الأمر" />
         <RowLink to="settings/reminders" title="التذكيرات الإيمانية" detail={settings.reminders_on ? 'ظاهرة' : 'مخفيّة'} />
         <RowLink to="support" title="متى أطلب مساعدة مختص؟" />
-        <RowLink to="settings/account" title="المزامنة" detail={waiting && state === 'offline' ? `${CLOUD.offline} (${digits(waiting)} بالانتظار)` : CLOUD[state]} />
+        <RowLink to="settings/account" title="الرمز والمزامنة" detail={waiting && state === 'offline' ? `${CLOUD.offline} (${digits(waiting)} بالانتظار)` : CLOUD[state]} />
       </ul>
 
       <dl className="mt-8 divide-y divide-line border-b border-line">
         {!installed && <Row title="التثبيت على iPhone">افتح الصفحة في Safari، ثم زرّ المشاركة، ثم «إضافة إلى الشاشة الرئيسية».</Row>}
         <Row title="العمل دون إنترنت">{offline ? 'جاهز' : 'يصبح جاهزًا بعد اكتمال أول فتح للتطبيق.'}</Row>
-        <Row title="خصوصيتك">بياناتك محميّة بقفل هاتفك، وليست مشفّرة داخل التطبيق. لا إشعارات ولا تتبّع.</Row>
+        <Row title="خصوصيتك">{cloud.linked ? 'تُشفَّر بياناتك برمزك قبل أن تغادر الجهاز. أما على الجهاز نفسه فيحميها قفله ورمزك.' : 'بياناتك على هذا الجهاز، ويحميها قفله.'} لا إشعارات ولا تتبّع.</Row>
         <Row title="الإصدار"><bdi>{__APP_VERSION__}</bdi></Row>
       </dl>
 
@@ -89,10 +88,10 @@ export function Settings({ prefs, onChange, saveFailed, offlineReady, onUpdate }
           <Button kind="plain" onClick={exportData}>صدّر نسخة من بياناتي</Button>
           <ConfirmButton
             label="احذف كل بياناتي"
-            confirm={state === 'off' || state === 'signed-out' ? 'يُحذف كل ما على هذا الجهاز نهائيًا. هل تريد ذلك؟' : 'يُحذف كل شيء من الخادم ومن هذا الجهاز نهائيًا. هل تريد ذلك؟'}
+            confirm={cloud.linked ? 'يُحذف كل شيء من التخزين المشترك ومن هذا الجهاز نهائيًا. هل تريد ذلك؟' : 'يُحذف كل ما على هذا الجهاز نهائيًا. هل تريد ذلك؟'}
             onConfirm={() => void deleteAll()}
           />
-          {deleteFailed && <p role="alert">تعذّر الوصول إلى الخادم، فلم يُحذف شيء. أعد المحاولة عند توفّر الاتصال.</p>}
+          {deleteFailed && <p role="alert">تعذّر الوصول إلى التخزين المشترك، فلم يُحذف شيء. أعد المحاولة عند توفّر الاتصال.</p>}
         </div>
       </section>
     </Page>

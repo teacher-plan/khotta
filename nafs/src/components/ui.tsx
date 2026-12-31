@@ -110,7 +110,7 @@ export function PickMany<T extends string | number>(p: {
   );
 }
 
-const FIELD = 'mt-2 w-full rounded-2xl border border-line bg-transparent px-4 py-3 text-ink';
+const FIELD = 'mt-2 w-full rounded-2xl border border-ink/50 bg-surface/50 px-4 py-3 text-ink';
 export function TextArea(p: { label: string; hint?: string; value: string; max: number; onChange: (v: string) => void }) {
   const id = useId();
   return (

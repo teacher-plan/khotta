@@ -3,13 +3,13 @@
  * كل خطوة يمكن تخطّيها، ولا يُسجَّل شيء إلا بموافقة في آخرها.
  */
 import { useEffect, useState, type ReactNode } from 'react';
-import { saySaved, useSettings, useStore } from '../app/hooks.ts';
+import { saySaved, useGate, useSettings, useStore } from '../app/hooks.ts';
 import { go } from '../app/route.ts';
 import { Breath } from '../components/Breath.tsx';
 import { ReminderText } from '../components/ReminderText.tsx';
 import { ACTIVITIES, FEELINGS, SENSES, SITUATIONS, situationOf, TOOL_LABELS, WAVE } from '../content/help.ts';
 import { visibleReminders } from '../content/library.ts';
-import { newId } from '../data/ids.ts';
+import { newId, REASON_ID } from '../data/ids.ts';
 import type { Situation, Tables, Tool } from '../data/schema.ts';
 import { loadContact } from '../lib/contact.ts';
 import { digits } from '../lib/days.ts';
@@ -22,6 +22,8 @@ type Outcome = NonNullable<Tables['help_sessions']['outcome']>;
 export function Help({ now, today }: { now: Date; today: string }) {
   const store = useStore();
   const [settings] = useSettings();
+  // قبل إدخال الرمز لا تظهر كلماته الخاصة
+  const unlocked = useGate() === 'open';
   const [timer, setTimer] = useState<HelpTimer>(() => loadTimer() ?? { startedAt: Date.now(), until: Date.now() + settings.delay_minutes * 60_000 });
   // عاد إلى جلسة قائمة: يصل إلى الأدوات مباشرة
   const [step, setStep] = useState<Step>(() => (loadTimer() ? 'hub' : 'stop'));
@@ -61,6 +63,7 @@ export function Help({ now, today }: { now: Date; today: string }) {
         {step === 'stop' && (
           <Stage key="stop" title="أنت هنا، وهذه خطوة">
             <Lead>أغلق الآن الصفحة أو التطبيق الذي أمامك، وتوقّف عن البحث. لا تحتاج إلى قرار أكبر من هذا.</Lead>
+            {unlocked && <MyPlan />}
             <Actions>
               <Big onClick={() => setStep('move')}>أغلقته</Big>
               <Quiet onClick={() => setStep('hub')}>خذني إلى الأدوات مباشرة</Quiet>
@@ -166,6 +169,21 @@ export function Help({ now, today }: { now: Date; today: string }) {
         )}
       </div>
     </main>
+  );
+}
+
+/** ما كتبه لنفسه وهو هادئ. */
+function MyPlan() {
+  const lines = useStore().list('plan');
+  const reason = lines.find((l) => l.id === REASON_ID);
+  const steps = lines.filter((l) => l.when);
+  if (!lines.length) return null;
+  return (
+    <section className="mt-6 rounded-3xl bg-surface/60 p-5 text-lg">
+      <h2 className="text-soft">كتبتَ لنفسك</h2>
+      {reason && <p className="mt-1 break-words font-semibold">{reason.text}</p>}
+      {steps.map((l) => <p key={l.id} className="mt-2 break-words">إذا {l.when}، فسوف {l.text}</p>)}
+    </section>
   );
 }
 

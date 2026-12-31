@@ -3,6 +3,7 @@
  * المزامنة (sync.ts) تعمل فوقه، والتطبيق كامل بدونها.
  */
 import { openDisk, type Disk } from './idb.ts';
+import type { Saved } from './cloud.ts';
 import type { TableName, Tables } from './schema.ts';
 
 export interface Rec<T extends TableName = TableName> {
@@ -130,6 +131,20 @@ export class Store {
     );
     this.queue = done;
     return done;
+  }
+
+  getVault = async (): Promise<Saved | null> => ((await this.disk?.getVault().catch(() => null)) as Saved | null | undefined) ?? null;
+  setVault = (vault: Saved | null): Promise<boolean> =>
+    this.disk ? this.disk.setVault(vault).then(() => true, () => false) : Promise.resolve(false);
+
+  /** يجهّز ما على الجهاز لخزنة جديدة: كل سجلّ كأنه لم يُرسل بعد. */
+  rebase(): Promise<boolean> {
+    const all = this.rawAll();
+    return this.apply(
+      all.filter((r) => !r.deleted).map((r) => ({ ...r, rev: null, dirty: true, conflict: null })),
+      all.filter((r) => r.deleted).map((r) => r.key),
+      0,
+    );
   }
 
   async wipe(): Promise<void> {
