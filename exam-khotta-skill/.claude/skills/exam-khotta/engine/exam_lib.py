@@ -95,7 +95,7 @@ def fields(spec):
             'level': {'label': 'مستوى الصعوبة', 'values': {k: v['name'] for k, v in spec.get('levels', {}).items()}}}
 
 
-def tool_cfg(spec, kind, grade, number=None):
+def tool_cfg(spec, kind, grade, number=None, semester=None):
     """مواصفات الأداة للصف: إعدادات الأداة العامة تغلبها إعدادات نطاق الصف (bands) إن وُجدت."""
     tool = spec['tools'].get(kind)
     if not tool:
@@ -107,10 +107,16 @@ def tool_cfg(spec, kind, grade, number=None):
         return {**cfg, '_no_band': True}
     if band:
         cfg.update(bands[band]); cfg['_band'] = band
+    if cfg.get('semesters'):   # مواصفات تختلف بين الفصلين (الإنجليزية، الرياضة المدرسية)
+        ss = cfg.pop('semesters')
+        sm = str(semester or 1)
+        cfg.update(ss.get(sm) or ss.get('1') or {}); cfg['_semester'] = sm
     if cfg.get('variants'):   # الأول والثاني يختلفان (مثل توزيع فروع العربية بين الاختبارين)
         vs = cfg.pop('variants')
-        v = vs.get(str(number or 1)) or vs.get('1')
-        cfg.update(v); cfg['_variant'] = str(number or 1)
+        key = str(number or 1)
+        if key not in vs:   # تنويعات بأسماء لا بأرقام (سؤال القراءة/الكتابة في الإنجليزية): الأولى افتراضاً
+            key = '1' if '1' in vs else next(iter(vs))
+        cfg.update(vs[key]); cfg['_variant'] = key
     # توافق مع الشكل الأول (ao وlevel على مستوى الأداة، by_grade للأنواع)
     dist = dict(cfg.get('dist') or {})
     for f in ('ao', 'level'):
@@ -147,7 +153,7 @@ def validate(exam, spec, log=None, dg=None):
     dg = dg or exam.get('digits') or spec.get('digits') or 'ar'
     kind = exam.get('kind')
     grade = int(exam.get('grade', 0))
-    tool = tool_cfg(spec, kind, grade, exam.get('number'))
+    tool = tool_cfg(spec, kind, grade, exam.get('number'), exam.get('semester'))
     if tool and tool.get('graded') is False:
         W.append(f'{tool["name"]} في هذه المادّة تكويني لا يُرصد درجةً (الوثيقة ص {tool.get("page", "")})')
     if not tool:
@@ -183,6 +189,8 @@ def validate(exam, spec, log=None, dg=None):
                 E.append(f'{q}: نوع غير معروف «{t}»'); continue
             if t in forbid:
                 E.append(f'{q}: نوع «{TYPE_NAMES[t]}» غير مسموح في {tool["name"]} لهذه المادّة (الوثيقة ص {page})')
+            elif t in (tool.get('warn_types') or []):
+                W.append(f'{q}: نوع «{TYPE_NAMES[t]}» ليس من الأنواع التي تذكرها الوثيقة لهذا الصف')
             m = it.get('marks')
             if not isinstance(m, int) or m < 1:
                 E.append(f'{q}: الدرجة يجب أن تكون عدداً صحيحاً موجباً'); m = 0
@@ -205,9 +213,9 @@ def validate(exam, spec, log=None, dg=None):
             mg = tool.get('max_guess')
             if t == 'mcq':
                 ch = it.get('choices', [])
-                need = 4 if (mg is None or mg <= 0.25) else 3
+                need = tool.get('choices') or (4 if (mg is None or mg <= 0.25) else 3)
                 if len(ch) < need:
-                    E.append(f'{q}: الاختيار من متعدد يحتاج {ar(need)} بدائل على الأقل (التخمين ≤ ٢٥٪)')
+                    E.append(f'{q}: الاختيار من متعدد يحتاج {ar(need)} بدائل على الأقل' + (' (التخمين ≤ ٢٥٪)' if need >= 4 else ''))
                 if len({plain(c) for c in ch}) != len(ch):
                     E.append(f'{q}: بدائل مكرّرة')
                 ans = it.get('answer')
@@ -229,8 +237,8 @@ def validate(exam, spec, log=None, dg=None):
                 continue
             for v, n in want.items():
                 got = sums[f].get(v, 0)
-                if got != n:
-                    E.append(f'{tag}: درجات «{F[f]["values"].get(v, v)}» ({F[f]["label"]}) = {ar(got)}، والمطلوب {ar(n)}')
+                if not _in(got, n):
+                    E.append(f'{tag}: درجات «{F[f]["values"].get(v, v)}» ({F[f]["label"]}) = {ar(got)}، والمطلوب {_rng(n)}')
             extra = [v for v in sums[f] if v not in want and sums[f][v]]
             if extra:
                 E.append(f'{tag}: {F[f]["label"]}: «{"، ".join(F[f]["values"].get(v, v) for v in extra)}» ليس ضمن توزيع الوثيقة لهذه الأداة')
@@ -246,6 +254,9 @@ def validate(exam, spec, log=None, dg=None):
                 for f, vals in (tr['mcq'].get('covers') or {}).items():
                     if not set(vals) <= {i.get(f) for i in mcq}:
                         E.append(f'{tag}: مفردات الاختيار من متعدد تغطي: {"، ".join(F[f]["values"][v] for v in vals)}')
+                for f, n in (tr['mcq'].get('covers_min') or {}).items():
+                    if len({i.get(f) for i in mcq}) < n:
+                        E.append(f'{tag}: مفردات الاختيار من متعدد تغطي {ar(n)} على الأقل من «{F[f]["label"]}»')
             elif tr.get('mcq') is None and 'mcq' in tr and mcq:
                 E.append(f'{tag}: لا اختيار من متعدد في هذه الأداة')
             if tr.get('long'):
@@ -273,6 +284,16 @@ def validate(exam, spec, log=None, dg=None):
             if sorted(got) != want:
                 E.append(f'{tag}: لا يطابق بنية {tool["name"]} في الوثيقة (ص {page}): '
                          + '؛ '.join(' '.join(str(v) for _, v in sl) for sl in want))
+        for sec in tool.get('sections') or []:   # أقسام محدّدة الأنواع (الإنجليزية: الاستماع، القراءة…)
+            f = next(k for k in sec if k in F)
+            name = F[f]['values'][sec[f]]
+            its = [i for i in items if i.get(f) == sec[f]]
+            if sec.get('types') and any(i.get('type') not in sec['types'] for i in its):
+                E.append(f'{tag}: قسم «{name}» من نوع: {"، ".join(TYPE_NAMES[t] for t in sec["types"])} (الوثيقة ص {page})')
+            if sec.get('count') and len(its) != sec['count']:
+                E.append(f'{tag}: قسم «{name}» {ar(len(its))} مفردات، والمطلوب {ar(sec["count"])}')
+            if sec.get('choices') and any(i.get('type') == 'mcq' and len(i.get('choices', [])) != sec['choices'] for i in its):
+                E.append(f'{tag}: قسم «{name}»: لكل مفردة {ar(sec["choices"])} بدائل')
         if len(set(objectives)) != len(objectives):
             W.append(f'{tag}: هدف تعليمي مكرّر في أكثر من مفردة (يجوز بهدف تقويم وصعوبة مختلفين، تأكّد)')
         if kind == 'short_test' and not forbid and len({it.get('type') for it in items if is_other(it.get('type'))}) < 2 and len(items) > 3:

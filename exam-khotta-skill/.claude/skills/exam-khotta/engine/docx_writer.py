@@ -10,7 +10,7 @@ from docx.oxml.ns import qn
 from docx.shared import Mm, Pt, RGBColor
 import notation
 from exam_lib import (plain, ar, marks_word, LETTERS, TYPE_NAMES, tool_cfg, key_columns, field_value,
-                      grid_model, summary_model, KEY_WIDTHS, item_labels)
+                      grid_model, summary_model, KEY_WIDTHS, item_labels, _rng)
 
 M_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/math'
 
@@ -440,7 +440,7 @@ class DocxExam:
 
     # ── دليل التصحيح ──
     def key(self, exam, cfg, spec, hl):
-        tool = tool_cfg(spec, exam['kind'], exam['grade'], exam.get('number'))
+        tool = tool_cfg(spec, exam['kind'], exam['grade'], exam.get('number'), exam.get('semester'))
         d = self.new_doc(landscape=True)
         self.header(d, hl, landscape=True)
         lessons = '، '.join(f'{l["code"]} {l.get("title", "")}' if isinstance(l, dict) else l for l in exam['lessons'])
@@ -466,7 +466,7 @@ class DocxExam:
             for c, (lab, v, w) in zip(tb.rows[0].cells, sm):
                 self.cell(c, lab, True, 10, shade='E6E6E6')
             for c, (lab, v, w) in zip(tb.rows[1].cells, sm):
-                self.cell(c, ar(v) + (f' / {ar(w)}' if w is not None else ''), size=10)
+                self.cell(c, ar(v) + (f' / {_rng(w)}' if w is not None else ''), size=10)
             p = self.para(d, 'right', 8, 2); self.run(p, f'دليل التصحيح — النموذج ({form})', True, 13)
             fl = [f for _, f in cols]
             tb = self.table(d, len(items) + 2, len(cols), [270 * KEY_WIDTHS.get(f, 9) / tw for f in fl])
