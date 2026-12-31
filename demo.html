@@ -7934,7 +7934,7 @@ let _demoBusyGuard=null;
 const ADMIN_WA='96876787595';   // رقم إدارة المنصّة بصيغة دولية بلا +
 // ختم النسخة — تكتبه GitHub Actions عند كل نشر. الصفحة تُخزَّن في عامل الخدمة،
 // فقد تعمل المعلّمة على نسخةٍ قديمة وتُبلّغ عن علّةٍ أُصلحت. الختم يحسم ذلك.
-const KH_BUILD='4a83979';
+const KH_BUILD='ad48431';
 let acctRoster={},acctCls=null,acctDelCls=new Set();
 function acctRenderRoster(){
   const grid=document.getElementById('roster-cls-grid');
@@ -10473,7 +10473,7 @@ function planPaintUnits(units,classes,box,planLoadErr,key){
     if(rowX!=null)row.scrollLeft=rowX;
     const sel=row.querySelector('.plan-uchip.sel');
     if(sel){const r=row.getBoundingClientRect(),q=sel.getBoundingClientRect();
-      if(q.left<r.left||q.right>r.right)row.scrollLeft+=(q.left<r.left?q.left-r.left-12:q.right-r.right+12);}
+      if(q.left<r.left+4||q.right>r.right-4)row.scrollLeft+=(q.left<r.left+4?q.left-r.left-12:q.right-r.right+12);}
   }
   if(row)planUnitsNav(row);
   if(Math.abs(window.scrollY-winY)>2)window.scrollTo(0,winY);
@@ -23760,15 +23760,10 @@ async function shPreview(id){
 async function shSave(id,btn){
   const it=shFind(id);if(!it||shBusy)return;
   // درس المعلمة المقابل: بالمعرّف الثابت أولاً، وبالاسم احتياطاً إن اختلف الفصل
-  const key=planKey(it.grade&&parseInt(it.grade,10),it.subject);
-  const units=(profile.plan_units&&profile.plan_units[key])||[];
-  let target=null;
-  outer: for(const u of units)for(const l of u.lessons){
-    if(l.id===it.lesson_id||l.name===it.lesson){target=l;break outer;}
-  }
-  if(!target){toast('لم نجد هذا الدرس في خطتك — '+khG('افتحي','افتح')+' قسم الخطة لهذه المادة أولاً',true);return;}
-  shBusy=true;if(btn){btn.disabled=true;btn.textContent='يحفظ...';}
+  shBusy=true;const lbl=btn?btn.innerHTML:'';if(btn)btn.disabled=true;
   try{
+    const target=await lbTarget(it);
+    if(!target)return;
     if(it.kind==='prep'){
       // التحضير يُتبنّى كما يتبنّاه المسار التلقائي (shAdopt): يُكتب في حالة
       // الدرس مع أثر صاحبته. وكان يُدرَج في games بـtemplate=undefined —
@@ -23788,7 +23783,7 @@ async function shSave(id,btn){
       if(error||!g)throw error||new Error('no row');
       await planSetState(target.id,{game:true,game_id:g.id});
     }
-    toast(`حُفظ في بطاقة درس «${target.name}»`,'ok');
+    lbSaved(target);
     todayCardRender();
     if(planGrade===parseInt(it.grade,10)&&planSubject===it.subject)planRenderUnits();
     // تسجيل إعادة استخدام — هذا مسار المكتبة اليدوي (الألعاب لا تدخل في
@@ -23798,7 +23793,7 @@ async function shSave(id,btn){
       grade:String(it.grade),subject:it.subject,lesson:it.lesson,
     }).then(({error})=>{if(error)console.error('تعذّر تسجيل إعادة استخدام '+it.kind+':',error.message);});
   }catch(e){toast('تعذّر الحفظ — '+khG('تحققي','تحقق')+' من الاتصال',true);}
-  finally{shBusy=false;if(btn){btn.disabled=false;btn.textContent='حفظ';}}
+  finally{shBusy=false;if(btn){btn.disabled=false;btn.innerHTML=lbl;}}
 }
 async function shUnshare(id){
   if(!(await uiConfirm('إلغاء مشاركة هذا العنصر؟ سيبقى محفوظاً عندك.')))return;
@@ -23916,8 +23911,7 @@ function libRender(){
   shareBtn.classList.remove('hidden');empty.classList.add('hidden');
   if(!lbGS||!pairs.includes(lbGS)){
     let saved=null;try{saved=localStorage.getItem('c1_lib_gs');}catch(_){}
-    const plan=planGrade&&planSubject?planGrade+'|'+planSubject:null;
-    lbGS=pairs.includes(saved)?saved:(pairs.includes(plan)?plan:pairs[0]);
+    lbGS=pairs.includes(saved)?saved:pairs[0];   // مستقلّة عن الصف والمادة المختارين في «الخطة»
   }
   document.getElementById('lib-gs-sel').innerHTML=pairs.map(k=>{const i=k.indexOf('|');
     return `<option value="${escAttr(k)}" ${k===lbGS?'selected':''}>${gradeName(parseInt(k,10))} · ${escHtml(k.slice(i+1))}</option>`;}).join('');
@@ -23942,17 +23936,18 @@ async function lbLoad(){
   else box.innerHTML='<div class="plan-empty-card">يحمّل ملفات الصف '+gradeName(grade)+' — '+escHtml(subject)+'…</div>';
   try{
     const cols='id,user_id,uploader_name,kind,grade,subject,unit,lesson,lesson_id,title,template,image_url,file_url,file_name,file_type,created_at';
-    const[r1,r2]=await Promise.all([
+    const[r1,r2,les]=await Promise.all([
       sb.from('c1_shared_assets').select(cols).eq('grade',String(grade)).eq('subject',subject)
         .in('kind',['prep','game','info','mindmap','file']).order('created_at',{ascending:false}).limit(600),
       sb.from('c1_library_items').select('*').eq('subject',subject).order('created_at',{ascending:false}).limit(100),
+      lbLessonsLoad(grade,subject),
     ]);
     if(r1.error)throw r1.error;
     const old=(r2.data||[]).filter(x=>x.file_url).map(x=>({id:'L'+x.id,_lib:x.id,user_id:x.user_id,uploader_name:x.uploader_name,kind:'file',
       unit:'',lesson:'ملفات عامة للمادة',title:x.title,file_url:x.file_url,file_name:x.file_name,file_type:x.file_type,created_at:x.created_at}));
     const items=[...(r1.data||[]),...old];
     if(lbGS!==key)return;
-    const sig=items.map(x=>x.id).join(',');
+    const sig=items.map(x=>x.id).join(',')+'#'+les.map(l=>l.id).join(',');
     const changed=!hit||hit.sig!==sig;
     _lbCache[key]={items,sig};lbItems=items;
     if(changed)lbList();
@@ -23964,11 +23959,37 @@ async function lbLoad(){
 // ترتيب الوحدات والدروس كما في خطة المعلّم، وما ليس في خطته بعدها
 // ترتيب «درس بدرس كما في خطتك» (٨ ديسمبر): درسك القادم أولاً مفتوحاً، ثم الدروس القادمة، ثم ما أنجزته،
 // وداخل كل درس صفٌّ أفقيّ لكل نوع. لا يُعرض اسم المعلّم صاحب الملف (طلب الأستاذ عيسى).
-function lbPlanLessons(){
-  const{grade,subject}=lbCur(),units=(profile.plan_units&&profile.plan_units[planKey(grade,subject)])||[],out=[];
-  units.forEach(u=>(u.lessons||[]).forEach(l=>out.push({id:l.id,name:l.name,unit:u.name})));
-  return out;
+// فهرس الدروس من المنهج نفسه للفصلين (٣١ ديسمبر — طلب الأستاذ عيسى): كان يُقرأ من plan_units، وهي لا تمتلئ
+// إلا للصف والمادة اللذين فُتحا في «الخطة»، فتظهر ملفات بقية المواد تحت «خارج خطتك» ويفشل حفظها في بطاقة الدرس.
+const _lbLes={};
+function lbSem(){return profile.semester||'الفصل الأول';}
+function lbLesKey(grade,subject){return lbSem()+'|'+planKey(grade,subject);}
+function lbFlat(units,other){const out=[];(units||[]).forEach(u=>(u.lessons||[]).forEach(l=>out.push({id:l.id,name:l.name,unit:(other?other+' · ':'')+u.name,un:u.name,other:other||''})));return out;}
+async function lbLessonsLoad(grade,subject){
+  const k=lbLesKey(grade,subject);if(_lbLes[k])return _lbLes[k];
+  const sem=lbSem(),oth=sem==='الفصل الأول'?'الفصل الثاني':'الفصل الأول';
+  const[a,b]=await Promise.all([sem,oth].map(s=>c1Curriculum(s,subject,grade,'grade,unit,lesson,sort').catch(()=>null)));
+  const pk=planKey(grade,subject),cur=a&&a.length?buildUnitsFromRows(a,sem,subject):null;
+  if(cur&&!((profile.plan_units||{})[pk]||[]).length)profile.plan_units={...(profile.plan_units||{}),[pk]:cur};
+  const list=[...lbFlat(cur||(profile.plan_units||{})[pk]),...lbFlat(b&&b.length?buildUnitsFromRows(b,oth,subject):null,oth)];
+  if(a&&b)_lbLes[k]=list;else list.partial=true;   // فشل الشبكة لا يُخزَّن
+  return list;
 }
+function lbPlanLessons(){
+  const{grade,subject}=lbCur();
+  return _lbLes[lbLesKey(grade,subject)]||lbFlat((profile.plan_units||{})[planKey(grade,subject)]);
+}
+// درس العنصر: بالمعرّف الثابت، ثم بالاسم داخل وحدته، ثم بالاسم وحده (الفصل الحالي مقدَّم)
+function lbMatch(list,it){
+  const id=String(it.lesson_id||'').split('::')[0];
+  return list.find(l=>l.id===id)||list.find(l=>l.name===it.lesson&&l.un===it.unit)||list.find(l=>l.name===it.lesson)||null;
+}
+async function lbTarget(it){
+  const list=await lbLessonsLoad(parseInt(it.grade,10),it.subject),t=lbMatch(list,it);
+  if(!t)toast(list.partial?'تعذّر تحميل دروس المادة، '+khG('تحققي','تحقق')+' من الاتصال ثم '+khG('أعيدي','أعِد')+' المحاولة':'لا بطاقة لهذا الدرس في منهج المادة الحالي',true);
+  return t;
+}
+function lbSaved(t){toast('حُفظ في بطاقة درس «'+t.name+'»'+(t.other?' في '+t.other:''),'ok');}
 function lbDone(id){try{return !!planGet(id).done;}catch(_){return false;}}
 // «فهرس الدروس وحقيبة الدرس» (٨ ديسمبر — طلب الأستاذ عيسى): فهرس دروس الخطة بحالتها (درسك القادم، منجز)
 // وبجانبه حقيبة الدرس المختار: كل ملفاته في شبكة واحدة مختلطة، وعلى كل ملف شارة نوعه. في الهاتف: الفهرس ثم الحقيبة.
@@ -23986,17 +24007,17 @@ function lbList(){
     return;
   }
   empty.classList.add('hidden');
-  const plan=lbPlanLessons(),byId={},byName={};plan.forEach(l=>{byId[l.id]=l;if(!(l.name in byName))byName[l.name]=l;});
+  const plan=lbPlanLessons();
   const groups={},L=[];
   items.forEach(it=>{
-    const l=byId[String(it.lesson_id||'').split('::')[0]]||byName[it.lesson];
+    const l=lbMatch(plan,it);
     const id=l?l.id:'o:'+(it.lesson||'ملفات عامة للمادة');
     if(!groups[id]){groups[id]=[];}
     groups[id].push(it);
   });
   plan.forEach(l=>{if(groups[l.id])L.push({...l,done:lbDone(l.id)});});
-  Object.keys(groups).filter(k=>k.startsWith('o:')).forEach(k=>L.push({id:k,name:k.slice(2),unit:'خارج '+khG('خطتكِ','خطتك'),done:false,out:true}));
-  const next=L.find(l=>!l.done&&!l.out);
+  Object.keys(groups).filter(k=>k.startsWith('o:')).forEach(k=>L.push({id:k,name:k.slice(2),unit:(groups[k].find(x=>x.unit)||{}).unit||'ملفات عامة',done:false,out:true}));
+  const next=L.find(l=>!l.done&&!l.out&&!l.other);
   if(!lbSel||!groups[lbSel])lbSel=(q?L[0]:(next||L[0])).id;
   const sel=L.find(l=>l.id===lbSel);
   const row=l=>`<button type="button" class="lb-ix${l.id===lbSel?' on':''}${l.done?' done':''}${l===next?' nx':''}" onclick="lbPick('${escJs(l.id)}')" aria-current="${l.id===lbSel}">
@@ -24096,18 +24117,17 @@ async function lbAct(id,act,btn){
 }
 // حفظ ملف زميل في بطاقة درسي: إشارةٌ إلى الملف نفسه لا نسخة (لا تُضاعَف المساحة)
 async function lbSaveFile(it,btn){
-  const key=planKey(parseInt(it.grade,10),it.subject),units=(profile.plan_units&&profile.plan_units[key])||[];
-  const lid=String(it.lesson_id||'').split('::')[0];let target=null;
-  outer:for(const u of units)for(const l of u.lessons){if(l.id===lid||l.name===it.lesson){target=l;break outer;}}
-  if(!target){toast('لم نجد هذا الدرس في خطتك — '+khG('افتحي','افتح')+' قسم الخطة لهذه المادة أولاً',true);return;}
-  const st=planGet(target.id),files=st.files||[];
-  if(files.some(f=>f.viewLink===it.file_url)){toast('الملف موجود في بطاقة الدرس','ok');return;}
-  if(btn){btn.disabled=true;btn.textContent='يحفظ...';}
+  if(btn)btn.disabled=true;
   try{
+    const target=await lbTarget(it);
+    if(!target)return;
+    const files=planGet(target.id).files||[];
+    if(files.some(f=>f.viewLink===it.file_url)){toast('الملف موجود في بطاقة الدرس','ok');return;}
     await planSetState(target.id,{files:[...files,{name:it.file_name||it.title||'ملف',type:it.file_type||'',path:'shared:'+it.id,viewLink:it.file_url,previewLink:it.file_url,downloadLink:it.file_url,from:it.uploader_name||''}]},{noShare:true});
-    toast(`حُفظ في بطاقة درس «${target.name}»`,'ok');
+    lbSaved(target);
+    if(planGrade===parseInt(it.grade,10)&&planSubject===it.subject)planRenderUnits();
   }catch(_){toast('تعذّر الحفظ — '+khG('تحققي','تحقق')+' من الاتصال',true);}
-  finally{if(btn){btn.disabled=false;btn.textContent='حفظ في درسي';}}
+  finally{if(btn)btn.disabled=false;}
 }
 // ── النشر التلقائي لمرفقات بطاقات الدروس وخرائط المفاهيم ──
 // كل ملفٍ يُضاف لبطاقة درس يُنشر للمكتبة باسم صاحبه (ويُلغى نشره إن حُذف من البطاقة).
@@ -26018,7 +26038,7 @@ button.ywb-w:hover,.plan-uchip:hover,.stu-card:hover{box-shadow:var(--cardhv)!im
 .pl2-ck{box-shadow:0 0 0 2px #fff,0 2px 4px rgba(20,90,55,.4)}
 .pl-offall{min-height:40px;padding-inline:16px!important}
 .c1-select-fake{text-align:start!important;justify-content:flex-start}
-@media(min-width:761px){.gmg-filters,.plan-units,.kh-cat{overflow:visible!important}.stu-card{padding-top:42px!important}}
+@media(min-width:761px){.gmg-filters,.kh-cat{overflow:visible!important}.stu-card{padding-top:42px!important}}
 
 .pl2-tile>svg{background:#FCEBE7}.pl2-tile:nth-child(2)>svg{background:#EEE9FD}.pl2-tile:nth-child(3)>svg{background:#FBF1D5}.pl2-tile:nth-child(4)>svg{background:#E0F1E8}.pl2-tile:nth-child(5)>svg{background:#E0F0ED}
 .pl2-tile.off>svg{background:#E4ECEA}
@@ -26084,7 +26104,9 @@ button.ywb-w:hover,.plan-uchip:hover,.stu-card:hover{box-shadow:var(--cardhv)!im
 .c1-modal .chip{border-radius:var(--r3)}
 /* حافة الزرّ السفلية لا تُقصّ داخل الأشرطة المنزلقة */
 #page-lib .sh-tabs{padding-block:3px 8px;margin-block:10px 8px}
-.gmg-filters{padding:3px 2px 9px}.plan-units{padding-bottom:12px}
+.gmg-filters{padding:3px 2px 9px}
+/* الشريط يُمرَّر أفقياً، فيقصّ ما يخرج عنه: الهامش يتّسع لإطار الوحدة المختارة وارتفاعها عند المرور */
+.plan-units{padding:8px 4px 12px;margin-top:-6px;scroll-padding-inline:4px}
 :is(.chip-row,div):has(>.msgs-tab){padding-block:3px 8px}
 /* حقول النوافذ */
 .c1-modal .acct-in,.c1-modal input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]),.c1-modal textarea{background:#F6FAF9;border-color:transparent;border-radius:var(--r2);box-shadow:inset 0 0 0 1.5px #C3D8D3}
