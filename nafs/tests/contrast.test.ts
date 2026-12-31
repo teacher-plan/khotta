@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { COLORS } from '../src/content/money.ts';
 
 const css = readFileSync(new URL('../src/styles/tokens.css', import.meta.url), 'utf8');
 const scenes = [...css.matchAll(/\[data-scene='(\w+)'\] \{([^}]+)\}/g)].map((m) => ({
@@ -34,4 +35,12 @@ describe('التباين', () => {
       for (const [fg, bg] of TEXT_PAIRS) expect(ratio(s.vars[fg]!, s.vars[bg]!), `${fg}/${bg}`).toBeGreaterThanOrEqual(4.5);
       for (const bg of ['surface', 'sky'] ) expect(ratio(s.vars.focus!, s.vars[bg]!), `focus/${bg}`).toBeGreaterThanOrEqual(3);
     });
+  it('قسم المال: يعرّف كل متغيّرات المشاهد، ونصوصه وألوان أقسامه ≥ ٤٫٥', () => {
+    const v = Object.fromEntries([...css.split("[data-section='money'] {")[1]!.matchAll(/--([\w-]+): (#\w{6})/g)].map((m) => [m[1]!, m[2]!]));
+    for (const name of Object.keys(scenes[0]!.vars)) if (name !== 'ridge-far') expect(v, name).toHaveProperty(name);
+    for (const [fg, bg] of [
+      ...TEXT_PAIRS, ['ink', 'card'], ['ink-soft', 'card'], ['accent', 'surface'], ['accent', 'card'], ['on-hero-soft', 'hero'], ['ink', 'hero'], ['on-bar', 'bar'], ['on-bar-soft', 'bar'],
+    ] as const) expect(ratio(v[fg]!, v[bg]!), `${fg}/${bg}`).toBeGreaterThanOrEqual(4.5);
+    for (const [name, [, deep]] of Object.entries(COLORS)) expect(ratio('#ffffff', deep), name).toBeGreaterThanOrEqual(4.5);
+  });
 });

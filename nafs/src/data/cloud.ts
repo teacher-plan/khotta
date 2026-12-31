@@ -203,6 +203,7 @@ class Cloud {
   private async expelled(): Promise<void> {
     const now = await this.api.state().catch(() => null);
     if (now) this.set({ gate: now.exists && now.vid === this.saved?.vid ? 'enter' : 'gone' });
+    else this.later(3000);
   }
 
   /** بعد حذف الخزنة من جهاز آخر: يبقي نسخة هذا الجهاز لخزنة جديدة، أو يمسحها. */

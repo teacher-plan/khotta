@@ -10,7 +10,7 @@ import { Gate } from '../screens/Gate.tsx';
 import { Help } from '../screens/Help.tsx';
 import { Lapse, Situation } from '../screens/Moment.tsx';
 import { Plan } from '../screens/Plan.tsx';
-import { EntryPage, FixedPage, GoalPage, Goals, Money, Month } from '../screens/Money.tsx';
+import { EntryPage, FixedPage, GoalPage, Goals, Money, Month, SectionEdit, SectionPage } from '../screens/Money.tsx';
 import { Program, ProgramDayPage } from '../screens/Program.tsx';
 import { Settings } from '../screens/Settings.tsx';
 import { Account, Conflicts, HelpSettings, ReminderSettings } from '../screens/SettingsPages.tsx';
@@ -35,16 +35,19 @@ export function App() {
   // المساعدة لا تنتظر الرمز أبدًا
   const gated = gate !== 'open' && route[0] !== 'help';
   const path = route.join('/');
+  const inMoney = !gated && route[0] === 'money';
   const onSky = gated || path === 'today' || route[0] === 'help';
 
   useLayoutEffect(() => {
     const root = document.documentElement;
     root.dataset.scene = scene;
+    if (inMoney) root.dataset.section = 'money';
+    else delete root.dataset.section;
     root.dataset.text = prefs.textSize;
     // لون شريط الحالة في iPhone يتبع أعلى الشاشة المعروضة
     const top = getComputedStyle(root).getPropertyValue(onSky ? '--sky' : '--surface');
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', top.trim());
-  }, [scene, prefs.textSize, onSky]);
+  }, [scene, prefs.textSize, onSky, inMoney]);
 
   const update = (change: Partial<Preferences>) => {
     const next = { ...prefs, ...change };
@@ -52,7 +55,7 @@ export function App() {
     setSaveFailed(!savePreferences(next));
   };
 
-  const [a, b, c] = route;
+  const [a, b, c, d] = route;
   const screen = () => {
     if (gated) return <Gate gate={gate} />;
     if (a === 'help') return <Help now={now} today={today} />;
@@ -68,9 +71,13 @@ export function App() {
     if (a === 'money') {
       if (b === 'fixed') return <FixedPage today={today} />;
       if (b === 'goals') return c ? <GoalPage id={c} today={today} /> : <Goals />;
-      if (b === 'month') return <Month today={today} day={isDayKey(c) && c <= today ? c : today} />;
-      if (b === 'entry' && c) return <EntryPage id={c} today={today} />;
-      return <Money today={today} />;
+      const day = [b, c, d].find(isDayKey) ?? today;
+      const past = day <= today ? day : today;
+      if (b === 'details') return <Month today={today} day={past} />;
+      if (b === 'entry' && c) return <EntryPage id={c} section={d} today={today} />;
+      if (b === 'cat' && c) return <SectionPage id={c} today={today} day={past} />;
+      if (b === 'section' && c) return <SectionEdit id={c} />;
+      return <Money today={today} day={past} />;
     }
     if (a === 'moment') return <Situation today={today} />;
     if (a === 'lapse') return <Lapse today={today} />;

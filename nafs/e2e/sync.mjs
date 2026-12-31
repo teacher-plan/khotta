@@ -113,9 +113,10 @@ try {
   await phone.axe('help');
   await phone.tap('أغلق');
   await phone.checkin('وهمي ١');
-  await phone.to('money');
+  await phone.to('money/entry/new');
   await phone.page.getByLabel('المبلغ بالريال').fill('٧٫٣٥٠');
-  await phone.tap('احفظ المصروف');
+  await phone.tap('احفظ');
+  await phone.page.waitForURL(/#\/money\/20/);
   await phone.to('worship');
   await phone.page.getByRole('group', { name: 'الفجر' }).getByRole('button', { name: 'في جماعة' }).click();
   await phone.sync();
@@ -134,7 +135,7 @@ try {
   await tablet.sync();
   assert.equal(await tablet.note(), 'وهمي ١');
   await tablet.to('money');
-  await tablet.page.getByText('٧٫٣٥٠ ر.ع').waitFor();
+  await tablet.page.getByText('7.350 ر.ع.').first().waitFor();
   await tablet.to('worship');
   await tablet.page.getByText('في جماعة: ١ من ١ سجّلتها.').waitFor();
   await tablet.to('plan');
@@ -182,12 +183,17 @@ try {
   await phone.to('settings/account');
   await phone.shot('account');
   await phone.axe('account');
+  await tablet.page.waitForTimeout(2500); // لا مزامنة مؤجّلة من الخطوة السابقة تُخفي العطل
   await phone.page.getByLabel('الرمز الجديد').fill('شاي 9173');
   await phone.tap('غيّر الرمز');
   await phone.page.getByText('تغيّر رمزك').waitFor();
   await tablet.to('settings/account');
+  // السؤال الذي يلي رفض الجلسة يتعثّر مرة: يُعاد وحده ولا يعلق الجهاز
+  let stumbled = false;
+  await tablet.context.route('**/api/state', (r) => ((stumbled = true), r.fulfill({ status: 503, json: {} })), { times: 1 });
   await tablet.tap('زامن الآن');
   await tablet.head('أهلًا بك');
+  assert.ok(stumbled);
   await tablet.enter(CODE);
   await tablet.page.getByText('الرمز غير صحيح.').waitFor();
   await tablet.enter('شاي ٩١٧٣');

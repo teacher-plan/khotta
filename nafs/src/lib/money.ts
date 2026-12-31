@@ -1,6 +1,8 @@
 /** المبالغ أعداد صحيحة بالبيسة، فلا كسور تتراكم. */
 import type { Tables } from '../data/schema.ts';
-import { addDays, dayKey, digits, toDate } from './days.ts';
+import { SECTIONS, SPECIAL, type Section } from '../content/money.ts';
+import { sectionId } from '../data/ids.ts';
+import { addDays, dayKey, toDate } from './days.ts';
 
 export type Entry = Tables['money_entries'];
 export type Fixed = Tables['money_fixed'];
@@ -20,13 +22,23 @@ export function parseAmount(text: string): number | null {
   const n = Number(m[1] || 0) * 1000 + Number((m[2] ?? '').padEnd(3, '0'));
   return n > 0 && n <= MAX ? n : null;
 }
+/** في قسم المال وحده الأرقام 0-9، لأن الصفر العربي نقطة يصعب قراءتها في المبالغ. */
 export function money(n: number): string {
   const a = Math.abs(n);
-  const whole = String(Math.floor(a / 1000)).replace(/\B(?=(\d{3})+$)/g, '٬');
-  const rest = a % 1000;
-  return digits(whole + (rest ? `٫${String(rest).padStart(3, '0')}` : ''));
+  return `${String(Math.floor(a / 1000)).replace(/\B(?=(\d{3})+$)/g, ',')}.${String(a % 1000).padStart(3, '0')}`;
 }
-export const rial = (n: number) => `${money(n)} ر.ع`;
+export const rial = (n: number) => `${money(n)} ر.ع.`;
+const format = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('ar-u-ca-gregory-nu-latn', o);
+const DAY = format({ weekday: 'long', day: 'numeric', month: 'long' });
+const SHORT = format({ day: 'numeric', month: 'long' });
+const MONTH = format({ month: 'long', year: 'numeric' });
+export const dayName = (day: string) => DAY.format(toDate(day));
+export const shortDay = (day: string) => SHORT.format(toDate(day));
+/** شهر يبدأ يوم ١ يُسمّى باسمه، وغيره بحدّيه. */
+export const periodName = (p: Period) => (p.start.endsWith('-01') ? MONTH.format(toDate(p.start)) : `${shortDay(p.start)} – ${shortDay(addDays(p.end, -1))}`);
+export const countName = (n: number) =>
+  n === 0 ? 'لا مصاريف هذا الشهر' : n === 1 ? 'مصروف واحد' : n === 2 ? 'مصروفان' : n <= 10 ? `${n} مصاريف` : `${n} مصروفًا`;
+
 /** للكتابة في خانة التعديل. */
 export const plain = (n: number) => String(n / 1000);
 
@@ -80,3 +92,27 @@ export function compare(b: Books, p: Period, today: string, payday: number) {
   const old = report(b, span);
   return { partial, known: b.entries.some((e) => e.category !== 'adjust' && inPeriod(e.day, before)), spent: old.spent, byCategory: old.byCategory };
 }
+
+export interface Shelf extends Section {
+  /** رقم صفّه المحفوظ. */
+  row: string;
+  custom: boolean;
+}
+/** الجاهزة بتعديلاته، ثم ما أنشأه بترتيب إنشائه. */
+export function sectionsOf(rows: (Tables['money_sections'] & { id: string })[]): Shelf[] {
+  const own = new Map(rows.map((r) => [r.id, r]));
+  const ready = SECTIONS.map((s, i): Shelf => {
+    const row = sectionId(i);
+    const r = own.get(row);
+    own.delete(row);
+    return { ...s, ...(r && { name: r.name, icon: r.icon, color: r.color, shown: r.shown }), row, custom: false };
+  });
+  const mine = [...own.values()].sort((a, b) => a.at - b.at).map((r): Shelf => ({ id: r.id, name: r.name, icon: r.icon, color: r.color, shown: r.shown, row: r.id, custom: true }));
+  return [...ready, ...mine];
+}
+/** قسم حُذف على جهاز آخر لا يُسقط مصروفاته: تظهر تحت «أخرى». */
+export const sectionOf = (list: Shelf[], id: string) => list.find((s) => s.id === id) ?? list.find((s) => s.id === 'other')!;
+export const entryName = (list: Shelf[], id: string) => SPECIAL[id] ?? sectionOf(list, id).name;
+/** الهمزات والتاء المربوطة والأرقام العربية لا تفرّق في البحث. */
+export const fold = (t: string) =>
+  t.replace(/[\u064b-\u0652]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[٠-٩]/g, (c) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(c))).toLowerCase().trim();

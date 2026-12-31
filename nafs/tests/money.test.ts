@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { compare, money, parseAmount, perDay, periodOf, plain, previous, report, type Books } from '../src/lib/money.ts';
+import { SECTIONS, COLORS, ICON_NAMES } from '../src/content/money.ts';
+import { sectionId } from '../src/data/ids.ts';
+import { compare, countName, entryName, fold, money, parseAmount, perDay, periodName, periodOf, plain, previous, report, sectionOf, sectionsOf, type Books } from '../src/lib/money.ts';
 
 const out = (day: string, amount: number, category = 'food') => ({ day, kind: 'out', amount, category, note: null }) as Books['entries'][number];
 const empty: Books = { entries: [], fixed: [], moves: [] };
@@ -11,7 +13,7 @@ describe('المبالغ', () => {
     for (const t of ['', '.', '0', 'abc', '-5', '1.2.3', '1.2345', '99999999', '5 ريال']) expect(parseAmount(t), t).toBeNull();
   });
   it('تُعرض كاملة، وتعود كما كانت عند التعديل', () => {
-    expect([money(2500), money(12_000), money(1_234_567_050), money(5)]).toEqual(['٢٫٥٠٠', '١٢', '١٬٢٣٤٬٥٦٧٫٠٥٠', '٠٫٠٠٥']);
+    expect([money(2500), money(12_000), money(1_234_567_050), money(5)]).toEqual(['2.500', '12.000', '1,234,567.050', '0.005']);
     for (const n of [1, 5, 250, 1100, 12_345, 999_999_999]) expect(parseAmount(plain(n))).toBe(n);
   });
 });
@@ -65,5 +67,28 @@ describe('الحساب', () => {
     expect(compare(b, p, '2030-01-10', 1)).toMatchObject({ partial: true, known: true, spent: 3000 });
     expect(compare(b, p, '2030-03-01', 1)).toMatchObject({ partial: false, spent: 7000 });
     expect(compare(empty, p, '2030-01-10', 1).known).toBe(false);
+  });
+});
+
+describe('الأقسام', () => {
+  const row = (id: string, name: string, at: number, shown = true) => ({ id, name, icon: 'star', color: 'teal', shown, at });
+  it('التعديل يغلب الجاهز، والجديد بعده بترتيبه، والمحذوف يعود إلى «أخرى»', () => {
+    const list = sectionsOf([row('b', 'ب', 2), row('a', 'أ', 1), row(sectionId(0), 'بيتي', 9, false)]);
+    expect(list).toHaveLength(SECTIONS.length + 2);
+    expect(list[0]).toMatchObject({ id: 'home', name: 'بيتي', shown: false, custom: false });
+    expect(list.slice(-2).map((s) => s.id)).toEqual(['a', 'b']);
+    expect([sectionOf(list, 'gone').id, entryName(list, 'income'), entryName(list, 'a')]).toEqual(['other', 'دخل إضافي', 'أ']);
+  });
+  it('لكل قسم جاهز لون ورمز موجودان', () => {
+    for (const s of SECTIONS) {
+      expect(COLORS[s.color], s.id).toBeDefined();
+      expect(ICON_NAMES.map(([i]) => i)).toContain(s.icon);
+    }
+  });
+  it('الأسماء والعدد والبحث', () => {
+    expect([1, 2, 5, 11].map(countName)).toEqual(['مصروف واحد', 'مصروفان', '5 مصاريف', '11 مصروفًا']);
+    expect(periodName(periodOf('2030-01-10', 1))).toBe('يناير 2030');
+    expect(periodName(periodOf('2030-01-10', 25))).toBe('25 ديسمبر – 24 يناير');
+    expect(fold('قهوة أحمد ٢')).toContain(fold('قهوه احمد 2'));
   });
 });

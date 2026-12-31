@@ -52,7 +52,6 @@ export function Today({ now, today, prefs, onChange }: Props) {
           {late ? rows.reverse() : rows}
           <RowLink to="worship" title="صلاتي وأذكاري" detail={prayers ? `سجّلت ${digits(prayers)} من ${digits(5)} صلوات` : 'الصلوات، وأذكار الصباح والمساء'} />
           <RowLink to="worship/duas" title="دعاء اليوم" detail="للصبر والعون" />
-          <RowLink to="money" title="أموالي" detail="سجّل مصروفًا أو راجع شهرك" />
           <RowLink to="moment" title="سجّل موقفًا" detail="إن أردت أن تفهمه لاحقًا" />
         </ul>
         <Summary today={today} open={prefs.showSummary} onToggle={() => onChange({ showSummary: !prefs.showSummary })} />
