@@ -4,7 +4,8 @@
 if(window.KH)return;
 const BASE=new URL('.',document.currentScript.src).href;
 const ART=/*ART*/{};
-const RX=[[/متقدمة/,'matha'],[/أساسية/,'mathb'],[/رياضيات/,'math'],[/أحب لغتي/,'love'],[/العربية/,'ar'],[/الإنجليزية/,'en'],[/الفيزياء/,'phy'],[/الكيمياء/,'chem'],[/الأحياء/,'bio'],
+ART.fr=['#A9C7F5',ART.en[1],'اللغة الفرنسية'];ART.de=['#FFD98A',ART.en[1],'اللغة الألمانية'];
+const RX=[[/متقدمة/,'matha'],[/أساسية/,'mathb'],[/رياضيات/,'math'],[/أحب لغتي/,'love'],[/العربية/,'ar'],[/الإنجليزية/,'en'],[/الفرنسية/,'fr'],[/الألمانية/,'de'],[/الفيزياء/,'phy'],[/الكيمياء/,'chem'],[/الأحياء/,'bio'],
   [/البيئية/,'env'],[/الحضارة/,'civ'],[/الإسلامية/,'isl'],[/ديني/,'dini'],[/الاقتصادية/,'geoe'],[/التقنيات الحديثة/,'geot'],[/الجغرافيا/,'geo'],[/التاريخ/,'hist'],[/وطني/,'watan'],[/الهوية/,'huw'],
   [/الاجتماعية/,'soc'],[/من حولي/,'world'],[/تقنية/,'ict'],[/الرقمي/,'digi'],[/الحياتية/,'life'],[/الموسيقية/,'mus'],[/الرياضة/,'sport'],[/التشكيلية/,'art'],[/المهني/,'career'],[/العلوم/,'sci']];
 // رمز المادة في روابط الاختبارات ← رمز الرسمة
@@ -27,7 +28,7 @@ root.dataset.theme=get('talib_theme')==='dark'?'dark':'light';
 const BUD={salem:['سالم','#FFC53D','يحبّ المسائل الصعبة'],maryam:['مريم','#8CCBFF','ترتّب أفكارها قبل الحلّ'],majid:['ماجد','#BDEFD0','يقود فريقه ويساعد زملاءه'],shaikha:['شيخة','#FFD9A8','تخطّط ليومها من الصباح'],
   said:['سعيد','#FFC4B4','يقرأ كل ما يقع في يده'],reem:['ريم','#C9E7FF','تحبّ القصص والحروف'],hamad:['حمد','#86E0A6','يتعلّم باللعب والحركة'],noura:['نورة','#D3C0FF','ترسم ما تفهمه'],
   azzan:['عزّان','#FFE29B','يحبّ التاريخ والحكايات'],aisha:['عائشة','#FFB9CC','تحاول حتى تصل'],yousuf:['يوسف','#B9EDE6','يسأل حتى يفهم'],hind:['هند','#FFD98A','تكتشف شيئاً جديداً كل يوم']};
-const buddy=()=>get('talib_buddy');            // اسم الرفيق، أو none، أو null لمن لم يختر بعد
+const buddy=()=>get('talib_buddy');            // اسم الرفيق، أو null لمن لم يختر بعد (none من نسخة سابقة: يُسأل من جديد)
 const src=(b,pose,g)=>BASE+'chars/'+b+(+g>=10?'T':'')+'-'+pose+'.svg';
 const img=(pose,cls,g)=>{const b=buddy();return BUD[b]?`<img class="kbud ${cls||''}" src="${src(b,pose,g||get('talib_grade'))}" alt="" aria-hidden="true">`:'';};
 function layer(html,label){const d=document.createElement('div');d.className='klay';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-label',label);d.innerHTML=html;document.body.appendChild(d);root.style.overflow='hidden';d.done=()=>{d.remove();root.style.overflow='';};return d;}
@@ -39,14 +40,14 @@ function pickIn(d,cur,on){const up=()=>{d.querySelectorAll('[data-b]').forEach(b
 const setBud=k=>{set('talib_buddy',k);if(BUD[k])['wave','cheer','think','oops','show'].forEach(p=>{new Image().src=src(k,p,get('talib_grade'));});};   // تُحمَّل وضعياتها مسبقاً (وتُحفظ بلا إنترنت)
 function chooseBuddy(cb){
   let cur=BUD[buddy()]?buddy():'';
-  const d=layer(`<div class="ktop"><h1>اختر شخصيتك</h1></div>${grid(get('talib_grade'))}<div class="kact"><button type="button" class="kb2" data-x="none">بدون شخصية</button><button type="button" class="kb1" data-x="ok">هذه شخصيتي</button></div>`,'اختيار الشخصية');
+  const d=layer(`<div class="ktop"><h1>اختر شخصيتك</h1></div>${grid(get('talib_grade'))}<div class="kact"><button type="button" class="kb1" data-x="ok">هذه شخصيتي</button></div>`,'اختيار الشخصية');
   pickIn(d,cur,k=>{cur=k;d.querySelector('.kb1').disabled=!k;});
-  d.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{setBud(b.dataset.x==='none'?'none':cur);d.done();if(cb)cb();});
+  d.querySelector('[data-x=ok]').onclick=()=>{setBud(cur);d.done();if(cb)cb();};
 }
 
 /* ── التسجيل أول الدخول (٢٧ ديسمبر): الاسم، ثم الصف، ثم الشخصية ──
    الاسم يُحفظ في talib_set.name (الاسم نفسه الذي يناديه به المعلّم)، ويصل مع الصف إلى الإدارة وحدها (talib_register).
-   talib_me: '1' سجّل اسمه بعد أن قرأ ذلك، '0' تخطّى فلا يُرسل عنه شيء. رمز التسجيل talib_rid منفصل عن رمز الزيارات عمداً.
+   talib_me: '1' سجّل اسمه بعد أن قرأ ذلك، '0' حذف اسمه من عندنا فلا يُرسل عنه شيء حتى يسجّل ثانية. رمز التسجيل talib_rid منفصل عن رمز الزيارات عمداً.
    يُجدَّد مرة كل شهر ما دام الطالب يدخل، فيُحذف من عندنا من غاب سنة. */
 const NRX=/^[\p{L}\p{M}][\p{L}\p{M} ]{0,18}[\p{L}\p{M}]$/u;
 const tidy=n=>String(n||'').replace(/[\u0640\u200e\u200f]/g,'').replace(/\s+/g,' ').trim().slice(0,20);
@@ -63,30 +64,34 @@ async function sync(){
     if(q.ok&&await q.json()===true)set('talib_me_s',k);}catch(_){}syn=0;
 }
 const GR=['الأول','الثاني','الثالث','الرابع','الخامس','السادس','السابع','الثامن','التاسع','العاشر','الحادي عشر','الثاني عشر'];
+// التسجيل إلزامي (٢٧ ديسمبر — طلب الأستاذ عيسى): لا تخطّي للاسم ولا للشخصية، من أي صفحة دخل الطالب.
+// من نقصه شيء (تخطّى سابقاً مثلاً) يُسأل عن الناقص وحده. ومتصفّح لا يحفظ شيئاً لا يُسأل، وإلا تكرّر السؤال في كل صفحة.
+const okName=()=>get('talib_me')==='1'&&NRX.test(nick()),keeps=()=>{set('talib_t','1');const k=get('talib_t')==='1';try{localStorage.removeItem('talib_t');}catch(_){}return k;};
+const unreg=()=>window===top&&!(okName()&&+get('talib_grade')&&BUD[buddy()])&&keeps();
 function join(cb){
   const had=+get('talib_grade')||0;let g=had,cur=BUD[buddy()]?buddy():'',nm=nick(),i=0;
-  const st=had?['n','b','h']:['n','g','b','h'],d=layer('','التسجيل');d.classList.add('kj');
-  const top=t=>`<div class="kjt">${i?'<button type="button" class="kbk" data-x="back" aria-label="رجوع">'+ic('back')+'</button>':'<span></span>'}<div class="kdt" role="img" aria-label="الخطوة ${ar(i+1)} من ${ar(st.length-1)}">${st.slice(0,-1).map((_,j)=>`<i${j===i?' class="on"':''}></i>`).join('')}</div>${t||'<span></span>'}</div>`;
+  const st=[okName()?'':'n',had?'':'g',BUD[buddy()]?'':'b','h'].filter(Boolean),d=layer('','التسجيل');d.classList.add('kj');
+  const bg=[...document.body.children].filter(x=>x!==d&&!x.inert);bg.forEach(x=>x.inert=true);
+  const bar=()=>`<div class="kjt">${i?'<button type="button" class="kbk" data-x="back" aria-label="رجوع">'+ic('back')+'</button>':'<span></span>'}<div class="kdt" role="img" aria-label="الخطوة ${ar(i+1)} من ${ar(st.length-1)}">${st.slice(0,-1).map((_,j)=>`<i${j===i?' class="on"':''}></i>`).join('')}</div><span></span></div>`;
   const go=k=>{i+=k;show();};
   function show(){
     const s=st[i];d.dataset.s=s;d.scrollTop=0;
     if(s==='n'){
-      d.innerHTML=top('<button type="button" class="ksk" data-x="skip">تخطّي</button>')+`<form class="kjb"><div class="k3" aria-hidden="true">${['maryam','salem','shaikha'].map((b,j)=>`<img src="${src(b,j===1?'wave':'calm',g)}" alt="">`).join('')}</div><h1>أهلاً بك! ما اسمك؟</h1><p>لنناديك به في دروسك.</p><label class="ksr" for="kn">اسمك الأول</label><input id="kn" maxlength="20" autocomplete="given-name" enterkeyhint="next" placeholder="اسمك الأول" value="${esc(nm)}"><p class="ker" role="alert"></p><p class="kpv">يصل اسمك وصفّك إلى إدارة خُطّة فقط، ولا يراهما غيرها. الاسم الأول يكفي.</p><div class="kact"><button class="kb1">التالي</button></div></form>`;
+      d.innerHTML=bar()+`<form class="kjb"><div class="k3" aria-hidden="true">${['maryam','salem','shaikha'].map((b,j)=>`<img src="${src(b,j===1?'wave':'calm',g)}" alt="">`).join('')}</div><h1>أهلاً بك! ما اسمك؟</h1><p>لنناديك به في دروسك.</p><label class="ksr" for="kn">اسمك الأول</label><input id="kn" maxlength="20" autocomplete="given-name" enterkeyhint="next" placeholder="اسمك الأول" value="${esc(nm)}"><p class="ker" role="alert"></p><p class="kpv">يصل اسمك وصفّك إلى إدارة خُطّة فقط، ولا يراهما غيرها. الاسم الأول يكفي.</p><div class="kact"><button class="kb1">التالي</button></div></form>`;
       const f=d.querySelector('form'),e=d.querySelector('#kn');
-      f.onsubmit=ev=>{ev.preventDefault();const v=tidy(e.value);if(!NRX.test(v)){d.querySelector('.ker').textContent=v?'اكتب اسمك بالحروف فقط.':'اكتب اسمك، أو اضغط «تخطّي».';e.focus();return;}nm=v;nick(v);set('talib_me','1');go(1);};
-      d.querySelector('[data-x=skip]').onclick=()=>{set('talib_me','0');go(1);};
+      f.onsubmit=ev=>{ev.preventDefault();const v=tidy(e.value);if(!NRX.test(v)){d.querySelector('.ker').textContent=v?'اكتب اسمك بالحروف فقط.':'اكتب اسمك لتبدأ.';e.focus();return;}nm=v;nick(v);set('talib_me','1');go(1);};
     }else if(s==='g'){
-      d.innerHTML=top()+`<div class="kjb"><h1>في أي صف أنت${get('talib_me')==='1'?' يا '+esc(nm):''}؟</h1><p>لنعرض لك دروس صفّك.</p><div class="kgr">${GR.map((n,j)=>`<button type="button" data-g="${j+1}" aria-label="الصف ${n}"${g===j+1?' aria-pressed="true"':''}>${ar(j+1)}</button>`).join('')}</div></div>`;
+      d.innerHTML=bar()+`<div class="kjb"><h1>في أي صف أنت${get('talib_me')==='1'?' يا '+esc(nm):''}؟</h1><p>لنعرض لك دروس صفّك.</p><div class="kgr">${GR.map((n,j)=>`<button type="button" data-g="${j+1}" aria-label="الصف ${n}"${g===j+1?' aria-pressed="true"':''}>${ar(j+1)}</button>`).join('')}</div></div>`;
       d.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{g=+b.dataset.g;set('talib_grade',g);go(1);});
     }else if(s==='b'){
-      d.innerHTML=top('<button type="button" class="ksk" data-x="none">بدون</button>')+`<div class="kjb"><h1>اختر شخصيتك</h1>${grid(g)}<div class="kact"><button type="button" class="kb1" data-x="ok">هذه شخصيتي</button></div></div>`;
+      d.innerHTML=bar()+`<div class="kjb"><h1>اختر شخصيتك</h1>${grid(g)}<div class="kact"><button type="button" class="kb1" data-x="ok">هذه شخصيتي</button></div></div>`;
       pickIn(d,cur,k=>{cur=k;d.querySelector('.kb1').disabled=!k;});
-      d.querySelector('[data-x=ok]').onclick=()=>{setBud(cur);go(1);};d.querySelector('[data-x=none]').onclick=()=>{setBud('none');go(1);};
+      d.querySelector('[data-x=ok]').onclick=()=>{setBud(cur);go(1);};
     }else{
       const n=get('talib_me')==='1'?nick():'',b=BUD[buddy()];
       d.style.setProperty('--h',b?b[1]:'#86E0A6');
       d.innerHTML=`<div class="kjb khl">${img('cheer','',g)}<h1>${n?'أهلاً يا '+esc(n)+'!':'أهلاً بك!'}</h1><p>${b?b[0]+' معك في كل درس.':'كل شيء جاهز لك.'}</p><div class="kact"><button type="button" class="kb1" data-x="end">ابدأ</button></div></div>`;
-      d.querySelector('[data-x=end]').onclick=()=>{d.done();if(cb)cb(g);};sync();
+      d.querySelector('[data-x=end]').onclick=()=>{bg.forEach(x=>x.inert=false);d.done();if(cb)cb(g);};sync();
     }
     const bk=d.querySelector('[data-x=back]');if(bk)bk.onclick=()=>go(-1);
     const h=d.querySelector('h1');h.tabIndex=-1;h.focus({preventScroll:true});
@@ -219,5 +224,8 @@ async function saveGrade(g,tick){
 const app={isApp,ios,install,need,save:saveGrade,can:()=>!isApp()&&get('talib_app')!=='done',on:f=>appCbs.push(f)};
 
 const css=document.createElement('style');css.textContent=`/*CSS*/`;document.head.appendChild(css);
-window.KH={BASE,ART,EXK,BUD,LOGO,key,art,color,ic,theme,buddy,img,chooseBuddy,join,nick,sync,tidy,NRX,games,gameSoon,app,rest,tabs,live,liveShow,liveHi,daily,dailyDone,dkey,days,card,layer,ar,name:k=>(ART[k]||[])[2]||k};
+window.KH={unreg,BASE,ART,EXK,BUD,LOGO,key,art,color,ic,theme,buddy,img,chooseBuddy,join,nick,sync,tidy,NRX,games,gameSoon,app,rest,tabs,live,liveShow,liveHi,daily,dailyDone,dkey,days,card,layer,ar,name:k=>(ART[k]||[])[2]||k};
+// الرئيسية تفتح التسجيل بنفسها (KH.own)، وبقية الصفحات من هنا ثم تُعاد لتعرض اسمه وصفّه
+const gate=()=>{if(!KH.own&&unreg())join(()=>location.reload());};
+document.readyState==='loading'?document.addEventListener('DOMContentLoaded',gate):gate();
 })();

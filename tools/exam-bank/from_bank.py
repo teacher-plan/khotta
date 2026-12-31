@@ -276,7 +276,7 @@ def build(f):
     head=re.sub(r'<title>.*?</title>',f'<title>اختبار {nm} · {GR[g]} · {yy} · {FN}</title>',head); head=re.sub(r'(<meta name="description" content=").*?"',lambda m:m[1]+f'امتحان {nm} للصف {GR[g]}، {FS} {yy} ({pn}{"، "+place if place else ""}) بصيغة تفاعلية تُصحَّح فوراً."',head)
     head=re.sub(r'<p class="note">.*?</p>',f'<p class="note" data-src="bank">{pv}</p>',head)
     qs=',\n'.join(js(q) for q in Q)
-    if sj in('fr','de'): head=head.replace('kh.js?v=9','kh.js?v=10'); tail=tail.replace('exam.js?v=10','exam.js?v=11')
+    if sj in('fr','de'): head=head.replace('kh.js?v=11','kh.js?v=11'); tail=tail.replace('exam.js?v=10','exam.js?v=11')
     if 'غليظ' in qs or re.search('تحت(ه|ها|هما) خط',qs): qs=re.sub(r'(<br>|>)?<b>((?:(?!<\\?/b>).)*?[^:])<(\\?)/b>(<br>)?',lambda m:m[0] if (m[1] and m[4]) or re.match(r'\([٠-٩]',m[2]) else f'{m[1] or ""}<u>{m[2]}<{m[3]}/u>{m[4] or ""}',qs).replace('المكتوبة بخط غليظ','التي تحتها خط').replace('المكتوبتين بخط غليظ','اللتين تحتهما خط').replace('مكتوبة بخط غليظ','تحتها خط').replace('المكتوب بخط غليظ','الذي تحته خط').replace('كُتبت بخط غليظ','تحتها خط').replace('كُتب بخط غليظ','تحته خط')   # الغليظ لا يُميَّز في خط الاختبارات
     if 'غليظ' in qs: print('⚠ بقي «غليظ»',name)
     open(f'{EX}/{name}.html','w',encoding='utf8').write(head+'<script>\nconst Q=[\n'+qs+'\n];\nwindow.EXAM='+js(ex)[:-1]+',Q};\n'+tail)
