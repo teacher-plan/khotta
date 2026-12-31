@@ -16,7 +16,7 @@ import { orFetch, orErrCode } from "../_shared/ai.ts";
 import { SPEC_MATH, WRITING, MATH_RULES } from "./spec.ts";
 import { validate, SUBJECT, OTHER, ar, band } from "./validate.ts";
 import { pickBank } from "./bank.ts";
-import { resolve, bankGrid, validateSpec, scored, systemFor, gridText as specGrid, type Spec } from "./generic.ts";
+import { resolve, bankGrid, validateSpec, scored, systemFor, gridText as specGrid, attachFigs, drawable, figPath, b64, type Fig, type Spec } from "./generic.ts";
 import { withSubject } from "../_shared/subjectProfile.ts";
 import { guardVerses } from "../_shared/quran.ts";
 import { isServiceRoleRequest } from "../_shared/adminGuard.ts";
@@ -54,6 +54,8 @@ const MARKS_RULES = (kind: string) => [
 
 const LAB_EMAILS = ["xx@y.com", "teacherplane2026project@gmail.com"];
 // تشابه نصّ المفردة المولّدة مع مفردات الوزارة (ثلاثيّات حروف بعد التطبيع): ≥٠٫٧ = نسخٌ يُعاد توليده
+// رسوم امتحانات الوزارة المقصوصة في المستودع (tools/exam-bank/bank/fig)، ولا تُنشر على الموقع
+const FIG_BASE = "https://raw.githubusercontent.com/teacher-plan/khotta/main/tools/exam-bank/bank/fig/";
 function copyCheck(ex: Any, bank: Any[]): string[] {
   const norm = (s: unknown) => String(s ?? "").replace(/[\u064B-\u0652ـ]/g, "").replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   const grams = (s: string) => { const g = new Set<string>(); for (let i = 0; i + 3 <= s.length; i++) g.add(s.slice(i, i + 3)); return g; };
@@ -186,7 +188,7 @@ Deno.serve(async (req) => {
         // ٣١ ديسمبر: بعد نقل المخزن (tools/exam-bank/load.py) صار للدرس عشرات المفردات، فتُقرأ لكل درس وحده
         // حتى لا يستأثر درسٌ بالحدّ؛ والأقرب إلى الشبكة أولاً (الهدف والصعوبة والدرجة)، بلا تكرار النوع.
         const pools = await Promise.all(sel.map((r) => admin.from("exam_bank_items")
-          .select("id,curriculum_id,type,ao,level,marks,stem,parts,choices,answer,guidance,figure")
+          .select("id,curriculum_id,type,ao,level,marks,stem,parts,choices,answer,guidance,figure,item_no,exam_bank_sources(ext_id)")
           .eq("curriculum_id", r.id).neq("status", "rejected").order("id", { ascending: false }).limit(150)));
         sel.forEach((r, i) => {
           const pool: Any[] = pools[i].data || [];
@@ -195,6 +197,28 @@ Deno.serve(async (req) => {
           if (pick.length) bankBy[r.id] = pick;
         });
       }
+    }
+    // أشكال الدرس من المخزن (بقية المواد): حتى شكلين للدرس وستة للطلب، تُقرأ من المستودع وتُرفق للنموذج صوراً ليراها قبل أن يسأل عنها
+    const figs: Fig[] = [];
+    if (sp && !sp.en && drawable(sp)) {
+      const per = sel.length > 3 ? 1 : 2, cand: { path: string; x: Any }[] = [], used = new Set<string>();
+      for (const r of sel) {
+        const L = bankAll.filter((x) => x.curriculum_id === r.id && x.figure && !String(x.figure).startsWith("جدول:"));
+        // اختيار عشوائي حتى لا يتكرّر الشكل نفسه لكل معلّم
+        for (const x of L.sort(() => Math.random() - 0.5).slice(0, per)) {
+          const path = figPath(x.exam_bank_sources?.ext_id, x.item_no);
+          if (path && !used.has(path) && cand.length < 6) { used.add(path); cand.push({ path, x }); }
+        }
+      }
+      const got = await Promise.all(cand.map(async ({ path, x }) => {
+        try {
+          const q = await fetch(FIG_BASE + path, { signal: AbortSignal.timeout(6000) });
+          if (!q.ok) return null;
+          const u = new Uint8Array(await q.arrayBuffer());
+          return u.length < 150000 ? { src: "data:image/webp;base64," + b64(u), about: String(x.figure).slice(0, 400), stem: String(x.stem).slice(0, 200), les: sel.findIndex((r) => r.id === x.curriculum_id) } : null;
+        } catch { return null; }
+      }));
+      got.filter(Boolean).forEach((g: Any, i) => figs.push({ id: "ش" + ar(i + 1), src: g.src, about: g.about, ...{ stem: g.stem, code: codes[g.les] } } as Fig));
     }
     const bankUsed = Object.values(bankBy).reduce((a, v) => a + v.length, 0);
     const TYPE_AR: Record<string, string> = sp ? sp.meta.types : SPEC_MATH.types;
@@ -286,6 +310,10 @@ Deno.serve(async (req) => {
         (x.figure ? " | الشكل: " + String(x.figure).slice(0, 200) : "") +
         `\n   الإجابة: ${String(x.answer || "").slice(0, 300)}` + (x.guidance ? ` | الإرشادات: ${String(x.guidance).slice(0, 200)}` : "")).join("\n") });
     });
+    for (const f of figs as Any[]) {
+      content.push({ type: "text", text: `══ الأشكال المتاحة — ${f.id} (الدرس ${f.code}): ${f.about}\nسؤاله الأصلي (لا تُعده): ${f.stem}` });
+      content.push({ type: "image_url", image_url: { url: f.src } });
+    }
     for (const im of images) { content.push({ type: "text", text: im.tag }); content.push({ type: "image_url", image_url: { url: im.url } }); }
 
     const call = async (messages: Any[]) => {
@@ -320,7 +348,7 @@ Deno.serve(async (req) => {
         if (k >= 0 && k < ch.length) it.answer = k;
       }
       if (ex && sp) ex = guardVerses(ex, "exam " + subject);
-      errs = ex ? (sp ? validateSpec(ex, sp, codes, ranges, planOn ? plan : null, sources) : validate(ex, kind, grade, codes, gridRows, ranges, planOn ? plan : null)) : ["الردّ ليس JSON صالحاً بالشكل المطلوب."];
+      errs = ex ? (sp ? validateSpec(ex, sp, codes, ranges, planOn ? plan : null, sources, figs) : validate(ex, kind, grade, codes, gridRows, ranges, planOn ? plan : null)) : ["الردّ ليس JSON صالحاً بالشكل المطلوب."];
       if (ex && bankUsed) errs.push(...copyCheck(sp ? { forms: { "أ": scored(ex).map((x) => (x.element === "quran" || x.level === "recall" || x.strand === "memorization" ? null : x)) } } : ex, bankAll)); // كل مفردات الدروس، لا المرفقة وحدها
       if (!errs.length) break;
       messages.push({ role: "assistant", content: raw.slice(0, 12000) });
@@ -328,6 +356,7 @@ Deno.serve(async (req) => {
     }
     if (!ex) { await refundQuota(admin, user.id, user.email || "", "text"); return json({ error: "bad_output", message: "لم يُرجع النموذج اختباراً صالحاً." }, 502); }
 
+    if (sp) attachFigs(ex, figs);
     if (sp) return json({
       kind, spec: sp.sid, subject: sp.meta.subject, subject_name: subject, grade, semester, number, variant: String(b.variant || ""),
       title: String(ex.title || sp.cfg.name), plan: planOn ? plan : null, lessons: lessonsOut, forms: { "أ": ex.forms?.["أ"] || [] },

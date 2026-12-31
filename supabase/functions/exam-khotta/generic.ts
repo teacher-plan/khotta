@@ -28,14 +28,45 @@ const norm = (s: unknown) => String(s ?? "").replace(/[\u0610-\u061a\u064b-\u065
 const itemsOf = (ex: Any): Any[] => (Array.isArray(ex?.forms?.["أ"]) ? ex.forms["أ"] : []);
 export const scored = (ex: Any): Any[] => itemsOf(ex).filter((x) => x?.type !== "passage");
 
-export function validateSpec(ex: Any, sp: Spec, lessons: string[], ranges: Record<string, [number, number]>, plan: { lesson: string; type: string }[] | null, sources: string): string[] {
+// ── الأشكال (٣١ ديسمبر، ملاحظة الأستاذ عيسى): شكلٌ رسمي من مخزن الأسئلة منسوبٌ إلى الدرس (ref)، أو رسمٌ مبسّط يرسمه النموذج (svg).
+// يُعاد الرسم صورةً (data:) داخل <img>، فلا يعمل فيه أي كودٍ ولا رابط خارجي.
+export type Fig = { id: string; src: string; about: string };
+const FIG_SUBJECTS = ["science", "math", "social", "it", "music", "arts", "sport", "english"];
+export const drawable = (sp: Spec) => FIG_SUBJECTS.includes(sp.meta.subject);
+export const figPath = (ext: string, no: unknown): string | null => {
+  const m = /^(g\d+-[a-z]+)-\d{4}-(s[12])(-[a-z0-9-]+)?$/.exec(ext || "");
+  return m && /^[0-9a-z.-]+$/i.test(String(no)) ? `${m[1]}-${m[2]}/${ext}-${no}.webp` : null;
+};
+export function b64(u: Uint8Array): string { let s = ""; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s); }
+function svgError(v: unknown): string | null {
+  const t = String(v || "").trim();
+  if (!/^<svg[\s>][\s\S]*<\/svg>$/.test(t) || !/viewBox="[\d.\s-]+"/.test(t)) return "الرسم svg واحد كامل له viewBox";
+  if (t.length > 9000) return "الرسم أبسط من ذلك (حتى ٩٠٠٠ حرف)";
+  if (/<(script|foreignObject|image|use|style|a|iframe)\b|\son\w+=|href=|url\(\s*['"]?\s*(?!#)/i.test(t)) return "الرسم خطوط وأشكال ونصوص فقط، بلا صور ولا روابط ولا كود";
+  return null;
+}
+export function attachFigs(ex: Any, figs: Fig[]): Any {
+  for (const it of itemsOf(ex)) {
+    const f = it?.fig; if (!f) continue;
+    const b = figs.find((x) => x.id === f.ref);
+    if (b) it.fig = { src: b.src, alt: String(f.alt || b.about).slice(0, 300), from: "bank" };
+    else if (!svgError(f.svg)) {
+      let t = String(f.svg).trim(); if (!/xmlns=/.test(t)) t = t.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"');
+      it.fig = { src: "data:image/svg+xml;base64," + b64(new TextEncoder().encode(t)), alt: String(f.alt || "").slice(0, 300), from: "draw" };
+    } else delete it.fig;
+  }
+  return ex;
+}
+const isPic = (x: unknown) => typeof x === "string" && x.length <= 30 && /\p{Extended_Pictographic}/u.test(x) && !/[\p{L}<>]/u.test(x);
+
+export function validateSpec(ex: Any, sp: Spec, lessons: string[], ranges: Record<string, [number, number]>, plan: { lesson: string; type: string }[] | null, sources: string, figs: Fig[] = []): string[] {
   const E: string[] = [], { cfg, meta } = sp, F = meta.fields, rows: Row[] = cfg.rows, items = scored(ex);
   if (!items.length) return ["يجب أن يحتوي الناتج على forms.أ."];
   if (items.length !== rows.length) E.push(`عدد المفردات ${items.length}، والشبكة ${rows.length} مفردات بهذا الترتيب (النصوص من نوع passage لا تُعدّ).`);
   const src = norm(sources);
   itemsOf(ex).forEach((p, i) => {
     if (p?.type !== "passage") return;
-    if (!String(p.body || "").trim() && !(Array.isArray(p.verses) && p.verses.length)) E.push(`النصّ رقم ${i + 1} فارغ: اكتبه كاملاً في body أو verses.`);
+    if (!String(p.body || "").trim() && !(Array.isArray(p.verses) && p.verses.length) && !p.instruction) E.push(`النصّ رقم ${i + 1} فارغ: اكتبه كاملاً في body أو verses.`);
     // الشعر لا يُكتب من ذاكرة النموذج: كل بيت يُطابَق بمصادر الدرس
     for (const v of (Array.isArray(p.verses) ? p.verses : [])) {
       const half = (Array.isArray(v) ? v : [v]).map(norm).filter(Boolean);
@@ -82,10 +113,23 @@ export function validateSpec(ex: Any, sp: Spec, lessons: string[], ranges: Recor
     if (t === "order" && (it.items || []).length < 3) E.push(`${k}: الترتيب يحتاج ٣ عناصر على الأقل.`);
     if (m >= 2 && !/درج|mark/i.test(String(it?.guidance || ""))) E.push(`${k}: الإرشادات (guidance) توزّع الدرجات (${m}).`);
     if (hasVerseNote([it?.stem, it?.choices, it?.answer, it?.steps, parts])) E.push(`${k}: فيها آية لا تطابق المصحف: انقل الآية من مصدر الدرس حرفياً بين ﴿ ﴾.`);
-    if (/(الشكل|الصورة|الخريطة|الرسم|المخطط)\s+(الآتي|الآتية|المجاور|المجاورة|التالي|التالية|المقابل|المقابلة|أدناه|المرفق|المرفقة)/.test(String(it?.stem || "")) && !(it?.grid?.rows || []).length)
-      E.push(`${k}: تشير إلى شكل أو خريطة لا تظهر في الورقة. ضع البيانات في جدول grid أو صِف الموقف في النصّ.`);
+    if (/(الشكل|الصورة|الخريطة|الرسم|المخطط)\s+(الآتي|الآتية|المجاور|المجاورة|التالي|التالية|المقابل|المقابلة|أدناه|المرفق|المرفقة)/.test(String(it?.stem || "")) && !(it?.grid?.rows || []).length && !it?.fig)
+      E.push(`${k}: تشير إلى شكل أو خريطة لا تظهر في الورقة. أرفق الشكل في fig، أو ضع البيانات في جدول grid.`);
+    if (it?.fig) {
+      const e = it.fig.ref ? (figs.some((x) => x.id === it.fig.ref) ? null : `الشكل ${it.fig.ref} ليس في القائمة`) : svgError(it.fig.svg);
+      if (e) E.push(`${k}: ${e}.`);
+    }
+    // الإنجليزية: حيث تطلب الوثيقة صوراً فلكل بديل صورته
+    if (sp.en && /picture/i.test(r?.[3] || "")) {
+      const n = t === "mcq" ? (it.choices || []).length : t === "match" ? (it.right || []).length : 3, P: Any[] = Array.isArray(it.pics) ? it.pics : [];
+      if (P.length !== n || !P.every(isPic)) E.push(`${k}: "pics" must hold exactly ${n} pictures, each 1-3 emoji and no letters.`);
+      else if (new Set(P).size !== n) E.push(`${k}: the ${n} pictures must be clearly different.`);
+    }
   });
   if (new Set(items.map((x) => String(x?.objective || "").trim())).size < Math.ceil(items.length / 2) && !sp.en) E.push("نوّع الأهداف التعليمية: لا يتكرّر قياس الهدف نفسه في أكثر من مفردة.");
+  const fg = items.filter((x) => x?.fig), refs = fg.map((x) => x.fig.ref).filter(Boolean);
+  if (fg.length > 3) E.push("ثلاثة أشكال على الأكثر في الورقة.");
+  if (new Set(refs).size !== refs.length) E.push("لا تستعمل الشكل نفسه في مفردتين.");
   const used = new Set(items.map((x) => String(x?.lesson)));
   if (!sp.en && used.size < Math.min(lessons.length, items.length)) E.push(`وزّع المفردات على كل الدروس المحدّدة (${lessons.join("، ")})؛ المستعمل ${used.size}.`);
   return E;
@@ -104,13 +148,16 @@ const EXTRA: Record<string, string> = {
     "- كتابة الحديث: حديث ورد نصّه في الدروس المحدّدة وحدها، وإجابته نصّه كما ورد فيها. فإن لم يكن في الدروس المحدّدة نصّ محفوظ فاجعل المفردة في أقرب نصّ شرعي ورد فيها، ولا تكتب نصّاً من ذاكرتك.",
     "- لا تجعل الآية أو الحديث بديلاً خاطئاً ولا عبارة خاطئة. لا فتوى ولا ترجيح ولا مسألة خلافية خارج الكتاب.",
   ].join("\n"),
-  social: "- كل مفردة مقالية بدرجتين أو أكثر تشمل جزئيات. حوّل بيانات الخريطة أو الرسم البياني إلى جدول في grid، أو قدّم نصّاً قصيراً يُحلَّل. الأعداد والتواريخ والأسماء من المصدر وحده.",
-  it: "- لا تطلب رسماً ولا لقطة شاشة. الأوامر والأسماء اللاتينية كما في الكتاب داخل ltr{…}.",
+  social: "- كل مفردة مقالية بدرجتين أو أكثر تشمل جزئيات. بيانات الرسم البياني في fig أو جدول grid، والخريطة من «الأشكال المتاحة» وحدها، أو قدّم نصّاً قصيراً يُحلَّل. الأعداد والتواريخ والأسماء من المصدر وحده.",
+  it: "- لا لقطة شاشة. الأوامر والأسماء اللاتينية كما في الكتاب داخل ltr{…}.",
   english: [
+    "- The paper is printed in the Ministry's exam layout: each task is a section. Start EVERY task with a passage object whose \"instruction\" is the italic instruction line of that task, in the Ministry's wording: \"You are going to hear five short texts about healthy lifestyles. For each item, shade in the bubble next to the correct option.\"; \"Match the five texts on the left with the texts in the box. (There is ONE extra text in the box.)\"; \"Read the text. For each question, write a short answer (not more than FOUR WORDS or a NUMBER).\"; \"Write an email of at least 40 words on the following topic:\". A task with no text (e.g. writing) has a passage with instruction only and an empty body.",
+    "- Never tell students to circle: they shade bubbles.",
+    "- Pictures: when the grid hint asks for pictures, give \"pics\": one picture per option, each made of 1-3 emoji that show ONE clear object, place or action (\"🚲\", \"🧑‍🍳🍕\"), no letters. mcq: choices = short descriptions in the same order (printed only in the marking guide). match with pictures: right = descriptions, left = [\"Text 1\", …]. Story writing: pics = the 3 story scenes in order, and items = the useful words. Pictures of one item must be clearly different from each other.",
+    "- Graph or chart for survey writing: draw it in fig.svg (labels in English).",
     "- Passages use type \"passage\" (no marks, placed immediately before their items, not counted in the grid): title, body.",
     "- Listening (LST): write the full script as a passage with \"audience\":\"teacher\" and \"title\":\"Listening script\" (it is printed only in the marking guide). The student's paper has only the items.",
-    "- Where the handbook asks for pictures, use short written descriptions instead (e.g. match each speaker with a place or activity).",
-    "- Grammar/Vocabulary: one connected text with numbered gaps (1) ____, (2) ____ as a passage, then one mcq item per gap with 3 options.",
+    "- Grammar/Vocabulary: one connected text with numbered gaps (1) ____, (2) ____ as a passage, then one mcq item per gap; its stem is only the gap number, e.g. \"(1)\".",
     "- Writing: give the situation, the points to include, the minimum number of words, and in guidance a 5-level rating scale (task, language, organisation).",
     "- match: \"left\" the numbered speakers/items, \"right\" the options with exactly one distractor, \"pairs\" the index of the right option for each left item.",
   ].join("\n"),
@@ -119,7 +166,7 @@ const EXTRA: Record<string, string> = {
 export function systemFor(sp: Spec, subject: string, grade: number, writing: string, gridText: string): string {
   const { cfg, meta } = sp, F = meta.fields;
   const fShape = Object.entries(F).map(([f, d]: Any) => `"${f}":"${Object.keys(d.values).join("|")}"`).join(",");
-  const shape = `{"type":"${Object.keys(meta.types).join("|")}",${fShape},"marks":1,"lesson":"رمز الدرس من القائمة","page":"رقم صفحة الكتاب","objective":"الهدف التعليمي","stem":"نص السؤال","choices":["بدائل mcq"],"answer":"الإجابة (للـmcq رقم البديل الصحيح بدءاً من ٠)","steps":["خطوات الحل إن وُجدت"],"guidance":"توزيع الدرجة وما يُقبل","lines":1,"parts":[{"label":"أ","stem":"…","lines":1,"answer":"…"}],"explain":true,"left":[],"right":[],"pairs":[],"items":[],"grid":{"rows":[["",""]],"header":true}}`;
+  const shape = `{"type":"${Object.keys(meta.types).join("|")}",${fShape},"marks":1,"lesson":"رمز الدرس من القائمة","page":"رقم صفحة الكتاب","objective":"الهدف التعليمي","stem":"نص السؤال","choices":["بدائل mcq"],"answer":"الإجابة (للـmcq رقم البديل الصحيح بدءاً من ٠)","steps":["خطوات الحل إن وُجدت"],"guidance":"توزيع الدرجة وما يُقبل","lines":1,"parts":[{"label":"أ","stem":"…","lines":1,"answer":"…"}],"explain":true,"left":[],"right":[],"pairs":[],"items":[],"fig":{"ref":"ش١"},"pics":[],"grid":{"rows":[["",""]],"header":true}}`;
   // أقسام «النموذجان» والرموز الرياضية في WRITING تخصّ الرياضيات
   const w = writing.replace(/## ٥\.[\s\S]*?(?=## ٦\.)/, "").replace(/- الرياضيات بصيغة[\s\S]*?(?=\n\n## ٧)/, "").replace(/- \*\*الإجابة الطويلة \(٣[\s\S]*?(?=\n- )/, "").replace(/## ٢\.[\s\S]*?(?=## ٣\.)/, "");
   return [
@@ -137,7 +184,13 @@ export function systemFor(sp: Spec, subject: string, grade: number, writing: str
     SUBJECT_RULES[meta.subject] || "",
     EXTRA[meta.subject] ? "قواعد هذه المادة في المنصّة:\n" + EXTRA[meta.subject] : "",
     sp.digits === "latin" ? "أرقام المحتوى والوحدات لاتينية (0–9)." : "أرقام المحتوى عربية (٠–٩).",
-    "الورقة لا صور فيها ولا رسوم: لا تُشر إلى شكل أو صورة أو خريطة غير موجودة. ما يلزم من بيانات ضعه في grid أو صِفه بكلمات واضحة.",
+    !drawable(sp) ? "الورقة لا صور فيها ولا رسوم: لا تُشر إلى شكل أو صورة غير موجودة." : [
+      "الأشكال (الحقل fig في المفردة):",
+      sp.en ? "" : "- أرفق شكلاً حيث يقيس السؤال قراءة شكل أو رسم بياني أو تركيب جهاز أو مخطط، كما تفعل امتحانات الوزارة. مفردة أو اثنتان في الورقة تكفيان، ومفردةٌ يكفيها النصّ لا شكل لها.",
+      sp.en ? "" : "- الأفضل شكلٌ من «الأشكال المتاحة» المرفقة صورها: {\"ref\":\"ش١\"}. انظر إلى الصورة نفسها، واكتب سؤالاً جديداً يُجاب منها، ورموزك في السؤال مطابقة لرموزها حرفياً. لا تُعد سؤالها الأصلي. لا تستعمل الشكل نفسه مرتين.",
+      "- أو ارسم شكلاً مبسّطاً دقيقاً: {\"svg\":\"<svg viewBox=\\\"0 0 360 220\\\">…</svg>\",\"alt\":\"وصف قصير\"}: أسود على أبيض، خطوط ونصوص فقط، حجم النص ١٤ على الأقل، المحاور بعناوينها ووحداتها، والقيم المرسومة مطابقة تماماً لما في الحل. لا ترسم ما يحتاج دقة فنية (أعضاء، خرائط، صور أشخاص).",
+      "- ما ليس في fig ولا grid لا تُشر إليه في السؤال أبداً.",
+    ].filter(Boolean).join("\n"),
     "المرفق لكل درس هو المرجع الوحيد: ابنِ المفردات منه وفي حدود أهدافه، ولا تنسخ تمريناً حرفياً، ولا تُضف معلومة ليست فيه.",
     "الجداول في الحقل grid ({\"rows\":[[\"العنوان\",…],[…]],\"header\":true}) لا في نصّ stem، ولا جدول Markdown أبداً.",
     "الورقة تُطبع في صفحتين على الأكثر: نصوص موجزة، وlines ١ أو ٢ (وللكتابة أو النص المحفوظ حتى ٦).",
