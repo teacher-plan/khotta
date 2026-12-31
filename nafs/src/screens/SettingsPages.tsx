@@ -132,7 +132,7 @@ export function Account() {
 }
 
 const NAMES: Partial<Record<Rec['table'], string>> = {
-  checkins: 'متابعة', program_days: 'خطوة في البرنامج', weekly_reviews: 'مراجعة أسبوع', goals: 'هدف', activities: 'نشاط', moments: 'موقف', plan: 'خطتي', duas: 'دعاء', money_entries: 'مصروف أو دخل', money_fixed: 'التزام أو دخل ثابت', money_goals: 'دين أو ادخار', money_sections: 'قسم مصاريف', money_moves: 'دفعة',
+  checkins: 'متابعة', program_days: 'خطوة في البرنامج', weekly_reviews: 'مراجعة أسبوع', goals: 'هدف', activities: 'نشاط', moments: 'موقف', plan: 'خطتي', duas: 'دعاء', money_entries: 'مصروف أو دخل', money_fixed: 'التزام أو دخل ثابت', money_goals: 'دين أو ادخار', money_sections: 'قسم مصاريف', money_moves: 'دفعة', move_log: 'تمرين', move_sessions: 'جلسة تمارين',
 };
 /** يعرض ما اختلف بين النسختين بنصّه، ليختار المستخدم وهو يرى. */
 function describe(r: Rec, data: object): string {

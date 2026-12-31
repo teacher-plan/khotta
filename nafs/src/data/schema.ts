@@ -69,6 +69,10 @@ export interface Tables {
   money_goals: { title: string; kind: 'owe' | 'owed' | 'save'; total: number };
   /** kind منسوخ من الدين أو الهدف، فيبقى الحساب صحيحًا بعد حذفه. والسحب من الادخار سالب. */
   money_moves: { goal_id: string; kind: 'owe' | 'owed' | 'save'; day: string; amount: number; counted: boolean };
+  /** تمارينه: ما سجّله، وجلسات ركّبها، وكم يومًا يريد في الأسبوع. title منسوخ فيبقى بعد حذف الجلسة. */
+  move_log: { day: string; title: string; minutes: number; note: string | null };
+  move_sessions: { title: string; moves: string[]; work: number; rest: number; rounds: number };
+  move_setup: { days: number };
   weekly_reviews: {
     week_start: string;
     went_well: string | null;
@@ -83,7 +87,7 @@ export type TableName = keyof Tables;
 export const TABLES = [
   'settings', 'checkins', 'moments', 'help_sessions', 'programs',
   'program_days', 'goals', 'activities', 'plan', 'worship', 'duas',
-  'money_setup', 'money_sections', 'money_entries', 'money_fixed', 'money_goals', 'money_moves', 'weekly_reviews',
+  'money_setup', 'money_sections', 'money_entries', 'money_fixed', 'money_goals', 'money_moves', 'move_setup', 'move_sessions', 'move_log', 'weekly_reviews',
 ] as const satisfies readonly TableName[];
 
 export const ALL_TOOLS: Tool[] = ['breath', 'senses', 'wave', 'activity', 'contact', 'reminder'];

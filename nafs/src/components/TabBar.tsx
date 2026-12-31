@@ -9,7 +9,7 @@ const ICONS: Record<string, ReactNode> = {
   settings: <><path d="M4 8h8M18 8h2M4 16h2M12 16h8" /><circle cx="15" cy="8" r="2.5" /><circle cx="9" cy="16" r="2.5" /></>,
 };
 const TABS = [['today', 'اليوم'], ['program', 'البرنامج'], ['help', 'مساعدة'], ['week', 'أسبوعي'], ['money', 'أموالي'], ['settings', 'الإعدادات']] as const;
-const PARENT: Record<string, string> = { checkin: 'today', moment: 'today', lapse: 'today', support: 'settings', worship: 'today', plan: 'program' };
+const PARENT: Record<string, string> = { checkin: 'today', moment: 'today', lapse: 'today', support: 'settings', worship: 'today', move: 'today', plan: 'program' };
 
 export function TabBar({ active }: { active: string }) {
   const current = PARENT[active] ?? active;

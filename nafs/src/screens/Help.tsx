@@ -125,6 +125,7 @@ export function Help({ now, today }: { now: Date; today: string }) {
           <Stage key="activity" title="اختر شيئًا واحدًا وافعله">
             <Lead>اترك الهاتف حيث هو، وارجع إليه إن احتجت. العدّ مستمر.</Lead>
             <ul className="mt-5 space-y-2 text-lg">{ACTIVITIES.map((a) => <li key={a} className="border-b border-ink/15 pb-2">{a}</li>)}</ul>
+            {unlocked && <a href="#/move/play/five" className="mt-4 inline-flex min-h-11 items-center text-lg underline underline-offset-4">تحرّك معي خمس دقائق</a>}
             <Actions><Big onClick={() => setStep('hub')}>رجعت</Big></Actions>
           </Stage>
         )}

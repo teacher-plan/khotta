@@ -11,6 +11,7 @@ import { Help } from '../screens/Help.tsx';
 import { Lapse, Situation } from '../screens/Moment.tsx';
 import { Plan } from '../screens/Plan.tsx';
 import { EntryPage, FixedPage, GoalPage, Goals, Money, Month, SectionEdit, SectionPage } from '../screens/Money.tsx';
+import { MoveLog, Moves, Player, SessionEdit, SessionPage } from '../screens/Moves.tsx';
 import { Program, ProgramDayPage } from '../screens/Program.tsx';
 import { Settings } from '../screens/Settings.tsx';
 import { Account, Conflicts, HelpSettings, ReminderSettings } from '../screens/SettingsPages.tsx';
@@ -35,19 +36,20 @@ export function App() {
   // المساعدة لا تنتظر الرمز أبدًا
   const gated = gate !== 'open' && route[0] !== 'help';
   const path = route.join('/');
-  const inMoney = !gated && route[0] === 'money';
+  // قسما المال والتمارين بخطّ الجهاز، وللمال ألوانه
+  const section = !gated && (route[0] === 'money' || route[0] === 'move') ? route[0] : null;
   const onSky = gated || path === 'today' || route[0] === 'help';
 
   useLayoutEffect(() => {
     const root = document.documentElement;
     root.dataset.scene = scene;
-    if (inMoney) root.dataset.section = 'money';
+    if (section) root.dataset.section = section;
     else delete root.dataset.section;
     root.dataset.text = prefs.textSize;
     // لون شريط الحالة في iPhone يتبع أعلى الشاشة المعروضة
     const top = getComputedStyle(root).getPropertyValue(onSky ? '--sky' : '--surface');
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', top.trim());
-  }, [scene, prefs.textSize, onSky, inMoney]);
+  }, [scene, prefs.textSize, onSky, section]);
 
   const update = (change: Partial<Preferences>) => {
     const next = { ...prefs, ...change };
@@ -78,6 +80,13 @@ export function App() {
       if (b === 'cat' && c) return <SectionPage id={c} today={today} day={past} />;
       if (b === 'section' && c) return <SectionEdit id={c} />;
       return <Money today={today} day={past} />;
+    }
+    if (a === 'move') {
+      if (b === 's' && c) return <SessionPage id={c} />;
+      if (b === 'play' && c) return <Player id={c} today={today} />;
+      if (b === 'edit' && c) return <SessionEdit id={c} />;
+      if (b === 'log' && c) return <MoveLog id={c} today={today} />;
+      return <Moves today={today} />;
     }
     if (a === 'moment') return <Situation today={today} />;
     if (a === 'lapse') return <Lapse today={today} />;

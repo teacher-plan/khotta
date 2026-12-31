@@ -9,7 +9,7 @@ beforeAll(async () => {
 });
 const id = (n: number) => `10000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 // أُضيفت بعد الانتقال إلى خزنة Cloudflare، فلا جداول لها هنا
-const OLD = TABLES.filter((t) => !['plan', 'worship', 'duas'].includes(t) && !t.startsWith('money_'));
+const OLD = TABLES.filter((t) => !['plan', 'worship', 'duas'].includes(t) && !/^(money|move)_/.test(t));
 const EVERY = [...OLD, 'technical_events', 'deletions'];
 
 describe('الوصول', () => {

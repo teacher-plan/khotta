@@ -69,6 +69,9 @@ describe('المزامنة', () => {
     await phone.put('plan', newId(), { when: 'سهرت', text: 'أنام' });
     await phone.put('worship', worshipId('2030-01-05', 'fajr'), { day: '2030-01-05', item: 'fajr', how: 'group' });
     await phone.put('money_sections', newId(), { name: 'وهمي', icon: 'star', color: 'teal', shown: true, at: 1 });
+    await phone.put('move_setup', newId(), { days: 3 });
+    await phone.put('move_sessions', newId(), { title: 'وهمي', moves: ['squat'], work: 30, rest: 10, rounds: 1 });
+    await phone.put('move_log', newId(), { day: '2030-01-05', title: 'مشي', minutes: 20, note: null });
     await phone.put('money_setup', MONEY_ID, { payday: 25 });
     await phone.put('money_entries', newId(), { day: '2030-01-05', kind: 'out', amount: 2500, category: 'food', note: null });
     await phone.put('money_fixed', newId(), { title: 'وهمي', kind: 'out', amount: 1000, from: '2030-01-01', until: null });
@@ -80,7 +83,7 @@ describe('المزامنة', () => {
     await syncOnce(tablet, remote);
     expect(phone.rawAll().filter((r) => r.dirty)).toEqual([]);
     expect(JSON.parse(tablet.export()).tables).toEqual(expect.objectContaining({ checkins: [{ id: ID, ...checkin({ helped: ['walk'] }) }] }));
-    expect(tablet.rawAll()).toHaveLength(19);
+    expect(tablet.rawAll()).toHaveLength(22);
     // مزامنة ثانية لا تغيّر شيئًا
     const v = tablet.export(new Date(0));
     await syncOnce(tablet, remote);

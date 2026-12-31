@@ -53,7 +53,7 @@ const jobs = [];
 const check = (name, run) => jobs.push([name, run]);
 const clean = (t) => assert.deepEqual(t.problems, []);
 
-const ROUTES = ['today', 'checkin/morning', 'checkin/evening', 'moment', 'lapse', 'program', 'program/9', 'plan', 'worship', 'worship/morning', 'worship/evening', 'worship/duas', 'money', 'money/fixed', 'money/goals', 'money/details', 'money/entry/new', 'money/cat/car', 'money/section/new', 'money/section/home', 'week', 'week/activities', 'week/review', 'week/log', 'help', 'support', 'settings', 'settings/help', 'settings/reminders', 'settings/account', 'settings/conflicts'];
+const ROUTES = ['today', 'checkin/morning', 'checkin/evening', 'moment', 'lapse', 'program', 'program/9', 'plan', 'worship', 'worship/morning', 'worship/evening', 'worship/duas', 'money', 'money/fixed', 'money/goals', 'money/details', 'money/entry/new', 'money/cat/car', 'money/section/new', 'money/section/home', 'move', 'move/s/five', 'move/s/strong', 'move/play/calm', 'move/edit/new', 'move/log/new', 'week', 'week/activities', 'week/review', 'week/log', 'help', 'support', 'settings', 'settings/help', 'settings/reminders', 'settings/account', 'settings/conflicts'];
 
 for (const [name, width, height, large] of [['SE1', 320, 568, true], ['SE3', 375, 667, false], ['15', 393, 852, false], ['ProMax', 440, 956, true], ['landscape', 852, 393, false]])
   check(`المقاس ${name} ${width}×${height}${large ? ' بالخط الكبير' : ''}: كل الشاشات`, async () => {
@@ -169,6 +169,80 @@ check('الصلاة والأذكار والأدعية: تسجيل وإلغاء �
   await t.tap('أريد دعاءً للصبر');
   await t.page.getByRole('heading', { name: 'ادعُ الله' }).waitFor();
   await t.shot('help-dua');
+  clean(t);
+  await t.context.close();
+});
+
+check('تماريني: جلسة كاملة بالمؤقّت، وإيقاف وتخطٍّ، وجلسة خاصة، ونشاط آخر', async () => {
+  const t = await open(); // الجمعة ١٨ يناير ٢٠٣٠
+  const sees = (text) => t.page.getByText(text).first().waitFor();
+  const title = (name) => t.page.getByRole('heading', { level: 1, name, exact: true }).waitFor();
+  const left = async () => Number(await t.page.getByRole('timer').innerText());
+  await t.page.getByRole('link', { name: /تماريني/ }).click();
+  await title('تماريني');
+  await t.page.getByRole('link', { name: /خمس دقائق تحرّك/ }).click();
+  await title('خمس دقائق تحرّك');
+  await t.tap('ابدأ', 'link');
+  await title('استعدّ');
+  await t.tap('ابدأ');
+  await t.page.clock.runFor(6000);
+  await title('المشي في المكان');
+  const before = await left();
+  assert.ok(before <= 29 && before >= 27, `بقي ${before}`);
+  await t.shot('move-play');
+  await t.tap('أوقف مؤقتًا');
+  await t.page.clock.runFor(20000);
+  assert.ok(Math.abs((await left()) - before) <= 1, 'العدّ استمرّ أثناء الإيقاف');
+  await t.tap('أكمل');
+  await t.page.clock.runFor(30000);
+  await title('راحة');
+  await sees('التالي: القفز مع فتح الذراعين');
+  await t.tap('ابدأه الآن');
+  await title('القفز مع فتح الذراعين');
+  await t.tap('السابق');
+  await title('المشي في المكان');
+  await t.tap('تخطَّ التمرين');
+  await title('راحة');
+  await t.page.clock.runFor(310000);
+  await title('أتممت الجلسة');
+  await sees('تحرّكت ٥ دقائق');
+  await t.leaveBy('سجّلها');
+  await t.saved();
+  await sees('تحرّكت يومًا واحدًا، ٥ دقائق.');
+
+  await t.page.getByRole('link', { name: /ركّب جلستك/ }).click();
+  await title('ركّب جلستك');
+  await t.page.getByLabel('الاسم', { exact: true }).fill('جلستي الوهمية');
+  await t.tap('القرفصاء');
+  await t.tap('الضغط');
+  await sees('المدة كلها: ٣ دقائق');
+  await t.shot('move-edit');
+  await t.leaveBy('احفظ');
+  await title('جلستي الوهمية');
+  await t.shot('move-own');
+  await t.tap('ابدأ', 'link');
+  await t.tap('أنهِ');
+  await sees('لم تبدأ بعد');
+  assert.equal(await t.page.getByRole('button', { name: 'سجّلها' }).count(), 0);
+
+  await t.to('move/log/new');
+  await t.tap('مشي');
+  await t.page.getByLabel('كم دقيقة؟').fill('٤٥');
+  await t.page.getByLabel('اليوم', { exact: true }).fill('2030-01-16');
+  await t.leaveBy('احفظ');
+  await sees('تحرّكت يومين، ٥٠ دقيقة.');
+  await t.tap('٣');
+  await sees('تحرّكت يومين من ٣، ٥٠ دقيقة.');
+  await t.page.reload();
+  await sees('تحرّكت يومين من ٣، ٥٠ دقيقة.');
+  await t.shot('move-home');
+  await t.page.getByRole('link', { name: /^مشي/ }).click();
+  await title('عدّل التسجيل');
+  await t.tap('احذف');
+  await t.leaveBy('نعم، احذف');
+  await sees('تحرّكت يومًا واحدًا من ٣');
+  await t.to('today');
+  await sees('تحرّكت هذا الأسبوع يومًا واحدًا');
   clean(t);
   await t.context.close();
 });
