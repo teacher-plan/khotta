@@ -16,6 +16,9 @@ import { orFetch, orErrCode } from "../_shared/ai.ts";
 import { SPEC_MATH, WRITING, MATH_RULES } from "./spec.ts";
 import { validate, SUBJECT, OTHER, ar, band } from "./validate.ts";
 import { pickBank } from "./bank.ts";
+import { resolve, bankGrid, validateSpec, scored, systemFor, gridText as specGrid, attachFigs, drawable, figPath, b64, type Fig, type Spec } from "./generic.ts";
+import { withSubject } from "../_shared/subjectProfile.ts";
+import { guardVerses } from "../_shared/quran.ts";
 import { isServiceRoleRequest } from "../_shared/adminGuard.ts";
 import { readCache, guideKey, ensureExtract } from "../_shared/lessonExtract.ts";
 import { srcKey, VERSIONS, lessonVersion } from "../_shared/lessonSource.ts";
@@ -51,6 +54,8 @@ const MARKS_RULES = (kind: string) => [
 
 const LAB_EMAILS = ["xx@y.com", "teacherplane2026project@gmail.com"];
 // تشابه نصّ المفردة المولّدة مع مفردات الوزارة (ثلاثيّات حروف بعد التطبيع): ≥٠٫٧ = نسخٌ يُعاد توليده
+// رسوم امتحانات الوزارة المقصوصة في المستودع (tools/exam-bank/bank/fig)، ولا تُنشر على الموقع
+const FIG_BASE = "https://raw.githubusercontent.com/teacher-plan/khotta/main/tools/exam-bank/bank/fig/";
 function copyCheck(ex: Any, bank: Any[]): string[] {
   const norm = (s: unknown) => String(s ?? "").replace(/[\u064B-\u0652ـ]/g, "").replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   const grams = (s: string) => { const g = new Set<string>(); for (let i = 0; i + 3 <= s.length; i++) g.add(s.slice(i, i + 3)); return g; };
@@ -94,10 +99,14 @@ Deno.serve(async (req) => {
 
     const b = await req.json().catch(() => ({}));
     const kind = b.kind === "quiz" ? "quiz" : "short_test";
-    const tool = SPEC_MATH.tools[kind];
     const grade = parseInt(b.grade) || 0;
-    if (!SPEC_MATH.grades.includes(grade)) return json({ error: "bad_grade", message: "المواصفات المتاحة للرياضيات ٥–١٠." }, 400);
     const semester = String(b.semester || "الفصل الأول");
+    // ٣١ ديسمبر: بقية المواد من specs.ts (sp)؛ والرياضيات ٥–١٠ (sp = null) على مسارها السابق بلا تغيير
+    const subject = String(b.subject || SUBJECT);
+    const sp: Spec | null = subject === SUBJECT ? null : resolve(subject, grade, kind, semester, String(b.variant || b.number || "1"));
+    if (sp ? false : subject !== SUBJECT || !SPEC_MATH.grades.includes(grade))
+      return json({ error: "bad_grade", message: `لا مواصفات ${kind === "quiz" ? "للسؤال القصير" : "للاختبار القصير"} في مادة ${subject} لهذا الصف.` }, 400);
+    const tool: Any = sp ? sp.cfg : SPEC_MATH.tools[kind];
     const number = Math.max(1, Math.min(2, parseInt(b.number) || 1));
     const wanted: { unit: string; lesson: string }[] = (Array.isArray(b.lessons) ? b.lessons : []).map((x: Any) => ({ unit: String(x.unit || ""), lesson: String(x.lesson || "") }));
     if (wanted.length < tool.lessons[0] || wanted.length > tool.lessons[1])
@@ -105,12 +114,12 @@ Deno.serve(async (req) => {
     // السؤال القصير: الوثيقة لا تحدّد أنواعه ولا توزيعه، فنعتمد «توصية المهارة» (مثل أمثلتها math7-1_quiz-1):
     // مفردة معرفة (اختيار من متعدد بالتحويط)، ومفردة تطبيق، ومفردة استدلال — ١+٢+٢.
     const QUIZ_GRID: Any[] = [["mcq", "AO1", "L", 1], ["other", "AO2", "M", 2], ["other", "AO3", "H", 2]];
-    const gridName = kind === "short_test" ? String(b.grid || "مقترح ١") : "توصية المهارة للسؤال القصير";
-    const gridRows: Any[] | null = kind === "short_test" ? ((tool.grids[band(grade, tool.grids)] || {})[gridName] || null) : QUIZ_GRID;
+    const gridName = sp ? "" : kind === "short_test" ? String(b.grid || "مقترح ١") : "توصية المهارة للسؤال القصير";
+    const gridRows: Any[] | null = sp ? sp.cfg.rows : kind === "short_test" ? ((tool.grids[band(grade, tool.grids)] || {})[gridName] || null) : QUIZ_GRID;
 
     // ── الدروس وصفحاتها من curriculum + book_sources + teacher_guides ──
     const { data: cur } = await admin.from("curriculum").select("id,unit,lesson,sort,page,book_no")
-      .eq("semester", semester).eq("grade", grade).eq("subject", SUBJECT).order("sort");
+      .eq("semester", semester).eq("grade", grade).eq("subject", subject).order("sort");
     // ٥ ديسمبر: المنهج يسجّل الدرس لكتاب الطالب (book_no ١) وكتاب النشاط (٢) بالاسم نفسه. الصور
     // من كتاب الطالب (book_sources book_no ١)، فالصفحة ونهاية الدرس تُحسبان من صفوفه وحدها —
     // كان الخلط يأخذ رقم صفحة كتاب النشاط أحياناً ويقصّ مدى الدرس عند درس الكتاب الآخر.
@@ -119,10 +128,12 @@ Deno.serve(async (req) => {
     const rows: Any[] = b1.length ? b1 : all;
     const sel = wanted.map((w) => rows.find((r) => r.unit === w.unit && r.lesson === w.lesson)).filter(Boolean);
     if (sel.length !== wanted.length) return json({ error: "lesson_not_found", message: "تعذّر العثور على بعض الدروس في المنهج." }, 400);
-    const { data: bs } = await admin.from("book_sources").select("*").eq("grade", String(grade)).eq("subject", SUBJECT).eq("semester", semester).eq("book_no", 1).maybeSingle();
-    const { data: tg } = await admin.from("teacher_guides").select("id,base_path,page_count,offset_pages,toc").eq("grade", grade).eq("subject", SUBJECT).eq("semester", semester).maybeSingle();
+    const { data: bs } = await admin.from("book_sources").select("*").eq("grade", String(grade)).eq("subject", subject).eq("semester", semester).eq("book_no", 1).maybeSingle();
+    const { data: tg } = await admin.from("teacher_guides").select("id,base_path,page_count,offset_pages,toc").eq("grade", grade).eq("subject", subject).eq("semester", semester).maybeSingle();
     const pub = (base: string, sheet: number) => r2PublicUrl(`library-files/${base}/p${sheet}.jpg`);
     const codeOf = (r: Any) => (String(r.lesson).match(/^\s*([0-9٠-٩]+\s*[-–]\s*[0-9٠-٩]+)/) || [])[1]?.replace(/\s/g, "").replace(/[–]/g, "-") || ar(r.sort);
+    // رموز الدروس قد تتكرّر بين الوحدات أو تغيب (العربية، الإنجليزية…): حينها ترتيبها في هذا الاختبار
+    const rawCodes = sel.map((r) => codeOf(r)), plainCodes = !!sp && (new Set(rawCodes).size < sel.length || sel.some((r) => !/^\s*[0-9٠-٩]+\s*[-–]\s*[0-9٠-٩]+/.test(String(r.lesson))));
     const lessonsOut: Any[] = [];
     const ranges: Record<string, [number, number]> = {};
     const bookImgs: Record<string, { url: string; tag: string }[]> = {}, guideImgs: Record<string, { url: string; tag: string }[]> = {};
@@ -132,7 +143,7 @@ Deno.serve(async (req) => {
       const start = parseInt(r.page) || 0;
       let end = start;
       for (let j = i + 1; j < rows.length; j++) { const np = parseInt(rows[j].page); if (np && np > start) { end = np - 1; break; } }
-      const code = ar(codeOf(r)), title = String(r.lesson).replace(/^\s*[0-9٠-٩]+\s*[-–]\s*[0-9٠-٩]+\s*/, "");
+      const code = plainCodes ? ar(sel.indexOf(r) + 1) : ar(codeOf(r)), title = String(r.lesson).replace(/^\s*[0-9٠-٩]+\s*[-–]\s*[0-9٠-٩]+\s*/, "");
       ranges[code] = [start, Math.max(start, end)];
       lessonsOut.push({ code, title, unit: r.unit, pages: start ? (end > start ? `${ar(start)}–${ar(end)}` : ar(start)) : "" });
       if (bs?.base_path && start) {
@@ -162,7 +173,7 @@ Deno.serve(async (req) => {
       ? gridRows.map((r: Any, i: number) => {
         const x = b.plan[i] || {}, li = parseInt(x.lesson);
         const t = String(x.type || "");
-        return { lesson: li >= 0 && li < codes.length ? codes[li] : "", type: r[0] === "other" && OTHER.includes(t) ? t : "" };
+        return { lesson: li >= 0 && li < codes.length ? codes[li] : "", type: sp ? (r[0].length > 1 && r[0].includes(t) ? t : "") : r[0] === "other" && OTHER.includes(t) ? t : "" };
       })
       : null;
     const planOn = !!plan && plan.some((x) => x.lesson || x.type);
@@ -177,18 +188,40 @@ Deno.serve(async (req) => {
         // ٣١ ديسمبر: بعد نقل المخزن (tools/exam-bank/load.py) صار للدرس عشرات المفردات، فتُقرأ لكل درس وحده
         // حتى لا يستأثر درسٌ بالحدّ؛ والأقرب إلى الشبكة أولاً (الهدف والصعوبة والدرجة)، بلا تكرار النوع.
         const pools = await Promise.all(sel.map((r) => admin.from("exam_bank_items")
-          .select("id,curriculum_id,type,ao,level,marks,stem,parts,choices,answer,guidance,figure")
+          .select("id,curriculum_id,type,ao,level,marks,stem,parts,choices,answer,guidance,figure,item_no,exam_bank_sources(ext_id)")
           .eq("curriculum_id", r.id).neq("status", "rejected").order("id", { ascending: false }).limit(150)));
         sel.forEach((r, i) => {
           const pool: Any[] = pools[i].data || [];
           bankAll.push(...pool);
-          const pick = pickBank(pool, gridRows || []);
+          const pick = pickBank(pool, sp ? bankGrid(sp.cfg.rows) : gridRows || []);
           if (pick.length) bankBy[r.id] = pick;
         });
       }
     }
+    // أشكال الدرس من المخزن (بقية المواد): حتى شكلين للدرس وستة للطلب، تُقرأ من المستودع وتُرفق للنموذج صوراً ليراها قبل أن يسأل عنها
+    const figs: Fig[] = [];
+    if (sp && !sp.en && drawable(sp)) {
+      const per = sel.length > 3 ? 1 : 2, cand: { path: string; x: Any }[] = [], used = new Set<string>();
+      for (const r of sel) {
+        const L = bankAll.filter((x) => x.curriculum_id === r.id && x.figure && !String(x.figure).startsWith("جدول:"));
+        // اختيار عشوائي حتى لا يتكرّر الشكل نفسه لكل معلّم
+        for (const x of L.sort(() => Math.random() - 0.5).slice(0, per)) {
+          const path = figPath(x.exam_bank_sources?.ext_id, x.item_no);
+          if (path && !used.has(path) && cand.length < 6) { used.add(path); cand.push({ path, x }); }
+        }
+      }
+      const got = await Promise.all(cand.map(async ({ path, x }) => {
+        try {
+          const q = await fetch(FIG_BASE + path, { signal: AbortSignal.timeout(6000) });
+          if (!q.ok) return null;
+          const u = new Uint8Array(await q.arrayBuffer());
+          return u.length < 150000 ? { src: "data:image/webp;base64," + b64(u), about: String(x.figure).slice(0, 400), stem: String(x.stem).slice(0, 200), les: sel.findIndex((r) => r.id === x.curriculum_id) } : null;
+        } catch { return null; }
+      }));
+      got.filter(Boolean).forEach((g: Any, i) => figs.push({ id: "ش" + ar(i + 1), src: g.src, about: g.about, ...{ stem: g.stem, code: codes[g.les] } } as Fig));
+    }
     const bankUsed = Object.values(bankBy).reduce((a, v) => a + v.length, 0);
-    const TYPE_AR: Record<string, string> = SPEC_MATH.types;
+    const TYPE_AR: Record<string, string> = sp ? sp.meta.types : SPEC_MATH.types;
 
     // ── الطلب ──
     const { data: stRows } = await admin.from("ai_settings").select("key,value");
@@ -213,21 +246,26 @@ Deno.serve(async (req) => {
       const ev: Any = await readCache(admin, srcKey(r.id, "exam"));
       if (ev && ev.v === VERSIONS.exam && ev.data) return { ev: ev.data, bx: null, gx: null };
       // «مستخلص الدرس» (قرار ٦ ديسمبر): المرجع الوحيد — يُبنى الآن إن لم يُحضَّر الدرس بعد، ولا صور في الاختبار
-      const bx: Any = await within(ensureExtract(admin, st, apiKey, cur, { grade, subject: SUBJECT, userId: user.id }), 95_000, null);
+      const bx: Any = await within(ensureExtract(admin, st, apiKey, cur, { grade, subject, userId: user.id }), 95_000, null);
       let gx: Any = bx && bx.guide && Object.keys(bx.guide).length ? bx.guide : (tg?.id ? await readCache(admin, guideKey(tg.id, r.id)) : null);
       // نسخة الاختبار (بذور مدقّقة) تُشتقّ في الخلفية للمرّة القادمة، بنموذجٍ اقتصادي ومرّة للمنصّة
-      if (bx && bx.exam) bgTask(lessonVersion(admin, st, apiKey, cur, "exam", { grade, subject: SUBJECT, userId: user.id }).catch(() => null));
+      if (bx && bx.exam) bgTask(lessonVersion(admin, st, apiKey, cur, "exam", { grade, subject, userId: user.id }).catch(() => null));
       return { ev: null, bx: bx && bx.exam ? bx : null, gx };
     }));
     const images: { url: string; tag: string }[] = [];   // لا صور أبداً: المستخلص وحده
     if (!texts.some((t) => t.bx || t.ev)) { await refundQuota(admin, user.id, user.email || "", "text"); return json({ error: "no_extract", message: "تعذّر بناء مستخلص الدروس المختارة. أعد المحاولة بعد قليل." }, 503); }
     const textLessons = texts.filter((t) => t.bx || t.ev).length, srcLessons = texts.filter((t) => t.ev).length;
 
-    const bg = kind === "short_test" ? tool.by_grade[band(grade, tool.by_grade)] : null;
-    const calc = kind === "short_test" ? (tool.calculator[band(grade, tool.calculator)] ? "يُسمح بالآلة الحاسبة." : "لا آلة حاسبة: أعداد تُحسب ذهنياً أو كتابياً بسرعة.") : "";
-    const gridText = gridRows ? gridRows.map((r, i) => `${i + 1}) ${r[0] === "other" ? "أي نوع من الأنواع الأخرى (" + OTHER.join("/") + ")" : r[0]}، ${r[1]}، ${r[2]}، ${r[3]} درجة`).join("\n") : "";
+    const bg = !sp && kind === "short_test" ? tool.by_grade[band(grade, tool.by_grade)] : null;
+    const calc = !sp && kind === "short_test" ? (tool.calculator[band(grade, tool.calculator)] ? "يُسمح بالآلة الحاسبة." : "لا آلة حاسبة: أعداد تُحسب ذهنياً أو كتابياً بسرعة.") : "";
+    const gridText = sp ? specGrid(sp) : gridRows ? gridRows.map((r, i) => `${i + 1}) ${r[0] === "other" ? "أي نوع من الأنواع الأخرى (" + OTHER.join("/") + ")" : r[0]}، ${r[1]}، ${r[2]}، ${r[3]} درجة`).join("\n") : "";
     const itemShape = `{"type":"mcq|short|fill|tf|match|order|table|explain|creative|long","ao":"AO1|AO2|AO3","level":"L|M|H","marks":1,"lesson":"رمز الدرس من القائمة","page":"ص ٢٤–٢٥","objective":"الهدف التعليمي برمزه من الدليل إن وُجد","stem":"نص السؤال","choices":["للـmcq أربعة بدائل"],"answer":"الإجابة (للـmcq رقم البديل الصحيح ٠–٣)","steps":["خطوات الحل إن وُجدت"],"guidance":"توزيع الدرجة وما يُقبل","lines":1,"parts":[{"label":"أ","stem":"…","lines":1}],"explain":true,"left":[],"right":[],"pairs":[],"items":[],"grid":{"rows":[["",""]],"header":true}}`;
-    const system = [
+    const planText = planOn ? "اختيار المعلّم (إلزامي حرفياً، مع بقاء التصنيف والدرجة كما في الشبكة):\n" + plan!.map((x, i) => `المفردة ${i + 1}: ${x.lesson ? "من الدرس " + x.lesson : "الدرس حسب التوزيع"}؛ ${x.type ? "النوع " + x.type + " (" + TYPE_AR[x.type] + ")" : "النوع حسب الشبكة"}`).join("\n") : "";
+    const system = sp ? withSubject([
+      systemFor(sp, subject, grade, WRITING, gridText), planText,
+      bankUsed ? "نماذج امتحانات الوزارة النهائية المرفقة: حاكِ أسلوب صياغتها ومستواها وطريقة توزيع درجاتها. لا تنقل مفردةً منها ولا تعيد صياغتها." : "",
+      srcLessons ? "«نسخة الاختبار» لكل درس فيها بذور أسئلة (seeds) مدقّقة: استفد منها بما يناسب الشبكة، وصُغها من جديد." : "",
+    ].filter(Boolean).join("\n\n"), subject, "exam", grade, sel.map((r) => r.lesson).join(" | "), sel[0].unit) : [
       "أنت خبير تقويم في الرياضيات بسلطنة عُمان، تُعدّ أدوات التقويم مطابقةً حرفياً لوثيقة تقويم تعلّم الطلبة المعتمدة.",
       `الوثيقة: ${SPEC_MATH.document.title} (${SPEC_MATH.document.edition}).`,
       `الأداة: ${tool.name} — الدرجة ${tool.total}، المفردات ${tool.items[0]}–${tool.items[1]}، الدروس ${tool.lessons[0]}–${tool.lessons[1]}، الزمن ${tool.duration_text}.`,
@@ -256,12 +294,14 @@ Deno.serve(async (req) => {
       ...lessonsOut.map((l) => `- ${l.code} ${l.title} (${l.unit}) — صفحات الكتاب ${l.pages}`),
       String(b.note || "").trim() ? `ملاحظة المعلّم: ${String(b.note).slice(0, 500)}` : "",
     ].filter(Boolean).join("\n");
+    // دروس أكثر من ستة (الرياضيات ١١–١٢ حتى عشرة) تُقتطع نصوصها بقدرها فلا تزيد كلفة الطلب
+    const cap = (n: number) => (sel.length > 6 ? Math.floor(n * 6 / sel.length) : n);
     const content: Any[] = [{ type: "text", text: userText }];
     sel.forEach((r, i) => {
       const l = lessonsOut[i], t = texts[i];
-      if (t.ev) content.push({ type: "text", text: `══ الدرس ${l.code} ${l.title} — نسخة الاختبار (من الكتاب ودليل المعلم، مع بذور أسئلة مدقّقة):\n${JSON.stringify(t.ev).slice(0, 22000)}` });
-      if (t.bx) content.push({ type: "text", text: `══ الدرس ${l.code} ${l.title} — مستخلص كتاب الطالب (ص ${l.pages}):\n${JSON.stringify(t.bx.exam).slice(0, 14000)}` });
-      if (t.gx) content.push({ type: "text", text: `══ الدرس ${l.code} — مستخلص دليل المعلم:\n${JSON.stringify(t.gx).slice(0, 8000)}` });
+      if (t.ev) content.push({ type: "text", text: `══ الدرس ${l.code} ${l.title} — نسخة الاختبار (من الكتاب ودليل المعلم، مع بذور أسئلة مدقّقة):\n${JSON.stringify(t.ev).slice(0, cap(22000))}` });
+      if (t.bx) content.push({ type: "text", text: `══ الدرس ${l.code} ${l.title} — مستخلص كتاب الطالب (ص ${l.pages}):\n${JSON.stringify(t.bx.exam).slice(0, cap(14000))}` });
+      if (t.gx) content.push({ type: "text", text: `══ الدرس ${l.code} — مستخلص دليل المعلم:\n${JSON.stringify(t.gx).slice(0, cap(8000))}` });
       const bk = bankBy[r.id];
       if (bk) content.push({ type: "text", text: `══ الدرس ${l.code} — مفردات من امتحانات الوزارة النهائية (نماذج للأسلوب فقط، لا تُنسخ):\n` + bk.map((x: Any, k: number) =>
         `${k + 1}) [${x.type || "؟"}، ${x.ao || "؟"}، ${x.level || "؟"}، ${x.marks ?? "؟"} درجة] ${String(x.stem).slice(0, 500)}` +
@@ -270,6 +310,10 @@ Deno.serve(async (req) => {
         (x.figure ? " | الشكل: " + String(x.figure).slice(0, 200) : "") +
         `\n   الإجابة: ${String(x.answer || "").slice(0, 300)}` + (x.guidance ? ` | الإرشادات: ${String(x.guidance).slice(0, 200)}` : "")).join("\n") });
     });
+    for (const f of figs as Any[]) {
+      content.push({ type: "text", text: `══ الأشكال المتاحة — ${f.id} (الدرس ${f.code}): ${f.about}\nسؤاله الأصلي (لا تُعده): ${f.stem}` });
+      content.push({ type: "image_url", image_url: { url: f.src } });
+    }
     for (const im of images) { content.push({ type: "text", text: im.tag }); content.push({ type: "image_url", image_url: { url: im.url } }); }
 
     const call = async (messages: Any[]) => {
@@ -283,6 +327,7 @@ Deno.serve(async (req) => {
       await logAiCost(admin, user.id, "exam-khotta", "text", model, j?.usage);
       return String(j?.choices?.[0]?.message?.content || "");
     };
+    const sources = sp ? content.map((x) => x.text || "").join("\n").replace(/\\n/g, " ") : "";
     const messages: Any[] = [{ role: "system", content: system }, { role: "user", content }];
     let ex: Any = null, errs: string[] = [], raw = "";
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -299,17 +344,27 @@ Deno.serve(async (req) => {
         if (it?.type !== "mcq" || Number.isInteger(it.answer)) continue;
         const nz = (x: unknown) => String(x ?? "").replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[\s\u064B-\u0652]/g, "");
         const a = nz(it.answer), ch = Array.isArray(it.choices) ? it.choices.map(nz) : [];
-        const k = /^[0-3]$/.test(a) ? +a : ch.indexOf(a);
+        const k = /^[0-3]$/.test(a) && +a < ch.length ? +a : ch.indexOf(a);
         if (k >= 0 && k < ch.length) it.answer = k;
       }
-      errs = ex ? validate(ex, kind, grade, codes, gridRows, ranges, planOn ? plan : null) : ["الردّ ليس JSON صالحاً بالشكل المطلوب."];
-      if (ex && bankUsed) errs.push(...copyCheck(ex, bankAll)); // كل مفردات الدروس، لا المرفقة وحدها
+      if (ex && sp) ex = guardVerses(ex, "exam " + subject);
+      errs = ex ? (sp ? validateSpec(ex, sp, codes, ranges, planOn ? plan : null, sources, figs) : validate(ex, kind, grade, codes, gridRows, ranges, planOn ? plan : null)) : ["الردّ ليس JSON صالحاً بالشكل المطلوب."];
+      if (ex && bankUsed) errs.push(...copyCheck(sp ? { forms: { "أ": scored(ex).map((x) => (x.element === "quran" || x.level === "recall" || x.strand === "memorization" ? null : x)) } } : ex, bankAll)); // كل مفردات الدروس، لا المرفقة وحدها
       if (!errs.length) break;
       messages.push({ role: "assistant", content: raw.slice(0, 12000) });
       messages.push({ role: "user", content: "الفحص الآلي بمواصفات الوثيقة وجد هذه المخالفات؛ صحّحها كلها وأعد JSON كاملاً بالشكل نفسه:\n- " + errs.join("\n- ") });
     }
     if (!ex) { await refundQuota(admin, user.id, user.email || "", "text"); return json({ error: "bad_output", message: "لم يُرجع النموذج اختباراً صالحاً." }, 502); }
 
+    if (sp) attachFigs(ex, figs);
+    if (sp) return json({
+      kind, spec: sp.sid, subject: sp.meta.subject, subject_name: subject, grade, semester, number, variant: String(b.variant || ""),
+      title: String(ex.title || sp.cfg.name), plan: planOn ? plan : null, lessons: lessonsOut, forms: { "أ": ex.forms?.["أ"] || [] },
+      tool: { name: sp.cfg.name, total: sp.cfg.total, duration: sp.cfg.duration, rules: sp.cfg.rules, dist: sp.cfg.dist, key: sp.cfg.key },
+      fields: sp.meta.fields, types: sp.meta.types, digits: sp.digits, lang: sp.meta.lang, calculator: sp.cfg.calculator ?? null,
+      document: sp.meta.document, model, pages_used: images.length, text_lessons: textLessons, src_lessons: srcLessons, bank_used: bankUsed,
+      check: { ok: !errs.length, errors: errs },
+    });
     const out = {
       kind, spec: SPEC_MATH.id, subject: "math", grade, semester, number,
       title: String(ex.title || `${tool.name} ${number === 1 ? "الأول" : "الثاني"}`),
