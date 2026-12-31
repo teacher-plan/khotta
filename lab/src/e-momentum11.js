@@ -69,7 +69,7 @@ export const collide11 = { world: 'lab', unit, bright: true, name: 'تصادم �
       else if (ph === 'out' || ph === 'done') { aft += dt; const br = Math.exp(-7 * dt); if (sB() > 0 && X.gB > 0) { X.gB *= br; if (stick()) X.gA = X.gB; } if (sA() > 0 && X.gA < 0) { X.gA *= br; if (stick()) X.gB = X.gA; } xA += X.gA * U * dt; xB += X.gB * U * dt; if (stick()) xB = xA + X.dd; else if (xB - xA < X.dd) { xA = xB - X.dd; X.gA = Math.min(X.gA, X.gB); } if (ph === 'out' && aft > .9) { ph = 'done'; S.update(); } }
     };
     const O = v3(0, 0, 0), RT = v3(1, 0, 0), LT = v3(-1, 0, 0);
-    return Object.assign(X, {
+    return Object.assign(X, { phase: () => ph, uA, uB,
       init: () => ({ k: 'spring' }), reset() { ph = 'set'; pre = null; X.R = null; X.nt.clear(); xA = HA; xB = HBx; vA = vB = 0; hold = null; wt.forEach(w => { w.on = null; w.held = 0; w.position.copy(w.home); }); },
       phase: () => ph, pos: () => [xA, xB], vel: () => [vA, vB], carts: [A, B], weights: wt, red: rb,
       update() { const s = stick(); spr.visible = !s; pads.forEach(p => { p.visible = s; }); if (ph === 'set') X.R = null; },

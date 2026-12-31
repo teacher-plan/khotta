@@ -16,4 +16,6 @@ export const chg = (f, n, cnt = rows) => { let r, v; return S => { const c = cnt
 export const series = (n, f, mv, { cnt = rows, first, before = () => [] } = {}) => Array.from({ length: n }, (_, i) => [...(i || first ? [{ ...mv(i), ...(i ? { ok: chg(f, i + 1, cnt) } : { ok: S => cnt(S) > 0 || first(S) }) }] : []), ...before(i + 1), press(REC, S => cnt(S) > i, i ? 'اضغط «دوّن القراءة» مرّة أخرى.' : 'اضغط «دوّن القراءة» لتسجّل النتيجة في الجدول.')]).flat();
 // هل دُوّن الوضع الحالي f في آخر صفّ من الدفتر؟
 export const noted = f => { let n = 0, v; return S => { const r = rows(S); if (r !== n) { n = r; v = f(S); } return r > 0 && f(S) === v; }; };
+// ما دُوّن من قيم f في صفوف الدفتر
+export const seen = f => { let n = 0; const s = new Set(); return S => { const r = rows(S); if (r < n) { s.clear(); n = 0; } if (r > n) { n = r; s.add(f(S)); } return s; }; };
 export const one = f => ({ ok: () => false, do: f }), wt = t => ({ t }), hit = (btn, t) => ({ btn, t: t || `اضغط «${btn}».` }), rec = (t = 'اضغط «دوّن القراءة» لتسجّل النتيجة في الجدول.') => ({ btn: REC, t });

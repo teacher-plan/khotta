@@ -28,7 +28,7 @@ export function stage(E) {
   materials(); M.walnut2 = std(TH.trim, .6);
   const hemi = new T.HemisphereLight(0xffffff, 0xb9b2a4, .26), moon = new T.DirectionalLight(0xfff6e6, 1.25), lamp = new T.SpotLight(0xffd9a0, 0, 0, .85, .9, 0);
   if (E.world === 'lab') { scene.background = new T.Color(TH.bg); scene.fog = new T.Fog(TH.bg, 60, 170); const n0 = scene.children.length; E.cull = room(scene); E.room = scene.children.slice(n0); scene.add(hemi, moon, moon.target, lamp, lamp.target); lamp.position.set(2, 15, 6); moon.position.set(-8, 13, 1.5); moon.castShadow = true; moon.shadow.mapSize.setScalar(small ? 1024 : 2048); Object.assign(moon.shadow.camera, { left: -11, right: 11, top: 9, bottom: -9, near: 1, far: 34 }); Object.assign(moon.shadow, { bias: -.0006, normalBias: .02, radius: 4 }); }
-  const comp = new EffectComposer(renderer, new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: small ? 2 : 4 })), bloom = new UnrealBloomPass(new T.Vector2(4, 4), .42, .6, .95); comp.addPass(new RenderPass(scene, cam)); comp.addPass(bloom); comp.addPass(new OutputPass());
+  const comp = new EffectComposer(renderer, new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: small ? 2 : 4 })), bloom = new UnrealBloomPass(new T.Vector2(4, 4), .42, .6, .95); /* بكسل واحد لا نهائي كان يبيّض الشاشة كلها */ bloom.materialHighPassFilter.fragmentShader = bloom.materialHighPassFilter.fragmentShader.replace('65504.0 );', '24.0 ); if ( ! ( texel.r + texel.g + texel.b < 100.0 ) ) texel = vec4( 0.0 );'); comp.addPass(new RenderPass(scene, cam)); comp.addPass(bloom); comp.addPass(new OutputPass());
   const S = { scene, cam, ctl, renderer, bloom, hemi, moon, t: 0, light: false, st: {}, labels: [], grabs: [], glows: [], ticks: [], root: new T.Group() }; scene.add(S.root);
 
   /* الواجهة */
@@ -49,6 +49,8 @@ export function stage(E) {
   let mi = 0, wait = 0; const ms = E.missions || []; const showM = () => { const d = mi >= ms.length; $('mis').classList.toggle('done', d); $('mt').textContent = d ? 'أنهيت مهام التجربة كلها' : ms[mi].t; $('mn').textContent = d ? '' : 'المهمة ' + ar(mi + 1) + ' من ' + ar(ms.length); $('nextx').hidden = !d; if (d) try { localStorage.setItem('khlab:' + new URLSearchParams(location.search).get('e'), 1); } catch { } };
   const chime = () => { try { const A = S.ac ||= new (window.AudioContext || window.webkitAudioContext)(); [523, 659, 784].forEach((f, i) => { const o = A.createOscillator(), g = A.createGain(), t = A.currentTime + i * .09; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.08, t + .02); g.gain.exponentialRampToValueAtTime(.0004, t + 1); o.connect(g).connect(A.destination); o.start(t); o.stop(t + 1.1); }); } catch { } };
   const check = () => { if (wait || mi >= ms.length || !ms[mi].ok(S)) return; wait = 1; $('mis').classList.add('hit'); $('mt').textContent = ms[mi].yes; $('mn').textContent = 'أحسنت'; chime(); setTimeout(() => { mi++; wait = 0; $('mis').classList.remove('hit'); showM(); S.update(); }, S.fast ? 10 : 3000); };
+  /* مهام تكتمل بمرور الوقت بلا لمسة: يُفحص شرطها دورياً، ولا تُحتسب إلا إن ثبت مرّتين */
+  let was = 0; setInterval(() => { const m = ms[mi], k = !wait && !!m && !!S.X && !document.hidden && !!m.ok(S); if (k && was) S.update(); was = k; }, 400);
   let busy = false; S.update = () => { if (busy) return; busy = true; X.update(); S.ui.forEach(f => f()); if (performance.now() > fl) S.say(X.say()); check(); renderer.shadowMap.needsUpdate = true; busy = false; };
 
   /* الضوء المرئي */
