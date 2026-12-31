@@ -1,3 +1,9 @@
+function bytes(body) {
+  const text = atob(body);
+  const out = new Uint8Array(text.length);
+  for (let i = 0; i < text.length; i++) out[i] = text.charCodeAt(i);
+  return out;
+}
 /** يقدّم ملفات التطبيق المضمّنة، ويمرّر ‎/api/ إلى الخزنة. */
 export const site = (files, headers) => ({
   async fetch(request, env) {
@@ -13,6 +19,6 @@ export const site = (files, headers) => ({
     const etag = `"${hash}"`;
     const h = { ...headers, 'content-type': type, etag, 'cache-control': path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache' };
     if ((request.headers.get('if-none-match') ?? '').includes(etag)) return new Response(null, { status: 304, headers: h });
-    return new Response(request.method === 'HEAD' ? null : Uint8Array.from(atob(body), (c) => c.charCodeAt(0)), { headers: h });
+    return new Response(request.method === 'HEAD' ? null : bytes(body), { headers: h });
   },
 });

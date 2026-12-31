@@ -30,7 +30,7 @@ export default defineConfig(({ mode }) => {
   return {
     base: './',
     define: { __APP_VERSION__: JSON.stringify(pkg.version) },
-    build: { modulePreload: { polyfill: false }, assetsInlineLimit: 0 },
+    build: { modulePreload: { polyfill: false }, assetsInlineLimit: 0, chunkSizeWarningLimit: 600 },
     plugins: [
       react(),
       tailwindcss(),
@@ -59,7 +59,7 @@ export default defineConfig(({ mode }) => {
           ],
         },
         workbox: {
-          globPatterns: ['**/*.{js,css,html,woff2,png,svg}'],
+          globPatterns: ['**/*.{js,css,html,woff2,png,svg,webp,bin}'],
           navigateFallback: 'index.html',
           cleanupOutdatedCaches: true,
         },

@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { say, saySaved, useDraft, useStore } from '../app/hooks.ts';
 import { go } from '../app/route.ts';
-import { Figure } from '../components/Figure.tsx';
+import { Model, Thumb } from '../components/Model.tsx';
 import { Button, ButtonLink, ConfirmButton, Page, PickOne, RowLink, TextInput } from '../components/ui.tsx';
-import { ACTIVITIES, CARE, MOVE_KINDS, moveOf, MOVES, SESSIONS, type Session } from '../content/moves.ts';
+import { ACTIVITIES, CARE, MOVE_KINDS, moveOf, MOVES, SESSIONS, type Move, type Session } from '../content/moves.ts';
 import { WEEKDAYS } from '../content/week.ts';
 import { MOVE_ID, newId } from '../data/ids.ts';
 import { LIMITS } from '../data/schema.ts';
@@ -28,7 +28,7 @@ export function Moves({ today }: { today: string }) {
   const card = (s: Session) => (
     <li key={s.id}>
       <a href={`#/move/s/${s.id}`} className="flex min-h-24 items-center gap-4 rounded-3xl bg-line p-3 transition-transform active:scale-[0.98]">
-        <Figure move={moveOf(s.moves[s.id === 'five' ? 1 : s.id === 'start' ? 3 : 2] ?? s.moves[0]!)!} moving={false} className="size-20 shrink-0" />
+        <Thumb move={moveOf(s.moves[1] ?? s.moves[0]!)!} className="size-20 shrink-0" />
         <span className="min-w-0">
           <span className="block text-lg leading-snug font-semibold break-words">{s.title}</span>
           <span className="block">{s.about}</span>
@@ -57,6 +57,7 @@ export function Moves({ today }: { today: string }) {
         <ul className="mt-3 grid gap-3">{[...SESSIONS, ...own(store)].map(card)}</ul>
       </section>
       <ul className={`${LIST} mt-6`}>
+        <RowLink to="move/all" title="كل التمارين" detail="مجسّم متحرّك لكل تمرين" />
         <RowLink to="move/edit/new" title="ركّب جلستك" detail="اختر التمارين والمدة" />
         <RowLink to="move/log/new" title="سجّل نشاطًا آخر" detail="مشي أو نادٍ أو كرة أو غيرها" />
       </ul>
@@ -85,6 +86,44 @@ export function Moves({ today }: { today: string }) {
 
 const Missing = () => <Page title="غير موجود" back="move"><p className="mt-3">حُذف هذا التسجيل أو هذه الجلسة.</p></Page>;
 
+const MoveRow = ({ move }: { move: Move }) => (
+  <a href={`#/move/m/${move.id}`} className="flex items-center gap-4 py-3">
+    <Thumb move={move} className="size-24 shrink-0 rounded-2xl bg-line p-1" />
+    <span className="min-w-0">
+      <span className="block font-semibold">{move.name}</span>
+      <span className="block text-soft">{move.how}</span>
+    </span>
+  </a>
+);
+
+/** كل التمارين، مرتّبة بنوعها. */
+export function AllMoves() {
+  return (
+    <Page title="كل التمارين" back="move">
+      <p className="text-soft">{digits(MOVES.length)} تمرينًا. اضغط أيّها لتراه من كل الجهات.</p>
+      {MOVE_KINDS.map(([kind, name]) => (
+        <section key={kind} className="mt-7">
+          <h2 className="font-display text-2xl">{name}</h2>
+          <ul className={LIST}>{MOVES.filter((m) => m.kind === kind).map((m) => <li key={m.id}><MoveRow move={m} /></li>)}</ul>
+        </section>
+      ))}
+      <p className="mt-8 text-soft">المجسّمات من <bdi>TalktoFit 3D Exercises</bdi>، برخصة <bdi>MIT</bdi>.</p>
+    </Page>
+  );
+}
+export function MovePage({ id }: { id: string }) {
+  const move = moveOf(id);
+  if (!move) return <Missing />;
+  return (
+    <Page title={move.name} back="move/all">
+      <Model move={move} className="mt-3 h-[min(26rem,52dvh)] rounded-3xl bg-line" />
+      <p className="mt-2 text-center text-sm text-soft">اسحب لتلفّه، واضغطه ليقف.</p>
+      <p className="mt-4 text-lg">{move.how}</p>
+      <p className="mt-6 text-soft">{CARE}</p>
+    </Page>
+  );
+}
+
 export function SessionPage({ id }: { id: string }) {
   const store = useStore();
   const s = find(store, id);
@@ -97,13 +136,7 @@ export function SessionPage({ id }: { id: string }) {
         {s.moves.map((m, i) => {
           const move = moveOf(m)!;
           return (
-            <li key={i} className="flex items-center gap-4 py-3">
-              <Figure move={move} className="size-24 shrink-0 rounded-2xl bg-line p-1" />
-              <div className="min-w-0">
-                <h2 className="font-semibold">{move.name}</h2>
-                <p className="text-soft">{move.how}</p>
-              </div>
-            </li>
+            <li key={i}><MoveRow move={move} /></li>
           );
         })}
       </ol>
@@ -237,7 +270,7 @@ export function Player({ id, today }: { id: string; today: string }) {
           <button type="button" onClick={() => (pause(), setEnded(true))} className={LINK}>أنهِ</button>
         </div>
         <div aria-hidden="true" className="mt-1 h-1.5 overflow-hidden rounded-full bg-line"><span className="block h-full rounded-full bg-ink" style={{ width: `${(seconds / totalOf(segs)) * 100}%` }} /></div>
-        <Figure key={seg.move} move={move} moving={running || !started} className={`mx-auto mt-3 size-[min(16rem,28dvh)] ${seg.kind === 'work' ? '' : 'opacity-60'}`} />
+        <Model move={move} moving={running || !started} className="mt-2 h-[min(24rem,36dvh)]" />
         <div aria-live="polite">
           <h1 className="text-3xl leading-snug font-bold">{title}</h1>
           <p className="mt-1 text-soft">{seg.kind === 'work' ? move.how : `التالي: ${move.name}`}</p>
@@ -287,7 +320,7 @@ export function SessionEdit({ id }: { id: string }) {
                   onClick={() => draft.change({ moves: at >= 0 ? v.moves.filter((x) => x !== m.id) : [...v.moves, m.id] })}
                   className="relative rounded-2xl border-2 border-line p-2 text-center aria-pressed:border-ink aria-pressed:bg-line aria-pressed:font-semibold"
                 >
-                  <Figure move={m} moving={false} className="mx-auto size-16" />
+                  <Thumb move={m} className="mx-auto size-20" />
                   {m.name}
                   {at >= 0 && <span aria-hidden="true" className="absolute start-2 top-2 grid size-7 place-items-center rounded-full bg-ink text-sm text-surface">{digits(at + 1)}</span>}
                 </button>

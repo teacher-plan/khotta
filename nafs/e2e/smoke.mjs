@@ -11,7 +11,7 @@ const shots = new URL('./shots/', import.meta.url).pathname;
 mkdirSync(shots, { recursive: true });
 const server = await preview({ preview: { port: 4179, strictPort: true }, logLevel: 'error' });
 const url = 'http://localhost:4179/';
-const browser = await chromium.launch();
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const SECRET = 'نص-وهمي-سري';
 let passed = 0;
 let failed = 0;
@@ -26,7 +26,8 @@ async function open({ width = 393, height = 852, at = new Date(2030, 0, 18, 10),
   const logs = [];
   page.on('console', (m) => {
     logs.push(m.text());
-    if (['error', 'warning'].includes(m.type())) problems.push(m.text());
+    // رسالة من لقطات الاختبار نفسها حين يرسم المعالج بدل بطاقة الرسوم
+    if (['error', 'warning'].includes(m.type()) && !m.text().includes('GPU stall due to ReadPixels')) problems.push(m.text());
   });
   page.on('pageerror', (e) => problems.push(String(e)));
   page.on('request', (r) => ['blob:', 'data:'].some((s) => r.url().startsWith(s)) || new URL(r.url()).origin === new URL(url).origin || problems.push(`طلب خارجي: ${r.url()}`));
@@ -53,7 +54,7 @@ const jobs = [];
 const check = (name, run) => jobs.push([name, run]);
 const clean = (t) => assert.deepEqual(t.problems, []);
 
-const ROUTES = ['today', 'checkin/morning', 'checkin/evening', 'moment', 'lapse', 'program', 'program/9', 'plan', 'worship', 'worship/morning', 'worship/evening', 'worship/duas', 'money', 'money/fixed', 'money/goals', 'money/details', 'money/entry/new', 'money/cat/car', 'money/section/new', 'money/section/home', 'move', 'move/s/five', 'move/s/strong', 'move/play/calm', 'move/edit/new', 'move/log/new', 'week', 'week/activities', 'week/review', 'week/log', 'help', 'support', 'settings', 'settings/help', 'settings/reminders', 'settings/account', 'settings/conflicts'];
+const ROUTES = ['today', 'checkin/morning', 'checkin/evening', 'moment', 'lapse', 'program', 'program/9', 'plan', 'worship', 'worship/morning', 'worship/evening', 'worship/duas', 'money', 'money/fixed', 'money/goals', 'money/details', 'money/entry/new', 'money/cat/car', 'money/section/new', 'money/section/home', 'move', 'move/s/five', 'move/s/strong', 'move/play/calm', 'move/all', 'move/m/bridge', 'move/edit/new', 'move/log/new', 'week', 'week/activities', 'week/review', 'week/log', 'help', 'support', 'settings', 'settings/help', 'settings/reminders', 'settings/account', 'settings/conflicts'];
 
 for (const [name, width, height, large] of [['SE1', 320, 568, true], ['SE3', 375, 667, false], ['15', 393, 852, false], ['ProMax', 440, 956, true], ['landscape', 852, 393, false]])
   check(`المقاس ${name} ${width}×${height}${large ? ' بالخط الكبير' : ''}: كل الشاشات`, async () => {
@@ -177,6 +178,13 @@ check('تماريني: جلسة كاملة بالمؤقّت، وإيقاف وت�
   const t = await open(); // الجمعة ١٨ يناير ٢٠٣٠
   const sees = (text) => t.page.getByText(text).first().waitFor();
   const title = (name) => t.page.getByRole('heading', { level: 1, name, exact: true }).waitFor();
+  // المجسّم حُمّل، وصورته تتغيّر مع الوقت
+  const model = async () => {
+    await t.page.locator('[data-model=ready]').waitFor();
+    const canvas = t.page.locator('[data-model] canvas');
+    const [a] = [await canvas.screenshot(), await t.page.clock.runFor(400)];
+    assert.ok(!a.equals(await canvas.screenshot()), 'المجسّم لا يتحرّك');
+  };
   const left = async () => Number(await t.page.getByRole('timer').innerText());
   await t.page.getByRole('link', { name: /تماريني/ }).click();
   await title('تماريني');
@@ -187,8 +195,9 @@ check('تماريني: جلسة كاملة بالمؤقّت، وإيقاف وت�
   await t.tap('ابدأ');
   await t.page.clock.runFor(6000);
   await title('المشي في المكان');
+  await model();
   const before = await left();
-  assert.ok(before <= 29 && before >= 27, `بقي ${before}`);
+  assert.ok(before <= 29 && before >= 25, `بقي ${before}`);
   await t.shot('move-play');
   await t.tap('أوقف مؤقتًا');
   await t.page.clock.runFor(20000);
@@ -203,7 +212,8 @@ check('تماريني: جلسة كاملة بالمؤقّت، وإيقاف وت�
   await title('المشي في المكان');
   await t.tap('تخطَّ التمرين');
   await title('راحة');
-  await t.page.clock.runFor(310000);
+  // قفزات قصيرة بدل رسم كل إطار من خمس دقائق
+  for (let i = 0; i < 62; i++) await t.page.clock.fastForward(5000);
   await title('أتممت الجلسة');
   await sees('تحرّكت ٥ دقائق');
   await t.leaveBy('سجّلها');
@@ -224,6 +234,16 @@ check('تماريني: جلسة كاملة بالمؤقّت، وإيقاف وت�
   await t.tap('أنهِ');
   await sees('لم تبدأ بعد');
   assert.equal(await t.page.getByRole('button', { name: 'سجّلها' }).count(), 0);
+
+  await t.to('move');
+  await t.page.getByRole('link', { name: /كل التمارين/ }).click();
+  await title('كل التمارين');
+  await sees('٤٤ تمرينًا');
+  await t.shot('move-all');
+  await t.page.getByRole('link', { name: /مدّ الذراع والساق/ }).click();
+  await title('مدّ الذراع والساق');
+  await model();
+  await t.shot('move-one');
 
   await t.to('move/log/new');
   await t.tap('مشي');

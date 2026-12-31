@@ -1,26 +1,35 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
+import { Pack, Skin, type ClipHead, type RigHead } from '../src/body/body.ts';
 import { MOVES, moveOf, SESSIONS } from '../src/content/moves.ts';
 import { minutesOf, moveWeek, READY, segmentAt, segmentsOf, totalOf } from '../src/lib/moves.ts';
 
 describe('تماريني', () => {
-  it('كل وضعية إحدى عشرة نقطة داخل الرسم، وكل جلسة من تمارين موجودة', () => {
-    for (const m of MOVES)
-      for (const pose of [m.a, m.b]) {
-        const points = pose.split(' ').map((p) => p.split(',').map(Number));
-        expect(points, m.id).toHaveLength(11);
-        for (const p of points) for (const n of p) expect(n > 0 && n < 96, `${m.id} ${p}`).toBe(true);
-      }
-    for (const s of SESSIONS) for (const m of s.moves) expect(moveOf(m), `${s.id}/${m}`).toBeDefined();
-  });
-  it('أطوال الأطراف لا تتغيّر كثيرًا بين الوضعيتين، فلا يتمطّط الرسم', () => {
-    const bones = [[1, 2], [1, 3], [3, 4], [1, 5], [5, 6], [2, 7], [7, 8], [2, 9], [9, 10]] as const;
+  const open = <H>(name: string) => {
+    const b = gunzipSync(readFileSync(new URL(`../public/moves/${name}.bin`, import.meta.url)));
+    return new Pack<H>(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer);
+  };
+  it('لكل تمرين مجسّم يتحرّك سليمًا وصورة، وكل جلسة من تمارين موجودة', () => {
+    expect(new Set(MOVES.map((m) => m.id)).size).toBe(MOVES.length);
     for (const m of MOVES) {
-      const [a, b] = [m.a, m.b].map((t) => t.split(' ').map((p) => p.split(',').map(Number) as [number, number]));
-      for (const [i, j] of bones) {
-        const len = (p: [number, number][]) => Math.hypot(p[i]![0] - p[j]![0], p[i]![1] - p[j]![1]);
-        expect(Math.abs(len(a!) - len(b!)), `${m.id} ${i}-${j}`).toBeLessThan(5);
+      expect(existsSync(new URL(`../public/moves/${m.id}.webp`, import.meta.url)), m.id).toBe(true);
+      const clip = open<ClipHead>(m.clip);
+      const skin = new Skin(open<RigHead>(`body-${clip.head.body}`), clip);
+      let moved = 0;
+      let before: Float32Array | null = null;
+      for (const part of [0, 0.25, 0.5, 0.75]) {
+        skin.pose(part * skin.frames);
+        const y = skin.points.filter((_, i) => i % 3 === 1);
+        // لا يغوص في الأرض ولا يتفكّك
+        expect(Math.min(...y), m.id).toBeGreaterThan(-0.05);
+        expect(Math.max(...skin.points.map(Math.abs)), m.id).toBeLessThan(3);
+        if (before) moved = Math.max(moved, ...skin.points.map((v, i) => Math.abs(v - before![i]!)));
+        before = skin.points.slice();
       }
+      expect(moved, `${m.id} لا يتحرّك`).toBeGreaterThan(0.001);
     }
+    for (const s of SESSIONS) for (const m of s.moves) expect(moveOf(m), `${s.id}/${m}`).toBeDefined();
   });
   it('المقاطع: استعداد ثم تمرين وراحة، وتنتهي بتمرين', () => {
     const segs = segmentsOf({ moves: ['squat', 'plank'], work: 30, rest: 10, rounds: 2 });

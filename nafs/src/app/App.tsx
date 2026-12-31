@@ -11,7 +11,7 @@ import { Help } from '../screens/Help.tsx';
 import { Lapse, Situation } from '../screens/Moment.tsx';
 import { Plan } from '../screens/Plan.tsx';
 import { EntryPage, FixedPage, GoalPage, Goals, Money, Month, SectionEdit, SectionPage } from '../screens/Money.tsx';
-import { MoveLog, Moves, Player, SessionEdit, SessionPage } from '../screens/Moves.tsx';
+import { AllMoves, MoveLog, MovePage, Moves, Player, SessionEdit, SessionPage } from '../screens/Moves.tsx';
 import { Program, ProgramDayPage } from '../screens/Program.tsx';
 import { Settings } from '../screens/Settings.tsx';
 import { Account, Conflicts, HelpSettings, ReminderSettings } from '../screens/SettingsPages.tsx';
@@ -83,6 +83,8 @@ export function App() {
     }
     if (a === 'move') {
       if (b === 's' && c) return <SessionPage id={c} />;
+      if (b === 'all') return <AllMoves />;
+      if (b === 'm' && c) return <MovePage id={c} />;
       if (b === 'play' && c) return <Player id={c} today={today} />;
       if (b === 'edit' && c) return <SessionEdit id={c} />;
       if (b === 'log' && c) return <MoveLog id={c} today={today} />;
