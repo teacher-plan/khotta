@@ -5,7 +5,7 @@ export function Ridges() {
       viewBox="0 0 400 260"
       preserveAspectRatio="none"
       aria-hidden="true"
-      className="pointer-events-none absolute inset-x-0 -bottom-px h-[42%] w-full"
+      className="pointer-events-none absolute inset-x-0 -bottom-px h-28 w-full"
     >
       <path
         className="fill-(--ridge-far)"

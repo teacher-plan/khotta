@@ -1,12 +1,21 @@
-import { useLayoutEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
+import { Notice } from '../components/Notice.tsx';
 import { TabBar } from '../components/TabBar.tsx';
 import { loadPreferences, savePreferences, type Preferences } from '../lib/preferences.ts';
+import { isDayKey, logicalDay } from '../lib/days.ts';
 import { resolveScene } from '../lib/scene.ts';
+import { CheckinForm } from '../screens/Checkin.tsx';
+import { Help } from '../screens/Help.tsx';
+import { Lapse, Situation } from '../screens/Moment.tsx';
+import { Program, ProgramDayPage } from '../screens/Program.tsx';
 import { Settings } from '../screens/Settings.tsx';
+import { Account, Conflicts, HelpSettings, ReminderSettings } from '../screens/SettingsPages.tsx';
+import { Support } from '../screens/Support.tsx';
 import { Today } from '../screens/Today.tsx';
+import { Activities, Log, Review, Week } from '../screens/Week.tsx';
+import { useRoute } from './route.ts';
 import { useNow } from './useNow.ts';
-import { useRoute } from './useRoute.ts';
 
 export function App() {
   const route = useRoute();
@@ -14,20 +23,20 @@ export function App() {
   const [prefs, setPrefs] = useState(loadPreferences);
   const [saveFailed, setSaveFailed] = useState(false);
   const scene = resolveScene(prefs.appearance, now.getHours());
-  const {
-    offlineReady: [offlineReady],
-    needRefresh: [updateReady],
-    updateServiceWorker,
-  } = useRegisterSW();
+  const today = logicalDay(now);
+  const sw = useRegisterSW();
+  const covered = useCovered();
+  const path = route.join('/');
+  const onSky = path === 'today' || route[0] === 'help';
 
   useLayoutEffect(() => {
     const root = document.documentElement;
     root.dataset.scene = scene;
     root.dataset.text = prefs.textSize;
     // لون شريط الحالة في iPhone يتبع أعلى الشاشة المعروضة
-    const top = getComputedStyle(root).getPropertyValue(route === 'today' ? '--sky' : '--surface');
+    const top = getComputedStyle(root).getPropertyValue(onSky ? '--sky' : '--surface');
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', top.trim());
-  }, [scene, prefs.textSize, route]);
+  }, [scene, prefs.textSize, onSky]);
 
   const update = (change: Partial<Preferences>) => {
     const next = { ...prefs, ...change };
@@ -35,20 +44,69 @@ export function App() {
     setSaveFailed(!savePreferences(next));
   };
 
-  return (
-    <div className="flex h-dvh flex-col">
-      {route === 'today' ? (
-        <Today now={now} />
-      ) : (
+  const [a, b, c] = route;
+  const screen = () => {
+    if (a === 'help') return <Help now={now} today={today} />;
+    if (a === 'support') return <Support />;
+    if (a === 'checkin' && (b === 'morning' || b === 'evening'))
+      return <CheckinForm kind={b} day={isDayKey(c) && c <= today ? c : today} today={today} />;
+    if (a === 'moment') return <Situation today={today} />;
+    if (a === 'lapse') return <Lapse today={today} />;
+    if (a === 'program') {
+      const n = Number(b);
+      return Number.isInteger(n) && n >= 1 && n <= 30 ? <ProgramDayPage day={n} today={today} /> : <Program today={today} />;
+    }
+    if (a === 'week') {
+      if (b === 'review') return <Review today={today} />;
+      if (b === 'activities') return <Activities />;
+      if (b === 'log') return <Log />;
+      return <Week today={today} />;
+    }
+    if (a === 'settings') {
+      if (b === 'reminders') return <ReminderSettings />;
+      if (b === 'help') return <HelpSettings />;
+      if (b === 'account') return <Account />;
+      if (b === 'conflicts') return <Conflicts />;
+      return (
         <Settings
           prefs={prefs}
           onChange={update}
           saveFailed={saveFailed}
-          offlineReady={offlineReady}
-          onUpdate={updateReady ? () => void updateServiceWorker(true) : undefined}
+          offlineReady={sw.offlineReady[0]}
+          onUpdate={sw.needRefresh[0] ? () => void sw.updateServiceWorker(true) : undefined}
         />
-      )}
-      <TabBar route={route} />
+      );
+    }
+    return <Today now={now} today={today} prefs={prefs} onChange={update} />;
+  };
+
+  return (
+    <div className="flex h-dvh flex-col">
+      {/* المفتاح يعيد بناء الشاشة، فيبدأ التمرير من أعلاها */}
+      <div key={path} className="contents">
+        {screen()}
+      </div>
+      <Notice />
+      {a !== 'help' && <TabBar active={a!} />}
+      {covered && <div className="fixed inset-0 z-50 bg-linear-to-b from-sky to-horizon" data-testid="cover" />}
     </div>
   );
+}
+
+/** يغطّي الشاشة حين يذهب التطبيق إلى الخلفية، فلا يظهر محتواه في مبدّل التطبيقات. */
+function useCovered() {
+  const [covered, set] = useState(document.hidden);
+  useEffect(() => {
+    const sync = () => set(document.hidden);
+    const hide = () => set(true);
+    document.addEventListener('visibilitychange', sync);
+    addEventListener('pagehide', hide);
+    addEventListener('pageshow', sync);
+    return () => {
+      document.removeEventListener('visibilitychange', sync);
+      removeEventListener('pagehide', hide);
+      removeEventListener('pageshow', sync);
+    };
+  }, []);
+  return covered;
 }

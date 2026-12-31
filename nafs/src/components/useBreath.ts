@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { breathAt, type BreathState } from '../lib/breath.ts';
 
 /** null = لم تبدأ. تبدأ وتتوقف بيد المستخدم، ولا يُسجَّل عنها شيء. */
-export function useBreath() {
-  const [startedAt, setStartedAt] = useState<number | null>(null);
+export function useBreath(autoStart: boolean) {
+  const [startedAt, setStartedAt] = useState<number | null>(() => (autoStart ? performance.now() : null));
   const [state, setState] = useState<BreathState | null>(null);
 
   useEffect(() => {

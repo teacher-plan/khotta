@@ -5,9 +5,11 @@ export type TextSize = 'normal' | 'large';
 export interface Preferences {
   appearance: Appearance;
   textSize: TextSize;
+  /** ملخّص الحالة في الشاشة الأولى مخفيّ حتى يطلبه المستخدم. */
+  showSummary: boolean;
 }
 
-export const DEFAULTS: Preferences = { appearance: 'auto', textSize: 'normal' };
+export const DEFAULTS: Preferences = { appearance: 'auto', textSize: 'normal', showSummary: false };
 const KEY = 'nafs.preferences.v1';
 
 /** أي قيمة تالفة أو غير معروفة تعود إلى الافتراضي بدل أن تُسقط التطبيق. */
@@ -22,6 +24,7 @@ export function parsePreferences(raw: string | null): Preferences {
   return {
     appearance: v.appearance === 'light' || v.appearance === 'dark' ? v.appearance : 'auto',
     textSize: v.textSize === 'large' ? 'large' : 'normal',
+    showSummary: v.showSummary === true,
   };
 }
 

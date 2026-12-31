@@ -29,13 +29,15 @@ class Cloud {
     if (!URL_ || !KEY) return;
     const { connect } = await import('./supabase.ts');
     this.connection = connect(URL_, KEY);
-    store.onLocalChange = () => {
-      clearTimeout(this.timer);
-      this.timer = window.setTimeout(() => void this.sync(), 1500);
-    };
+    store.onLocalChange = () => this.later(1500);
     addEventListener('online', () => void this.sync());
     document.addEventListener('visibilitychange', () => document.hidden || void this.sync());
     await this.sync();
+  }
+
+  private later(ms: number) {
+    clearTimeout(this.timer);
+    this.timer = window.setTimeout(() => void this.sync(), ms);
   }
 
   sync(): Promise<void> {
@@ -65,6 +67,7 @@ class Cloud {
     } catch {
       this.set(navigator.onLine ? 'failed' : 'offline');
       void c.remote.log('sync_failed').catch(() => {});
+      this.later(60_000);
     }
   }
 
