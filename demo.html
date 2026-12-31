@@ -7,7 +7,7 @@
 <link rel="icon" href="/khottah1_icon_192.png"/>
 <link rel="apple-touch-icon" href="/khottah1_icon_180.png"/>
 <link rel="manifest" href="/manifest-cycle1.json"/>
-<meta name="theme-color" content="#F1F6F5" id="c1-theme-color"/>
+<meta name="theme-color" content="#CDEAE3" id="c1-theme-color"/>
 <!-- شاشات البداية للتطبيق المثبّت على iOS (بدل الشاشة البيضاء عند الفتح) -->
 <link rel="apple-touch-startup-image" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/splash/s_1320x2868.png"/>
 <link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/splash/s_1290x2796.png"/>
@@ -6555,6 +6555,11 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{b
     </div>
     <div class="grp">التصميم</div>
     <div class="chip-row" id="cert-styles"></div>
+    <div id="cert-mgr-wrap" class="hidden">
+      <div class="grp">توقيع الإدارة</div>
+      <div class="chip-row" id="cert-mgr-g"></div>
+      <input type="text" id="cert-mgr" class="cert-input" style="margin-top:8px" aria-label="اسم مدير المدرسة" placeholder="الاسم (اختياري، ويمكن كتابته بالقلم)" oninput="certSetMgr(this.value)"/>
+    </div>
     <div class="grp">نوع الشهادة</div>
     <div class="chip-row" id="cert-types"></div>
     <div id="cert-single-wrap">
@@ -7934,7 +7939,7 @@ let _demoBusyGuard=null;
 const ADMIN_WA='96876787595';   // رقم إدارة المنصّة بصيغة دولية بلا +
 // ختم النسخة — تكتبه GitHub Actions عند كل نشر. الصفحة تُخزَّن في عامل الخدمة،
 // فقد تعمل المعلّمة على نسخةٍ قديمة وتُبلّغ عن علّةٍ أُصلحت. الختم يحسم ذلك.
-const KH_BUILD='613c8bf';
+const KH_BUILD='cd2ed14';
 let acctRoster={},acctCls=null,acctDelCls=new Set();
 function acctRenderRoster(){
   const grid=document.getElementById('roster-cls-grid');
@@ -14971,7 +14976,7 @@ async function schLogoStyle(k,v){
 }
 function schLogoCertPrev(url,pos,size){
   const box=document.getElementById('slg-prev');if(!box)return;
-  const it={name:'اسم الطالب',type:'excel',stars:12,why:'لتفوّقه وتميّزه',school:(SCH&&SCH.school&&SCH.school.name)||'',logo:url,logoPos:pos,logoSize:size,teacher:'اسم المعلّم',cls:'الشعبة',date:certDateLine(),style:'royal'};
+  const it={name:'اسم الطالب',type:'excel',stars:12,why:'لتفوّقه وتميّزه',school:(SCH&&SCH.school&&SCH.school.name)||'',logo:url,logoPos:pos,logoSize:size,teacher:'اسم المعلّم',cls:'الشعبة',date:certDateLine(),style:'mihrab'};
   const f=document.createElement('iframe');f.className='slg-frame';f.setAttribute('aria-label','معاينة الشهادة');box.innerHTML='';box.appendChild(f);
   const sc=Math.min(1,(box.clientWidth||520)/1123);f.style.height=Math.round(794*sc)+'px';f.srcdoc=certDocHtml([it],sc);
 }
@@ -15720,7 +15725,7 @@ function certAutoType(classId,idx){
 function certDateLine(){
   const d=new Date();
   let hij='';
-  try{hij=d.toLocaleDateString('ar-SA-u-ca-islamic-nu-arab',{day:'numeric',month:'long',year:'numeric'})+' هـ';}catch(e){}
+  try{hij=d.toLocaleDateString('ar-SA-u-ca-islamic-nu-arab',{day:'numeric',month:'long',year:'numeric'}).replace(/\s*هـ\s*$/,'')+' هـ';}catch(e){}
   const g=d.toLocaleDateString('ar-EG',{day:'numeric',month:'long',year:'numeric'})+' م';
   return hij?(hij+' — '+g):g;
 }
@@ -15739,11 +15744,11 @@ function certNameSize(name){
 // ثلاثة تصاميم تختارها المعلّمة، ولكل نوع شهادةٍ لونه. كل الزخارف SVG متّجهية
 // في طبقةٍ واحدة بمقاس الصفحة (٢٩٧×٢١٠مم)، فتبقى حادّةً في الطباعة وفي الصورة
 // (html2canvas يرسم SVG المضمَّن صورةً كما هو)، والنصوص HTML فوقها.
-const CERT_STYLES={canva:'المزخرف',royal:'الإطار الذهبي',night:'الليلة الملكية',modern:'العصري'};
-const CERT_STYLE_ORDER=['canva','royal','night','modern'];
+const CERT_STYLES={mihrab:'المحراب',fort:'القلعة',deed:'الوثيقة',official:'الرسمية',canva:'المزخرف',royal:'الإطار الذهبي',night:'الليلة الملكية',modern:'العصري'};
+const CERT_STYLE_ORDER=['mihrab','fort','deed','official','canva','royal','night','modern'];
 // خلفيات «المزخرف» صُمّمت في كانفا (بلا نصوص) بدقّة طباعة A4، لونٌ لكل نوع، مخزّنة في R2
 const CERT_BG='https://files.khotati.com/library-files/cert-templates/v1/';
-function certStyle(){const v=localStorage.getItem('c1_cert_style');return CERT_STYLES[v]?v:'canva';}
+function certStyle(){const v=localStorage.getItem('c1_cert_style');return CERT_STYLES[v]?v:'mihrab';}
 const CERT_PAL={
   star:    {a:'#9C6B12',d:'#5A3B05',n:'#1C1406',n2:'#3A2A0C'},
   excel:   {a:'#9E1F2E',d:'#5C0F19',n:'#1E070B',n2:'#3D0E17'},
@@ -15868,7 +15873,122 @@ async function certLogoEnsure(){
   catch(e){CERT_LOGO={...CERT_LOGO,at:Date.now(),name:nm};}
   return CERT_LOGO.url!==before;
 }
+// ══ التصاميم الجديدة (٣١ ديسمبر — اختارها الأستاذ عيسى): المحراب والقلعة والوثيقة والرسمية ══
+// رسمٌ متّجهيّ كلّه في الصفحة نفسها (لا صور تُحمَّل)، واسم الطالب أكبر ما في الشهادة ويصغُر تلقائياً ليبقى في سطر.
+// u رقمٌ فريد لكل شهادة: معرّفات التدرّج لا تتكرّر حين تُطبع الشعبة كلها في صفحةٍ واحدة.
+const CERT_NEW={mihrab:cnMihrab,fort:cnFort,deed:cnDeed,official:cnOfficial};
+const CN_PAL={star:{a:'#0C655E',d:'#063F3A',m:'#7DB8AF'},excel:{a:'#8E1F33',d:'#56101D',m:'#CF8C98'},behave:{a:'#2B6B3F',d:'#143F23',m:'#8FBF9C'},progress:{a:'#B4561F',d:'#6A2E0C',m:'#E0A47F'},thanks:{a:'#1F4E7A',d:'#0F2A47',m:'#88AACB'}};
+const cnF=n=>n.toFixed(2);
+function cnStar(cx,cy,R,r,n,at){
+  return `<polygon points="${Array.from({length:2*n},(_,i)=>{const t=-Math.PI/2+i*Math.PI/n,q=i%2?r:R;return cnF(cx+q*Math.cos(t))+','+cnF(cy+q*Math.sin(t));}).join(' ')}" ${at}/>`;
+}
+function cnDefs(p,u){
+  return `<defs><linearGradient id="au${u}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F8E6A8"/><stop offset=".35" stop-color="#D3A53F"/><stop offset=".55" stop-color="#F3DB92"/><stop offset="1" stop-color="#9A6D1C"/></linearGradient><linearGradient id="av${u}" x1="1" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#FBEDB9"/><stop offset=".5" stop-color="#C6962F"/><stop offset="1" stop-color="#8A5E14"/></linearGradient><radialGradient id="fc${u}" cx=".4" cy=".32" r=".8"><stop offset="0" stop-color="#FFF6D2"/><stop offset=".5" stop-color="#E9C465"/><stop offset="1" stop-color="#B98526"/></radialGradient><radialGradient id="gl${u}" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="${p.m}" stop-opacity=".55"/><stop offset="1" stop-color="${p.m}" stop-opacity="0"/></radialGradient></defs>`;
+}
+// ميداليةٌ بارزة: حافةٌ مشعّة ووجهٌ يُكتب فيه عدد النجوم، وتحتها شريطان
+function cnMedal(cx,cy,r,u){
+  return `<circle cx="${cx}" cy="${cy+1}" r="${cnF(r*1.02)}" fill="#000" opacity=".16"/>${cnStar(cx,cy,r,r*.9,36,`fill="url(#au${u})"`)}<circle cx="${cx}" cy="${cy}" r="${cnF(r*.84)}" fill="url(#av${u})"/><circle cx="${cx}" cy="${cy}" r="${cnF(r*.77)}" fill="url(#fc${u})"/><circle cx="${cx}" cy="${cy}" r="${cnF(r*.7)}" fill="none" stroke="#8A5E14" stroke-width=".3" stroke-dasharray=".1 1.15" stroke-linecap="round"/>`;
+}
+function cnTails(cx,cy,c1,c2,h){
+  return `<path d="M${cx-10} ${cy}L${cx-2} ${cy}L${cx-5} ${cy+h}L${cx-9.3} ${cy+h-4}L${cx-14} ${cy+h-1}Z" fill="${c2}"/><path d="M${cx+10} ${cy}L${cx+2} ${cy}L${cx+5} ${cy+h}L${cx+9.3} ${cy+h-4}L${cx+14} ${cy+h-1}Z" fill="${c1}"/>`;
+}
+function cnMihrab(p,u,it){
+  // تكسية «الخاتم»: نجومٌ ثمانية متلامسة وبينها صلبان، ترسم مرّةً وتُكرَّر
+  const T=19.8,R=T/2,au=`url(#au${u})`;let g='';
+  for(let y=0;y<=11;y++)for(let x=0;x<=15;x++)g+=`<use href="#kt${u}" x="${cnF(x*T)}" y="${cnF(y*T+6)}"/>`;
+  const A='M42 210V80C42 55 82 49 112 41C132 35.5 144 30 148.5 19C153 30 165 35.5 185 41C215 49 255 55 255 80V210Z';
+  return `<defs><g id="kt${u}">${cnStar(0,0,R,R*.765,8,`fill="${p.a}" stroke="#D3A53F" stroke-width=".45"`)}${cnStar(0,0,R*.5,R*.38,8,'fill="none" stroke="#D3A53F" stroke-width=".3"')}<circle r=".9" fill="#D3A53F"/>${cnStar(R,R,2.2,1,4,'fill="#D3A53F" opacity=".75"')}</g></defs>
+  <rect width="297" height="210" fill="${p.d}"/>${g}
+  <path d="${A}" fill="${p.d}" stroke="${p.d}" stroke-width="13"/><path d="${A}" fill="none" stroke="${au}" stroke-width="8.4"/><path d="${A}" fill="none" stroke="${p.d}" stroke-width="5.6"/><path d="${A}" fill="none" stroke="#E9C465" stroke-width="1.1" stroke-dasharray=".1 2.6" stroke-linecap="round" transform="translate(148.5 110) scale(1.018 1.016) translate(-148.5 -110)"/>
+  <path d="${A}" fill="#FFFCF4" stroke="${au}" stroke-width="1.4"/><path d="${A}" fill="none" stroke="#D3A53F" stroke-width=".4" transform="translate(148.5 118) scale(.965 .955) translate(-148.5 -118)"/>
+  <rect y="203" width="297" height="7" fill="${p.d}"/><rect y="202.2" width="297" height="1.2" fill="#D3A53F"/><rect x="3" y="3" width="291" height="204" fill="none" stroke="${au}" stroke-width="1.6"/>
+  ${it.logo&&it.logoPos==='center'?'':cnStar(148.5,38.5,5,3.8,8,`fill="${au}"`)+cnStar(148.5,38.5,2.7,2,8,`fill="${p.a}"`)}
+  ${cnTails(148.5,172,p.a,p.d,22)}${cnMedal(148.5,168,16,u)}`;
+}
+function cnFort(p,u){
+  const W=p.d,F='#E8C890',F2='#D3AC6B',au=`url(#au${u})`;
+  const palm=(x,y,s,c)=>`<g transform="translate(${x} ${y}) scale(${s})"><path d="M-1.1 0Q.6 -14 -.4 -27L1 -27Q2.4 -13 1.3 0Z" fill="${c}"/>${[-168,-140,-108,-72,-40,-12].map(a=>`<path d="M0 0Q8 -5.5 17 1.5Q8 -1 0 1.4Z" fill="${c}" transform="translate(.3 -27) rotate(${a+(a>-90?18:-18)}) ${a<-90?'scale(1 -1)':''}"/>`).join('')}<circle cx="-1" cy="-25" r="1.3" fill="#D3A53F"/><circle cx="1.8" cy="-25" r="1.3" fill="#D3A53F"/></g>`;
+  const mer=(x0,x1,y,c)=>{let o='';for(let x=x0;x<x1-1.5;x+=4)o+=`<path d="M${cnF(x)} ${y+.2}v-2.4q1.2 -1.9 2.4 0v2.4z" fill="${c}"/>`;return o;};
+  const castle=`<path d="M8 192V143H70V192Z" fill="${F}"/>${mer(8.6,70,143,F)}<path d="M52 192V112Q71 109 90 112V192Z" fill="${F2}"/><path d="M52 192V112Q60 110.4 67 110.2V192Z" fill="${F}"/>${mer(52.6,90,111.6,F2)}<path d="M52 121Q71 118 90 121V123Q71 120 52 123Z" fill="#B98A48"/><path d="M90 192V152H112V192Z" fill="${F}"/>${mer(90.6,112,152,F)}${[60,71,82].map(x=>`<path d="M${x-1.8} 140v-6q1.8 -3 3.6 0v6z" fill="${W}"/>`).join('')}${[16,28,40].map(x=>`<path d="M${x-1.5} 160v-5q1.5 -2.6 3 0v5z" fill="${W}"/>`).join('')}<path d="M71 118.5V98" stroke="${W}" stroke-width=".7"/><path d="M71 98l11 2.8l-11 3.6z" fill="${p.a}"/>`;
+  const str=(x0,x1,sag,n)=>{let o=`<path d="M${x0} -1Q${(x0+x1)/2} ${sag*2} ${x1} -1" fill="none" stroke="#C6962F" stroke-width=".4"/>`;for(let i=1;i<n;i++){const t=i/n,x=x0+(x1-x0)*t,y=-1*(1-t)**2+2*t*(1-t)*sag*2-t*t;o+=`<path d="M${cnF(x)} ${cnF(y)}v3.4" stroke="#C6962F" stroke-width=".3"/>`+cnStar(x,y+6,i%2?3.6:2.6,i%2?1.6:1.15,5,i%2?`fill="${au}"`:`fill="${p.a}"`);}return o;};
+  return `<rect width="297" height="210" fill="#FFF9EC"/><circle cx="148.5" cy="100" r="118" fill="#FFF1D0"/><circle cx="148.5" cy="100" r="88" fill="#FFE9B8" opacity=".7"/>
+  <path d="M0 150L26 128L44 140L78 112L108 142L136 126L168 146L198 118L226 138L254 110L280 132L297 122V210H0Z" fill="${p.m}" opacity=".38"/><path d="M0 168L34 146L70 164L112 144L150 166L196 142L236 162L268 140L297 156V210H0Z" fill="${p.m}" opacity=".62"/>
+  <g transform="translate(-3 26) scale(.86)">${castle}</g>${palm(268,186,1.55,p.d)}${palm(288,190,1.15,p.a)}${palm(246,186,1.05,p.a)}
+  <path d="M0 172Q60 164 120 172T297 170V210H0Z" fill="${p.a}"/><path d="M0 182Q80 172 160 181T297 178V210H0Z" fill="${p.d}"/>
+  ${str(-10,62,17,7)}${str(58,120,9,6)}${str(177,239,9,6)}${str(235,307,17,7)}
+  ${cnTails(148.5,172,'#E9C465','#B98526',21)}${cnMedal(148.5,168,17,u)}<rect x="3" y="3" width="291" height="204" rx="7" fill="none" stroke="#fff" stroke-width="1.2"/>`;
+}
+// خطوطٌ موجية متداخلة كنقوش الأوراق النقدية
+function cnWave(y,c){return Array.from({length:9},(_,j)=>{let d='';for(let x=8;x<=289;x+=2)d+=(x>8?'L':'M')+x+' '+cnF(y+3.4*Math.sin(x/5+j*2*Math.PI/9));return `<path d="${d}" fill="none" stroke="${c}" stroke-width=".22"/>`;}).join('');}
+function cnRosette(cx,cy,R,b,n,k,c,w){return Array.from({length:k},(_,j)=>{let d='';for(let i=0;i<n*22;i++){const t=i*2*Math.PI/(n*22),r=R*(1-b+b*Math.sin(n*t+j*2*Math.PI/k));d+=(i?'L':'M')+cnF(cx+r*Math.cos(t))+' '+cnF(cy+r*Math.sin(t));}return `<path d="${d}Z" fill="none" stroke="${c}" stroke-width="${w}"/>`;}).join('');}
+function cnDeed(p,u){
+  const x=62,y=94;
+  return `<rect width="297" height="210" fill="#FFFEFB"/><clipPath id="cl${u}"><rect x="8.8" y="14.4" width="279.4" height="181.2"/></clipPath>
+  <g clip-path="url(#cl${u})"><circle cx="${x}" cy="${y}" r="80" fill="url(#gl${u})"/>${cnRosette(x,y,82,.15,16,8,p.a,.17)}${cnRosette(x,y,54,.2,12,8,'#C6962F',.24)}${cnRosette(x,y,36,.16,10,6,p.a,.28)}</g>
+  ${cnWave(10,p.a)}${cnWave(200,p.a)}<rect x="7" y="6" width="283" height="198" fill="none" stroke="${p.a}" stroke-width=".9"/><rect x="8.8" y="14.4" width="279.4" height="181.2" fill="none" stroke="url(#au${u})" stroke-width=".8"/>
+  ${cnTails(x,y+16,p.a,p.d,42)}${cnMedal(x,y,29,u)}`;
+}
+// الرسمية: ورقٌ أبيض وإطارٌ هادئ، وتوقيعا المعلّم والمدير، وبينهما فراغٌ للختم بلا دائرةٍ ولا كتابة (طلب الأستاذ عيسى)
+function cnOfficial(p,u){
+  const c=`<path d="M0 22V7Q7 7 7 0H22" fill="none" stroke="${p.d}" stroke-width=".9"/><path d="M3.2 22V10.200Q10.200 10.200 10.200 3.2H22" fill="none" stroke="#C6962F" stroke-width=".45"/>${cnStar(3.6,3.6,3.6,2.75,8,`fill="${p.a}"`)}${cnStar(3.6,3.6,1.7,1.3,8,'fill="#E9C465"')}`;
+  return `<rect width="297" height="210" fill="#FFFFFF"/>
+  <g opacity=".07">${[62,50,38,26].map((r,i)=>cnStar(148.5,104,r,r*.765,8,`fill="none" stroke="${p.a}" stroke-width="${i%2?.7:1.3}"`)).join('')}</g>
+  <path d="M30 8H267M30 202H267M8 30V180M289 30V180" stroke="${p.d}" stroke-width=".9"/><path d="M30 11.200H267M30 198.8H267M11.2 30V180M285.8 30V180" stroke="#C6962F" stroke-width=".45"/>
+  <g transform="translate(8 8)">${c}</g><g transform="translate(289 8) scale(-1 1)">${c}</g><g transform="translate(8 202) scale(1 -1)">${c}</g><g transform="translate(289 202) scale(-1 -1)">${c}</g>`;
+}
+function certPageNew(it,style){
+  const t=CERT_TYPES[it.type]||CERT_TYPES.thanks,p=CN_PAL[it.type]||CN_PAL.thanks,w=certWords(),fem=certGender()==='f',u='n'+(++_certUid),off=style==='official';
+  const lg=it.logo?`<img class="lg p-${escAttr(it.logoPos||'left')} z-${escAttr(it.logoSize||'m')}" src="${escAttr(it.logo)}" alt="" onerror="this.remove()">`:'';
+  const inl=it.logo&&(style==='deed'||it.logoPos==='center');
+  const pre=off?`تمنح إدارة المدرسة هذه الشهادة ${fem?'للطالبة':'للطالب'}`:`${khG('تُهدي المعلّمة','يُهدي المعلّم')} هذه الشهادة بكل فخرٍ واعتزاز ${w.to}`;
+  const bl=off?`متمنّين ${fem?'لها':'له'} دوام التوفيق والنجاح`:w.bless;
+  const seal=it.stars>0?`<b>${egArNum(it.stars)}</b><span>${it.stars===2?'نجمتان':it.stars>2&&it.stars<11?'نجوم':'نجمة'}</span>`:'<b>★</b>';
+  const sg=(c,b,s)=>`<div class="sg ${c}"><b>${escHtml(b)}</b><span>${escHtml(s)}</span></div>`,date=String(it.date||'').replace(' — ',' · ');
+  return `<section class="cert cn ct-${style}${inl?' inl':''}" style="--a:${p.a};--d:${p.d}"><svg class="art" viewBox="0 0 297 210" xmlns="http://www.w3.org/2000/svg">${cnDefs(p,u)}${CERT_NEW[style](p,u,it)}</svg>
+  ${inl?'':lg}<div class="b">${inl?lg:''}<div class="sch">${escHtml(it.school||'')}</div><h1 class="ct">${escHtml(t.ttl)}</h1><p class="pre">${pre}</p><div class="cnm">${escHtml(it.name)}</div><p class="cw">${escHtml(it.why)}</p><p class="bl">${bl}</p>${off?`<p class="meta">${escHtml([it.cls&&('الشعبة '+it.cls),date].filter(Boolean).join(' · '))}</p>`:''}</div>
+  ${off?'':`<div class="cseal">${seal}</div>`}${sg('r',it.teacher||'',khG('المعلّمة','المعلّم'))}${off?sg('l',it.mgr||'',it.mgrF?'مديرة المدرسة':'مدير المدرسة'):sg('l',it.cls?'الشعبة '+it.cls:'',date)}</section>`;
+}
+// اسم المدير يُكتب مرّةً ويُحفظ على الجهاز، ولو تُرك فارغاً بقي السطر لاسمه وتوقيعه بالقلم
+function certMgr(){return {n:localStorage.getItem('c1_cert_mgr')||'',f:localStorage.getItem('c1_cert_mgr_g')==='f'};}
+function certSetMgr(v){localStorage.setItem('c1_cert_mgr',v.trim());certRefreshSoon();}
+function certSetMgrG(g){localStorage.setItem('c1_cert_mgr_g',g);certRenderMgr();certRefresh();}
+function certRenderMgr(){
+  const m=certMgr(),on=certStyle()==='official',el=document.getElementById('cert-mgr-wrap');el.classList.toggle('hidden',!on);if(!on)return;
+  document.getElementById('cert-mgr').value=m.n;
+  document.getElementById('cert-mgr-g').innerHTML=`<button class="chip ${m.f?'':'sel'}" onclick="certSetMgrG('m')">مدير المدرسة</button><button class="chip ${m.f?'sel':''}" onclick="certSetMgrG('f')">مديرة المدرسة</button>`;
+}
+const CERT_NEW_CSS=`
+.cn .b{position:absolute;display:flex;flex-direction:column;align-items:center;text-align:center;z-index:2}
+.cn .ct,.cn .cnm{white-space:nowrap}.cn .cw{text-wrap:balance}
+.cn .lg{object-fit:contain;height:24mm;max-width:34mm}.cn .lg.z-s{height:19mm}.cn .lg.z-l{height:29mm;max-width:40mm}
+.cn>.lg{position:absolute;z-index:3}.cn>.lg.p-left{left:var(--lx)}.cn>.lg.p-right{right:var(--lx)}
+.cn.inl .b .lg{height:17mm;margin-bottom:1mm;flex:none}.cn.inl .b .lg.z-s{height:14mm}.cn.inl .b .lg.z-l{height:20mm}
+.cseal{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:'Tajawal',sans-serif;color:#4A3204;line-height:1;text-align:center}
+.cseal b,.cseal span{font-weight:800}.cseal span{margin-top:.5mm}
+.sg{position:absolute;text-align:center;font-family:'Tajawal',sans-serif;color:var(--d)}.sg b{display:block;font-size:4.8mm;font-weight:800;line-height:1.35;min-height:6.5mm}.sg span{display:block;font-size:3.4mm;font-weight:700;opacity:.8;line-height:1.5}
+.ct-mihrab{--lx:62mm}.ct-mihrab>.lg{top:66mm}
+.ct-mihrab .b{left:53mm;right:53mm;top:46mm;height:110mm}.ct-mihrab.inl .b{top:33mm}
+.ct-mihrab .sch{font:700 4mm 'Tajawal'}.ct-mihrab .ct{font:700 19mm/1.3 'Aref Ruqaa';color:var(--a)}.ct-mihrab .pre{font:400 5mm/1.7 'Amiri';color:#54483A;margin-top:4mm}.ct-mihrab .cnm{font:700 25mm/1.3 'Aref Ruqaa'}.ct-mihrab .cw{font:400 6mm/1.6 'Amiri';color:#3A3026;margin-top:2mm}.ct-mihrab .bl{font:700 4.6mm/1.7 'Amiri';color:var(--a)}
+.ct-mihrab .sch,.ct-mihrab .cnm,.ct-fort .sch,.ct-fort .cnm,.ct-deed .ct,.ct-official .ct,.ct-official .cnm{color:var(--d)}
+.ct-mihrab .cseal{left:132.5mm;top:152mm;width:32mm;height:32mm}.ct-mihrab .cseal b{font-size:11mm}.ct-mihrab .cseal span{font-size:3mm}
+.ct-mihrab .sg{bottom:19mm;width:58mm}.ct-mihrab .r{right:62mm}.ct-mihrab .l{left:62mm}.ct-mihrab .sg b{border-bottom:.35mm solid #D3A53F;padding-bottom:1mm;margin-bottom:1mm}
+.ct-fort{--lx:22mm}.ct-fort>.lg{top:33mm}
+.ct-fort .b{left:36mm;right:36mm;top:20mm;height:120mm}.ct-fort.inl .b{top:9mm}
+.ct-fort .sch{font:700 4.2mm 'Tajawal'}.ct-fort .ct{font:400 21mm/1.3 'Lalezar';color:var(--a);margin-top:1mm}.ct-fort .pre{font:700 4.6mm/1.6 'Tajawal';color:#5B4A30}.ct-fort .cnm{font:700 22mm/1.45 'Marhey'}.ct-fort .cw{font:700 5.4mm/1.6 'Tajawal';color:#3D301C;margin-top:1mm}.ct-fort .bl{font:800 4.4mm/1.7 'Tajawal';color:var(--a)}
+.ct-fort .cseal{left:131.5mm;top:151mm;width:34mm;height:34mm}.ct-fort .cseal b{font-size:12mm}.ct-fort .cseal span{font-size:3.2mm}
+.ct-fort .sg{bottom:9mm;width:70mm;color:#fff}.ct-fort .r{right:36mm}.ct-fort .l{left:36mm}
+.ct-deed .b{left:149mm;right:22mm;top:29mm;height:130mm;align-items:flex-start;text-align:right}.ct-deed.inl .b{top:21mm}
+.ct-deed .sch{font:700 4.2mm 'Tajawal';color:var(--a)}.ct-deed .ct{font:700 24mm/1.3 'Reem Kufi';margin-top:1mm}.ct-deed .pre{font:400 5mm/1.7 'Amiri';color:#55606A;margin-top:4mm}.ct-deed .cnm{font:700 27mm/1.45 'Aref Ruqaa';color:var(--a)}.ct-deed .cw{font:400 6.4mm/1.7 'Amiri';color:#26302F;margin-top:4mm}.ct-deed .bl{font:700 4.8mm/1.8 'Amiri';color:var(--a)}
+.ct-deed .cseal{left:33mm;top:65mm;width:58mm;height:58mm}.ct-deed .cseal b{font-size:22mm}.ct-deed .cseal span{font-size:5mm;margin-top:1mm}
+.ct-deed .sg{bottom:24mm;width:62mm;text-align:right}.ct-deed .r{right:22mm}.ct-deed .l{right:92mm}.ct-deed .sg b{border-bottom:.35mm solid var(--a);padding-bottom:1.2mm;margin-bottom:1mm}
+.ct-official{--lx:26mm}.ct-official>.lg{top:24mm}
+.ct-official .b{left:36mm;right:36mm;top:25mm;height:130mm}.ct-official.inl .b{top:17mm}
+.ct-official .sch{font:800 5.6mm/1.4 'Tajawal';color:var(--a)}.ct-official .ct{font:700 21mm/1.4 'Amiri';margin-top:2mm}.ct-official .pre{font:400 6mm/1.7 'Amiri';color:#3B4644;margin-top:3mm}.ct-official .cnm{font:700 19mm/1.45 'Amiri';border-bottom:.4mm solid #C6962F;padding:0 10mm}.ct-official .cw{font:400 6.4mm/1.6 'Amiri';color:#26302F;margin-top:4mm}.ct-official .bl{font:400 5.6mm/1.7 'Amiri';color:#26302F}.ct-official .meta{font:700 4mm/1.6 'Tajawal';color:var(--a);margin-top:2mm}
+.ct-official .sg{width:70mm;top:158mm;height:32mm;display:flex;flex-direction:column}.ct-official .r{right:28mm}.ct-official .l{left:28mm}
+.ct-official .sg span{order:0;font-size:4.2mm;opacity:1;font-weight:800}.ct-official .sg b{order:1;font-size:4.6mm;font-weight:700}.ct-official .sg:after{content:'التوقيع';order:2;margin-top:auto;padding-top:1.2mm;border-top:.35mm solid var(--d);font-size:3.2mm;font-weight:700;opacity:.75}
+`;
 function certPageHtml(it){
+  {const s=it.style||certStyle();if(CERT_NEW[s])return certPageNew(it,s);}
   const t=CERT_TYPES[it.type]||CERT_TYPES.thanks;
   const p=CERT_PAL[it.type]||CERT_PAL.thanks;
   const w=certWords(),style=it.style||certStyle(),u=++_certUid;
@@ -15916,8 +16036,9 @@ html,body{overflow:hidden;background:#fff;padding:0;gap:0;display:block;height:1
 }
 // يصغّر اسم المعلّم (والشعبة/التاريخ) حتى يتّسع لسطرٍ واحد، حتى ٦٠٪ من حجمه؛ ويُعاد بعد تحميل الخطوط
 const CERT_FIT_JS=`(function(){function fit(){document.querySelectorAll('.sig b').forEach(function(b){b.style.fontSize='';b.style.whiteSpace='nowrap';var f=parseFloat(getComputedStyle(b).fontSize),m=f*.6;while(b.scrollWidth>b.clientWidth+1&&f>m){f-=.5;b.style.fontSize=f+'px';}b.style.whiteSpace=b.scrollWidth>b.clientWidth+1?'normal':'nowrap';});
-document.querySelectorAll('.ttl').forEach(function(t){t.style.fontSize='';t.style.whiteSpace='nowrap';var W=t.parentElement.clientWidth,f=parseFloat(getComputedStyle(t).fontSize),m=f*.6;while(t.scrollWidth>W+1&&f>m){f-=1;t.style.fontSize=f+'px';}t.style.whiteSpace=t.scrollWidth>W+1?'normal':'nowrap';});}
-fit();window.certFitSig=fit;if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit);window.addEventListener('load',fit);})();`;
+document.querySelectorAll('.ttl').forEach(function(t){t.style.fontSize='';t.style.whiteSpace='nowrap';var W=t.parentElement.clientWidth,f=parseFloat(getComputedStyle(t).fontSize),m=f*.6;while(t.scrollWidth>W+1&&f>m){f-=1;t.style.fontSize=f+'px';}t.style.whiteSpace=t.scrollWidth>W+1?'normal':'nowrap';});
+document.querySelectorAll('.cn .cnm,.cn .ct,.sg b').forEach(function(e){e.style.fontSize='';e.style.whiteSpace='nowrap';var W=e.parentElement.clientWidth,f=parseFloat(getComputedStyle(e).fontSize),m=f*.35;while(e.scrollWidth>W+1&&f>m){f-=1;e.style.fontSize=f+'px';}});}
+fit();window.certFitSig=fit;if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit);if(document.fonts&&document.fonts.addEventListener)document.fonts.addEventListener('loadingdone',fit);window.addEventListener('load',fit);})();`;
 function certDocShell(pages,fitCss){
   return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"/>
 <title>شهادات تقدير</title>
@@ -15925,7 +16046,7 @@ function certDocShell(pages,fitCss){
      الشهادة بيضاء حتى يصل — وبلا إنترنت لا تظهر أصلاً. هكذا تُرسم فوراً بخطّ
      النظام ثم تتبدّل حين يصل خطّ الويب. -->
 <link rel="stylesheet" media="print" onload="this.media='all'"
-  href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@400;700&family=Amiri:wght@400;700&family=Reem+Kufi:wght@500;700&family=Tajawal:wght@400;700;800&display=swap"/>
+  href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@400;700&family=Amiri:wght@400;700&family=Reem+Kufi:wght@500;700&family=Tajawal:wght@400;700;800&family=Lalezar&family=Marhey:wght@700&display=swap"/>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 body{background:#E8DCCB;font-family:'Amiri','Tajawal','Noto Naskh Arabic','Segoe UI',Tahoma,serif;color:#2A1A08;
@@ -16029,7 +16150,7 @@ body{background:#E8DCCB;font-family:'Amiri','Tajawal','Noto Naskh Arabic','Segoe
 .cs-modern .seal{left:220mm;top:152mm}
 .cs-modern .sig{color:#2E2E38;bottom:20mm;width:56mm}
 .cs-modern .sig-r{right:114mm}.cs-modern .sig-l{right:182mm;left:auto}
-
+${CERT_NEW_CSS}
 @media print{
   @page{size:A4 landscape;margin:0}
   body{background:#fff;padding:0;gap:0;display:block}
@@ -16057,7 +16178,7 @@ function certItemFor(classId,idx,typeOverride,reasonOverride){
     logo:CERT_LOGO.url||'',logoPos:CERT_LOGO.pos,logoSize:CERT_LOGO.size,
     teacher:ap.name||profile.display_name||'',
     cls:cls.name||'',
-    date:certDateLine(),
+    date:certDateLine(),mgr:certMgr().n,mgrF:certMgr().f,
   };
 }
 
@@ -16112,6 +16233,7 @@ function certRenderChips(){
     +CERT_ORDER.map(k=>`<button class="chip ${cur===k?'sel':''}" onclick="certSetType('${k}')">${CERT_TYPES[k].nm}</button>`).join('');
   const st=certStyle();
   document.getElementById('cert-styles').innerHTML=CERT_STYLE_ORDER.map(k=>`<button class="chip ${st===k?'sel':''}" onclick="certSetStyle('${k}')">${CERT_STYLES[k]}</button>`).join('');
+  certRenderMgr();
   const g=certGender();
   document.getElementById('cert-gender').innerHTML=
     `<button class="chip ${g==='m'?'sel':''}" onclick="certSetGender('m')">الطالب</button>
@@ -16247,7 +16369,9 @@ async function certToPng(item){
   // خطوط الشهادة تُحمَّل في الإطار (رابطٌ media=print يتبدّل عند وصوله): ننتظر وصول الرابط ثم الخطوط نفسها
   const lk=d.querySelector('link[rel=stylesheet]');
   if(lk&&lk.media!=='all')await new Promise(r=>{lk.addEventListener('load',r,{once:true});lk.addEventListener('error',r,{once:true});setTimeout(r,6000);});
-  try{await Promise.all(["700 20px 'Aref Ruqaa'","400 20px Amiri","700 20px Amiri","700 20px Tajawal","800 20px Tajawal","700 20px 'Reem Kufi'"].map(f=>d.fonts.load(f,'شهادة')));}catch(e){}
+  // html2canvas يقيس ارتفاع الحروف في الصفحة الأم: بنصٍّ لاتينيّ: وبالوزن ٤٠٠ دائماً: بلا الخطوط نفسها فيها يرتفع العنوان والاسم فوق ما قبلهما
+  if(lk&&!document.getElementById('cert-fonts')){const l=document.createElement('link');l.id='cert-fonts';l.rel='stylesheet';l.href=lk.href;await new Promise(r=>{l.onload=l.onerror=r;setTimeout(r,6000);document.head.appendChild(l);});}
+  try{await Promise.all(["700 20px 'Aref Ruqaa'","400 20px Amiri","700 20px Amiri","700 20px Tajawal","800 20px Tajawal","700 20px 'Reem Kufi'","400 20px Lalezar","700 20px Marhey"].flatMap(f=>[d.fonts.load(f,'شهادة'),document.fonts.load(f,'شهادة Hidden Text'),document.fonts.load(f.replace(/^\d+/,'400'),'شهادة Hidden Text')]));}catch(e){}
   try{await d.fonts.ready;}catch(e){}
   await Promise.all([...d.images].map(im=>im.complete?0:new Promise(r=>{im.onload=im.onerror=r;setTimeout(r,8000);})));
   try{f.contentWindow.certFitSig&&f.contentWindow.certFitSig();}catch(e){}
@@ -17343,7 +17467,7 @@ function liveClose(){
   document.getElementById('live-stage').classList.remove('on');
   document.getElementById('live-bar').classList.remove('on');
   document.body.style.overflow='';
-  c1ThemeColor('#F1F6F5');
+  c1ThemeColor('#CDEAE3');
   lbPopCloseAll();
   liveViewClose(true);
   liveTimerPause();liveTimerFloat(false);
@@ -25624,7 +25748,7 @@ const HC=[
 ['unstar','stu','حذف نجمة أو مخالفة سُجّلت بالخطأ','تراجع خطا الغاء مخالفة نجمه مسح',['~افتح «طلابي» ثم ملف الطالب: على الهاتف بضغطة مطوّلة على الطالب ثم «ملف الطالب»، وعلى الحاسوب بضغطة على اسمه.','في ملفه تظهر كل التسجيلات بتواريخها.','~اضغط × بجانب التسجيل الخاطئ.'],'','students'],
 ['absent','stu','تسجيل الغياب والتأخّر','حضور غائب متاخر كشف الغياب',['~افتح «طلابي» ثم «تسجيل الغياب».','~اختر الشعبة والتاريخ.','~حدّد الغائب والمتأخّر. يُحفظ تلقائياً.'],'','absent'],
 ['groups','stu','تقسيم الطلاب إلى مجموعات','مجموعة مجموعات فرق توزيع عشوائي تعاوني',['~افتح «طلابي» و~اختر الشعبة، ثم «تقسيم الطلاب إلى مجموعات».','~اختر عدد المجموعات، ثم وزّع الطلاب عشوائياً أو بنفسك.','~اضغط «اعتماد التوزيع».'],'النجوم تبقى لكل طالب، ويمكن الرجوع إلى «عرض الطلاب» متى شئت.','students'],
-['cert','stu','شهادات التقدير','شهادة تكريم طباعة تميز',['لشعبة كاملة: «طلابي» ثم «شهادات الشعبة».','لطالبٍ واحد: من ملفه ~اضغط «شهادة تقدير».','~اختر التصميم ثم اطبعها أو ~نزّلها صورة.'],'','students'],
+['cert','stu','شهادات التقدير','شهادة تكريم طباعة تميز',['لشعبة كاملة: «طلابي» ثم «شهادات الشعبة».','لطالبٍ واحد: من ملفه ~اضغط «شهادة تقدير».','~اختر التصميم ثم اطبعها أو ~نزّلها صورة.','لتوقيع المدير: ~اختر تصميم «الرسمية».'],'','students'],
 ['ach','stu','توثيق إنجازاتي ومبادراتي','ملف انجاز سيرة مبادرة',['~افتح «إنجازاتك» ثم «إضافة إنجاز».','~اكتب العنوان والتاريخ وأرفق ما ~تريد، ثم ~احفظ.'],'','ach'],
 ['noor','noor','ربط الحساب بمنصّة نور','نور كلمة مرور الوزارة ربط استيراد',['زرّ الحساب ثم «إعدادات الحساب» ثم «الربط مع منصّة نور».','~أدخل اسم المستخدم أو البريد الوزاري وكلمة مرور نور.','~اضغط «ربط الحساب والتحقّق منه».'],'كلمة المرور تُحفظ مشفّرة ولا تُعرض لأحد، ويمكن فصل الحساب متى شئت.','noor'],
 ['noorpub','noor','نشر التحضير في نور','ارسال رفع نور تحضير نشر واجب',['~تأكّد أن حساب نور مربوط، وأن للدرس تحضيراً.','من «الخطة» ~افتح الدرس و~اضغط «نور».','~اختر ما يُنشر واليوم، ثم انشر.'],'إن تعذّر الاتصال بنور فغالباً هو عطل مؤقت فيها، و~أعد المحاولة بعد قليل.','plan'],
@@ -26157,6 +26281,20 @@ button.ywb-w:hover,.plan-uchip:hover,.stu-card:hover{box-shadow:var(--cardhv)!im
 /* حقول النوافذ */
 .c1-modal .acct-in,.c1-modal input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]),.c1-modal textarea{background:#F6FAF9;border-color:transparent;border-radius:var(--r2);box-shadow:inset 0 0 0 1.5px #C3D8D3}
 .c1-modal input:focus,.c1-modal textarea:focus{outline:0;box-shadow:inset 0 0 0 2.5px var(--p1)!important}
+</style>
+<style id="kh-duo">
+/* خلفية بدرجتين «الهادئة» (٣١ ديسمبر — اختارها الأستاذ عيسى): أقواس كبيرة بلون المربّع النعناعي خلف البطاقات. حذف هذه الطبقة يعيد اللون الواحد. */
+body.inapp{isolation:isolate;background:#F4FAF8}
+body.inapp::before{display:block!important;content:'';position:fixed;inset:0;width:auto;height:auto;z-index:-1;border-radius:0;filter:none;animation:none;opacity:1;pointer-events:none;
+ --c1:210px;--c2:330px;--c3:460px;--d1:200px;--d2:330px;
+ background:radial-gradient(circle at 100% 0,#B5DED5 0 var(--c1),transparent calc(var(--c1) + 1px)),radial-gradient(circle at 100% 0,#CDEAE3 0 var(--c2),transparent calc(var(--c2) + 1px)),radial-gradient(circle at 100% 0,#E0F2EE 0 var(--c3),transparent calc(var(--c3) + 1px)),
+  radial-gradient(circle at 0 100%,#BFE3DB 0 var(--d1),transparent calc(var(--d1) + 1px)),radial-gradient(circle at 0 100%,#D6EEE8 0 var(--d2),transparent calc(var(--d2) + 1px))}
+.c1-ctx{background:#fff!important;box-shadow:var(--btn2sh)!important}
+.stu-tabs,.beh-sort,.beh-view{background:#D3E6E1!important}
+.page .c1-pagehead:not(.deco) p,.plan-count,.plan-uhead span{color:#36504B!important}
+@media(min-width:761px){body.inapp::before{--c1:330px;--c2:540px;--c3:760px;--d1:260px;--d2:460px}}
+body.inapp #fh-body{background:radial-gradient(circle at 100% 0,#D3ECE6 0 230px,transparent 231px),radial-gradient(circle at 100% 0,#E3F3F0 0 380px,transparent 381px),radial-gradient(circle at 0 100%,#D8EEE9 0 200px,transparent 201px),radial-gradient(circle at 0 100%,#E6F5F1 0 330px,transparent 331px),#F4FAF8!important}
+@media print{body.inapp::before{display:none!important}body.inapp{background:#fff}}
 </style>
 <script>
 (()=>{
