@@ -167,7 +167,7 @@ EXTRA_CSS_LESSON = '''
 
 # ═══ بنية العرض الكامل للدرس (بلا خطط بالدقائق ولا فواصل حصص؛ المعلّم يوزّعه على حصصه كما يشاء) ═══
 def cover(code, title, grade_label='', pages_label=''):
-    # الغلاف: رمز الدرس وعنوانه، و«إعداد: <اسم المعلّم>» من khotah.config.json، ولا اسم غيره.
+    # الغلاف: رمز الدرس وعنوانه، بلا أي اسم.
     tag = ' · '.join(x for x in (grade_label, ('الدرس ' + code) if code else '') if x)
     body = f'<span class="tag">{tag}</span><h1 class="h1s">{title}</h1>'
     if pages_label: body += f'<p class="lead">{pages_label}</p>'

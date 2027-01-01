@@ -21,8 +21,7 @@ def _find_cfg(start):
 _cp = _find_cfg(ARGS.slides)
 CFG = json.load(open(_cp, encoding='utf-8')) if _cp else {}
 if not _cp: print('⚠ لم يُعثر على khotah.config.json: الغلاف بلا اسم المعلّم.')
-TEACHER = CFG.get('teacher_name', '')                     # يظهر في الغلاف فقط: «إعداد: …»
-ME = ('إعداد: ' + TEACHER) if TEACHER else ''
+ME = ''                                                   # لا أسماء في العرض
 UI = float(CFG.get('ui_scale', 0.82))                      # التصغير العامّ (--ui)
 HERE = os.path.dirname(os.path.abspath(ARGS.slides))       # مجلد ملف الدرس
 FIGS_DIR = ARGS.figs or os.path.join(HERE, 'figs')         # صور أسئلة الكتاب المقصوصة (FIG)
