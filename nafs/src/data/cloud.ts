@@ -1,5 +1,6 @@
 /** بوابة الرمز وحالة المزامنة كما تراهما الواجهة. */
 import { makeLock, newMaster, rowCipher, tryCode, type Lock } from './crypto.ts';
+import { face } from './face.ts';
 import { store } from './store.ts';
 import { syncOnce, type Remote } from './sync.ts';
 import { vaultApi, vaultRemote, VaultError } from './vault.ts';
@@ -123,6 +124,14 @@ class Cloud {
     if (now?.exists && now.vid === s.vid && now.salt !== s.salt) return this.enter(code);
     if (++this.misses >= 5) this.notBefore = Date.now() + Math.min(600, 15 * 2 ** (this.misses - 5)) * 1000;
     return 'wrong';
+  }
+
+  /** الوجه أو البصمة بدل كتابة الرمز، على جهاز داخل الخزنة أصلًا. */
+  async openByFace(): Promise<boolean> {
+    if (this.gate !== 'locked' || !this.saved || !(await face.verify())) return false;
+    await this.unlock();
+    void this.sync();
+    return true;
   }
 
   private async enter(code: string): Promise<Tried> {

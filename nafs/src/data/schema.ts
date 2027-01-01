@@ -56,7 +56,7 @@ export interface Tables {
   /** «خطتي»: سبب واحد (when فارغ)، وجمل «إذا… فسوف…». */
   plan: { when: string | null; text: string };
   /** صلاة أو ورد في يوم. ما لم يُسجَّل لا صفّ له. */
-  worship: { day: string; item: Prayer | CheckinKind; how: 'group' | 'alone' | 'late' | 'done' };
+  worship: { day: string; item: Prayer | CheckinKind | 'quran'; how: 'group' | 'alone' | 'late' | 'done' };
   /** أدعية كتبها بكلماته. */
   duas: { text: string };
   /** المال. المبالغ بالبيسة. */

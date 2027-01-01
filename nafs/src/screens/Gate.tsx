@@ -2,19 +2,13 @@ import { useState, type ReactNode } from 'react';
 import { ConfirmButton, TextInput } from '../components/ui.tsx';
 import { say } from '../app/hooks.ts';
 import { cloud, type Gate as GateState, type Tried } from '../data/cloud.ts';
-import { MIN_CODE, normalizeCode } from '../data/crypto.ts';
+import { normalizeCode } from '../data/crypto.ts';
+import { face } from '../data/face.ts';
+import { weakCode } from '../lib/code.ts';
 import { digits } from '../lib/days.ts';
 
 /** اسم محايد ليحفظ iPhone الرمز في «كلمات المرور». */
 export const ACCOUNT = 'me';
-
-/** سبب رفض الرمز، أو نصّ فارغ إن قُبل. */
-export function weakCode(raw: string): string {
-  const code = normalizeCode(raw);
-  if (code.length < MIN_CODE) return 'ستة أحرف أو أرقام على الأقل.';
-  if (/^(.)\1+$/.test(code) || '01234567890'.includes(code) || '09876543210'.includes(code)) return 'هذا الرمز سهل التخمين. اختر غيره.';
-  return '';
-}
 
 function message(t: Tried): string {
   if (t === 'ok') return '';
@@ -87,6 +81,12 @@ function Enter({ here }: { here: boolean }) {
     setCode('');
     setError(message(r));
   };
+  const look = async () => {
+    setBusy(true);
+    const ok = await cloud.openByFace();
+    setBusy(false);
+    if (!ok) setError('لم يكتمل التعرّف. أعد المحاولة، أو اكتب رمزك.');
+  };
   const erase = async () => {
     if (!(await cloud.deleteEverything())) return setError('تعذّر الحذف، ولم يُحذف شيء. تأكّد من الاتصال ثم أعد المحاولة.');
     say('حُذفت بياناتك');
@@ -95,6 +95,7 @@ function Enter({ here }: { here: boolean }) {
     <>
       <h1 className="font-display text-4xl leading-normal">أهلًا بك</h1>
       <p className="mt-2 text-lg">{here ? 'أدخل رمزك للمتابعة.' : 'أدخل رمزك لتظهر بياناتك على هذا الجهاز.'}</p>
+      {here && face.on && <button type="button" disabled={busy} onClick={() => void look()} className="mt-6 min-h-16 w-full rounded-full bg-ridge text-xl font-semibold text-on-ridge transition-transform duration-100 active:scale-[0.98]">افتح بالوجه أو البصمة</button>}
       <CodeForm button="ادخل" error={error} busy={busy} onSubmit={() => void submit()}>
         <TextInput label="الرمز" type="password" ltr autoComplete="current-password" max={100} value={code} onChange={setCode} />
       </CodeForm>

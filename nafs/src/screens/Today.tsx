@@ -1,5 +1,6 @@
 import { useStore } from '../app/hooks.ts';
 import { Breath } from '../components/Breath.tsx';
+import { PrayerNow, useNextPrayer } from '../components/PrayerNow.tsx';
 import { Ridges } from '../components/Ridges.tsx';
 import { RowLink } from '../components/ui.tsx';
 import { checkinId } from '../data/ids.ts';
@@ -27,10 +28,15 @@ export function Today({ now, today, prefs, onChange }: Props) {
   const active = moveWeek(store.list('move_log'), today).active;
   const late = now.getHours() >= 16 || now.getHours() < 4;
 
+  const next = useNextPrayer(now);
   const rows = [
     <RowLink key="m" to="checkin/morning" title="متابعة الصباح" detail={morning ? 'سُجّلت، ويمكنك تعديلها' : 'أقل من دقيقة'} />,
     <RowLink key="e" to="checkin/evening" title="متابعة المساء" detail={evening ? 'سُجّلت، ويمكنك تعديلها' : 'أقل من دقيقة'} />,
   ];
+  const [first, second] = late ? rows.reverse() : rows;
+  // المُنجَز ينزل إلى آخر القائمة
+  const secondDone = late ? morning : evening;
+  const firstDone = late ? evening : morning;
 
   return (
     <main className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain bg-ridge">
@@ -49,13 +55,18 @@ export function Today({ now, today, prefs, onChange }: Props) {
         <a href="#/help" className="relative -mt-6 flex min-h-16 items-center justify-center rounded-full bg-action px-6 text-xl font-semibold text-on-action transition-transform active:scale-[0.98]">
           أحتاج مساعدة الآن
         </a>
+        <PrayerNow now={now} today={today} />
         <ul className="mt-5 divide-y divide-on-ridge/20">
+          {!firstDone && first}
           <TaskRow today={today} />
-          {late ? rows.reverse() : rows}
-          <RowLink to="worship" title="صلاتي وأذكاري" detail={prayers ? `سجّلت ${digits(prayers)} من ${digits(5)} صلوات` : 'الصلوات، وأذكار الصباح والمساء'} />
+          {!secondDone && second}
+          <RowLink to="worship" title={next ? `${next.name} ${next.at}، بعد ${next.left}` : 'صلاتي وأذكاري'} detail={prayers ? `سجّلت ${digits(prayers)} من ${digits(5)} صلوات` : 'الصلوات، وأذكار الصباح والمساء'} />
+          <RowLink to="money/entry/new" title="سجّل مصروفًا" detail="المبلغ والقسم، ثم احفظ" />
           <RowLink to="worship/duas" title="دعاء اليوم" detail="للصبر والعون" />
           <RowLink to="move" title="تماريني" detail={active ? `تحرّكت هذا الأسبوع ${forDays(active)}` : 'جلسات في البيت من خمس دقائق'} />
           <RowLink to="moment" title="سجّل موقفًا" detail="إن أردت أن تفهمه لاحقًا" />
+          {firstDone && first}
+          {secondDone && second}
         </ul>
         <Summary today={today} open={prefs.showSummary} onToggle={() => onChange({ showSummary: !prefs.showSummary })} />
       </div>

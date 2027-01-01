@@ -9,8 +9,11 @@ import { preview } from 'vite';
 
 const shots = new URL('./shots/', import.meta.url).pathname;
 mkdirSync(shots, { recursive: true });
-const server = await preview({ preview: { port: 4179, strictPort: true }, logLevel: 'error' });
-const url = 'http://localhost:4179/';
+// PART=1/2 يشغّل نصف الفحوص، فيعمل النصفان معًا. وONLY=كلمة لفحص بعينه
+const [part, parts] = (process.env.PART ?? '1/1').split('/').map(Number);
+const port = 4170 + part;
+const server = await preview({ preview: { port, strictPort: true }, logLevel: 'error' });
+const url = `http://localhost:${port}/`;
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const SECRET = 'نص-وهمي-سري';
 let passed = 0;
@@ -36,6 +39,8 @@ async function open({ width = 393, height = 852, at = new Date(2030, 0, 18, 10),
   await page.getByRole('heading', { level: 1 }).waitFor();
   const to = async (path) => {
     await page.goto(`${url}#/${path}`);
+    await page.locator(`[data-route="${path}"]`).waitFor();
+    await page.waitForFunction(() => !document.getAnimations().some((a) => a.effect?.pseudoElement?.includes('view-transition')));
     await page.getByRole('heading', { level: 1 }).waitFor();
   };
   const tap = (name, role = 'button') => page.getByRole(role, { name, exact: true }).click();
@@ -54,7 +59,7 @@ const jobs = [];
 const check = (name, run) => jobs.push([name, run]);
 const clean = (t) => assert.deepEqual(t.problems, []);
 
-const ROUTES = ['today', 'checkin/morning', 'checkin/evening', 'moment', 'lapse', 'program', 'program/9', 'plan', 'worship', 'worship/morning', 'worship/evening', 'worship/morning/listen', 'worship/duas', 'money', 'money/fixed', 'money/goals', 'money/details', 'money/entry/new', 'money/cat/car', 'money/section/new', 'money/section/home', 'move', 'move/s/five', 'move/s/strong', 'move/play/calm', 'move/all', 'move/m/bridge', 'move/edit/new', 'move/log/new', 'week', 'week/activities', 'week/review', 'week/log', 'help', 'support', 'settings', 'settings/help', 'settings/reminders', 'settings/account', 'settings/conflicts'];
+const ROUTES = ['today', 'checkin/morning', 'checkin/evening', 'moment', 'lapse', 'program', 'program/9', 'plan', 'worship', 'worship/morning', 'worship/evening', 'worship/morning/listen', 'worship/duas', 'money', 'money/fixed', 'money/goals', 'money/details', 'money/entry/new', 'money/cat/car', 'money/section/new', 'money/section/home', 'move', 'move/s/five', 'move/s/strong', 'move/play/calm', 'move/all', 'move/m/bridge', 'move/edit/new', 'move/log/new', 'week', 'week/activities', 'week/review', 'week/log', 'help', 'support', 'more', 'settings', 'settings/alerts', 'settings/help', 'settings/reminders', 'settings/account', 'settings/conflicts'];
 
 for (const [name, width, height, large] of [['SE1', 320, 568, true], ['SE3', 375, 667, false], ['15', 393, 852, false], ['ProMax', 440, 956, true], ['landscape', 852, 393, false]])
   check(`المقاس ${name} ${width}×${height}${large ? ' بالخط الكبير' : ''}: كل الشاشات`, async () => {
@@ -333,7 +338,7 @@ check('أموالي: الأقسام والمصاريف والبحث والأشه
     await fill('المبلغ بالريال', amount);
     await fill('على ماذا؟', note);
     if (section) await t.tap(section);
-    if (day) await fill('اليوم', day);
+    if (day) await fill('أو اختر يومًا', day);
     await t.leaveBy('احفظ');
     await t.saved();
   };
@@ -813,7 +818,7 @@ check('دون إنترنت: فتح جديد، ثم مساعدة كاملة وت�
 });
 
 // أربعة مسارات متوازية
-const queue = [...jobs];
+const queue = jobs.filter(([name], i) => i % parts === part - 1 && name.includes(process.env.ONLY ?? ''));
 await Promise.all(Array.from({ length: 4 }, async () => {
   for (let job; (job = queue.shift()); ) {
     try {

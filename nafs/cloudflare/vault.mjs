@@ -3,6 +3,8 @@
  * لا تعرف ما بداخلها: الصفوف تصل مشفّرة، والرمز لا يصل أبدًا، بل قيمة مشتقّة منه لا يُستخرج منها المفتاح.
  * لا يُكتب شيء في السجلّات.
  */
+import { Alerts } from './alerts.mjs';
+
 const COOKIE = '__Host-n';
 const FREE_TRIES = 5;
 const MAX_BLOB = 16_000;
@@ -15,11 +17,16 @@ const text = (v, max) => typeof v === 'string' && v.length > 0 && v.length <= ma
 const validLock = (l) => l && text(l.salt, 64) && text(l.auth, 64) && text(l.wrapped, 200) && Number.isInteger(l.iterations) && l.iterations >= 100_000;
 
 export class Vault {
-  constructor(ctx) {
+  constructor(ctx, env, net = (...a) => fetch(...a)) {
+    this.ctx = ctx;
     this.sql = ctx.storage.sql;
     this.sql.exec('create table if not exists meta (k text primary key, v text not null)');
     this.sql.exec('create table if not exists sessions (hash text primary key)');
     this.sql.exec('create table if not exists rows (id text primary key, rev integer not null unique, blob text not null)');
+    this.alerts = new Alerts(ctx, this, net, env?.CITY);
+  }
+  alarm() {
+    return this.alerts.alarm();
   }
 
   get(k) {
@@ -112,14 +119,18 @@ export class Vault {
       if (!validLock(body)) return reply(400, { error: 'bad_request' });
       this.setLock(body, await hash(body.auth));
       this.sql.exec('delete from sessions where hash <> ?', session);
+      this.sql.exec('delete from push where session <> ?', session);
       return reply(200, {});
     }
     if (route === 'POST leave') {
       this.sql.exec('delete from sessions where hash = ?', session);
+      this.sql.exec('delete from push where session = ?', session);
+      await this.alerts.schedule();
       return reply(200, {});
     }
     if (route === 'POST erase') {
-      for (const t of ['rows', 'sessions', 'meta']) this.sql.exec(`delete from ${t}`);
+      for (const t of ['rows', 'sessions', 'meta', 'push']) this.sql.exec(`delete from ${t}`);
+      await this.ctx.storage.deleteAlarm();
       return reply(200, {});
     }
     if (route === 'GET rows') {
@@ -140,6 +151,8 @@ export class Vault {
       this.sql.exec('insert into rows (id, rev, blob) values (?, ?, ?) on conflict (id) do update set rev = excluded.rev, blob = excluded.blob', body.id, rev, body.blob);
       return reply(200, { rev });
     }
+    const alerts = await this.alerts.handle(route, body, session, url.origin);
+    if (alerts) return reply(...alerts);
     return reply(404, { error: 'not_found' });
   }
 }

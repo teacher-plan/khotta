@@ -1,4 +1,6 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
+import { AlertSettings } from '../screens/AlertSettings.tsx';
+import { More } from '../screens/More.tsx';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { Notice } from '../components/Notice.tsx';
 import { TabBar } from '../components/TabBar.tsx';
@@ -20,7 +22,9 @@ import { Support } from '../screens/Support.tsx';
 import { Today } from '../screens/Today.tsx';
 import { Adhkar, Duas, Worship } from '../screens/Worship.tsx';
 import { Activities, Log, Review, Week } from '../screens/Week.tsx';
-import { useGate } from './hooks.ts';
+import { hasDrafts, useGate } from './hooks.ts';
+import { recital } from './recital.ts';
+import { alerts } from '../data/alerts.ts';
 import { useRoute } from './route.ts';
 import { useNow } from './useNow.ts';
 
@@ -31,7 +35,13 @@ export function App() {
   const [saveFailed, setSaveFailed] = useState(false);
   const scene = resolveScene(prefs.appearance, now.getHours());
   const today = logicalDay(now);
-  const sw = useRegisterSW();
+  const sw = useRegisterSW({
+    onRegisteredSW: (_, r) => {
+      // التطبيق المثبّت قد يبقى مفتوحًا أيامًا، فيُسأل عن الأحدث كلما عاد
+      document.addEventListener('visibilitychange', () => document.hidden || void r?.update().catch(() => {}));
+    },
+  });
+  const fresh = sw.needRefresh[0];
   const covered = useCovered();
   const gate = useGate();
   // المساعدة لا تنتظر الرمز أبدًا
@@ -40,6 +50,12 @@ export function App() {
   // قسما المال والتمارين بخطّ الجهاز، وللمال ألوانه
   const section = !gated && (route[0] === 'money' || route[0] === 'move') ? route[0] : null;
   const onSky = gated || path === 'today' || route[0] === 'help';
+
+  // النسخة الأحدث تُركَّب وهو عند القفل، ما دام لا شيء يُقطع
+  useEffect(() => {
+    if (fresh && gate === 'locked' && route[0] !== 'help' && !hasDrafts() && !recital.read().playing && !(document.activeElement instanceof HTMLInputElement)) void sw.updateServiceWorker(true);
+  });
+  useEffect(() => void (gate === 'open' && alerts.load()), [gate, now]);
 
   useLayoutEffect(() => {
     const root = document.documentElement;
@@ -58,10 +74,12 @@ export function App() {
     setSaveFailed(!savePreferences(next));
   };
 
+  const refresh = fresh ? () => void sw.updateServiceWorker(true) : undefined;
   const [a, b, c, d] = route;
   const screen = () => {
     if (gated) return <Gate gate={gate} />;
     if (a === 'help') return <Help now={now} today={today} />;
+    if (a === 'more') return <More update={refresh} />;
     if (a === 'support') return <Support />;
     if (a === 'checkin' && (b === 'morning' || b === 'evening'))
       return <CheckinForm kind={b} day={isDayKey(c) && c <= today ? c : today} today={today} />;
@@ -70,7 +88,7 @@ export function App() {
       if ((b === 'morning' || b === 'evening') && c === 'listen') return <Listen kind={b} today={today} prefs={prefs} onChange={update} />;
       if (b === 'morning' || b === 'evening') return <Adhkar kind={b} today={today} />;
       if (b === 'duas') return <Duas today={today} />;
-      return <Worship today={today} day={isDayKey(b) && b <= today ? b : today} />;
+      return <Worship now={now} today={today} day={isDayKey(b) && b <= today ? b : today} />;
     }
     if (a === 'money') {
       if (b === 'fixed') return <FixedPage today={today} />;
@@ -105,6 +123,7 @@ export function App() {
       return <Week today={today} />;
     }
     if (a === 'settings') {
+      if (b === 'alerts') return <AlertSettings now={now} />;
       if (b === 'reminders') return <ReminderSettings />;
       if (b === 'help') return <HelpSettings />;
       if (b === 'account') return <Account />;
@@ -115,7 +134,7 @@ export function App() {
           onChange={update}
           saveFailed={saveFailed}
           offlineReady={sw.offlineReady[0]}
-          onUpdate={sw.needRefresh[0] ? () => void sw.updateServiceWorker(true) : undefined}
+          onUpdate={refresh}
         />
       );
     }
@@ -125,11 +144,11 @@ export function App() {
   return (
     <div className="flex h-dvh flex-col">
       {/* المفتاح يعيد بناء الشاشة، فيبدأ التمرير من أعلاها */}
-      <div key={gated ? 'gate' : path} className="contents">
+      <div key={gated ? 'gate' : path} data-route={path} className="screen flex min-h-0 flex-1 flex-col">
         {screen()}
       </div>
       <Notice />
-      {a !== 'help' && !gated && <TabBar active={a!} />}
+      {a !== 'help' && !(a === 'move' && b === 'play') && !gated && <TabBar active={a!} />}
       {covered && <div className="fixed inset-0 z-50 bg-linear-to-b from-sky to-horizon" data-testid="cover" />}
     </div>
   );

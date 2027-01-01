@@ -4,6 +4,7 @@
 // إعادة النشر لا تمسّ البيانات المحفوظة.
 //
 //   npm run build
+//   NAFS_CITY="رقم:اسم" (اختياري، من src/content/cities.ts)
 //   NODE_USE_ENV_PROXY=1 CLOUDFLARE_API_TOKEN=... npm run release -- <اسم-المشروع>
 import { readFileSync } from 'node:fs';
 import { pack } from '../cloudflare/pack.mjs';
@@ -32,9 +33,12 @@ let vault = await findVault();
 const worker = new FormData();
 worker.set('metadata', JSON.stringify({
   main_module: 'vault.mjs', compatibility_date: DATE,
+  // المدينة الافتراضية للمواقيت: تُعطى مرة واحدة، ثم تبقى مع كل نشر
+  keep_bindings: ['plain_text'],
+  ...(process.env.NAFS_CITY && { bindings: [{ type: 'plain_text', name: 'CITY', text: process.env.NAFS_CITY }] }),
   ...(!vault && { migrations: { new_tag: 'v1', new_sqlite_classes: ['Vault'] } }),
 }));
-worker.set('vault.mjs', module('vault.mjs', source('vault.mjs')));
+for (const name of ['vault.mjs', 'alerts.mjs', 'prayer.mjs', 'push.mjs']) worker.set(name, module(name, source(name)));
 await api(`${account}/workers/scripts/${vaultName}`, { method: 'PUT', body: worker });
 // لا عنوان عامّ لها: لا يصل إليها إلا الموقع
 await api(`${account}/workers/scripts/${vaultName}/subdomain`, {

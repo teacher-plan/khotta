@@ -116,7 +116,7 @@ try {
   await phone.to('money/entry/new');
   await phone.page.getByLabel('المبلغ بالريال').fill('٧٫٣٥٠');
   await phone.tap('احفظ');
-  await phone.page.waitForURL(/#\/money\/20/);
+  await phone.page.waitForURL(/#\/today$/); // يعود إلى حيث كان
   await phone.to('worship');
   await phone.page.getByRole('group', { name: 'الفجر' }).getByRole('button', { name: 'في جماعة' }).click();
   await phone.sync();

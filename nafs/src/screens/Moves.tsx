@@ -38,7 +38,7 @@ export function Moves({ today }: { today: string }) {
     </li>
   );
   return (
-    <Page title="تماريني" back="today">
+    <Page title="تماريني" back="more">
       <section className="mt-3">
         <h2 className="text-lg font-semibold">هذا الأسبوع</h2>
         <p>{week.active ? `تحرّكت ${forDays(week.active)}${goal ? ` من ${digits(goal)}` : ''}، ${forMinutes(week.minutes)}.` : 'لم تسجّل حركة بعد، وخمس دقائق تكفي للبداية.'}</p>

@@ -16,7 +16,7 @@ export const MOVE_ID = fixed('00000000', 8);
 /** تعديل قسم جاهز، بترتيبه في SECTIONS. */
 export const sectionId = (n: number) => fixed('00000000', 7, n + 1);
 export const checkinId = (day: string, kind: CheckinKind) => fixed(day, 2, kind === 'morning' ? 1 : 2);
-const WORSHIP = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha', 'morning', 'evening'] as const;
+const WORSHIP = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha', 'morning', 'evening', 'quran'] as const;
 export const worshipId = (day: string, item: Tables['worship']['item']) => fixed(day, 5, WORSHIP.indexOf(item) + 1);
 export const reviewId = (weekStart: string) => fixed(weekStart, 3);
 

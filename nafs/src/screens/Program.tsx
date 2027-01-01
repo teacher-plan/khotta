@@ -16,7 +16,7 @@ export function Program({ today }: { today: string }) {
   const start = async () => saySaved(await store.put('programs', newProgramId(), { started_on: today }));
 
   return (
-    <Page title="البرنامج">
+    <Page title="البرنامج" back="more">
       {!p ? (
         <>
           <p className="mt-3">ثلاثون خطوة قصيرة، واحدة لكل يوم. إن فاتك يوم فالخطوة تنتظرك، ولا تعود إلى البداية.</p>

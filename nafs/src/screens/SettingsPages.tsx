@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { say, useCloud, useSettings, useStore } from '../app/hooks.ts';
 import { go } from '../app/route.ts';
 import { ReminderText } from '../components/ReminderText.tsx';
@@ -7,13 +7,15 @@ import { TOOL_LABELS } from '../content/help.ts';
 import { REMINDERS, TOPICS } from '../content/library.ts';
 import { WEEKDAYS } from '../content/week.ts';
 import { cloud } from '../data/cloud.ts';
+import { face } from '../data/face.ts';
 import { ALL_TOOLS } from '../data/schema.ts';
 import type { Rec } from '../data/store.ts';
 import { cleanPhone, loadContact, saveContact } from '../lib/contact.ts';
 import { store } from '../data/store.ts';
 import { entryName, rial, sectionsOf } from '../lib/money.ts';
 import { digits } from '../lib/days.ts';
-import { ACCOUNT, weakCode } from './Gate.tsx';
+import { ACCOUNT } from './Gate.tsx';
+import { weakCode } from '../lib/code.ts';
 import { Choice } from './Settings.tsx';
 
 export function HelpSettings() {
@@ -82,6 +84,24 @@ export function ReminderSettings() {
   );
 }
 
+/** لا يظهر إلا على جهاز يدعمه. */
+function FaceSwitch() {
+  const [can, setCan] = useState(false);
+  const [on, setOn] = useState(face.on);
+  useEffect(() => void face.available().then(setCan), []);
+  if (!can && !on) return null;
+  const change = async (v: boolean) => {
+    if (!v) face.disable();
+    else if (!(await face.enable())) say('لم يكتمل التفعيل');
+    setOn(face.on);
+  };
+  return (
+    <div className="mt-6 border-y border-line">
+      <Switch label="افتح بالوجه أو البصمة" about="على هذا الجهاز وحده، ويقبل أيضًا رمز قفل الجهاز نفسه. ويبقى رمزك يعمل." on={on} onChange={(v) => void change(v)} />
+    </div>
+  );
+}
+
 export function Account() {
   const state = useCloud();
   const [code, setCode] = useState('');
@@ -112,6 +132,7 @@ export function Account() {
         <Button kind="plain" onClick={() => void cloud.sync()}>زامن الآن</Button>
         <Button kind="plain" onClick={() => cloud.lock()}>اقفل الآن</Button>
       </div>
+      <FaceSwitch />
       <form className="mt-10" onSubmit={(e) => { e.preventDefault(); if (!busy) void change(); }}>
         <h2 className="font-display text-2xl">غيّر الرمز</h2>
         <p className="text-soft">تُطلب إعادة الدخول بالرمز الجديد على أجهزتك الأخرى.</p>

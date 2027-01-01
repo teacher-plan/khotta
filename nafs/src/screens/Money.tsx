@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import { say, saySaved, useDraft, useStore } from '../app/hooks.ts';
-import { go } from '../app/route.ts';
+import { before, go, goBack, swap } from '../app/route.ts';
 import { colorOf, Glyph, SectionIcon } from '../components/SectionIcon.tsx';
-import { Button, ConfirmButton, Page, PickOne, RowLink, Switch, TextInput } from '../components/ui.tsx';
+import { Button, ConfirmButton, Page, PickOne, RowLink, SaveBar, Switch, TextInput } from '../components/ui.tsx';
 import { COLORS, GOAL_KINDS, GOAL_WORDS, ICON_NAMES } from '../content/money.ts';
 import { MONEY_ID, newId } from '../data/ids.ts';
 import { LIMITS, type Tables } from '../data/schema.ts';
@@ -23,9 +23,9 @@ const LINK = 'min-h-11 px-2 text-soft underline underline-offset-4';
 const ROUND = 'grid size-11 shrink-0 place-items-center rounded-full border border-line bg-(--card)';
 
 /** يعرض المبلغ كما فهمه التطبيق قبل الحفظ. */
-function Amount({ label = 'المبلغ بالريال', value, onChange }: { label?: string; value: string; onChange: (v: string) => void }) {
+function Amount({ label = 'المبلغ بالريال', value, focus, onChange }: { label?: string; value: string; focus?: boolean; onChange: (v: string) => void }) {
   const n = parseAmount(value);
-  return <TextInput label={label} value={value} max={12} decimal onChange={onChange} hint={value.trim() ? (n ? rial(n) : BAD) : undefined} />;
+  return <TextInput label={label} value={value} max={12} decimal focus={focus} onChange={onChange} hint={value.trim() ? (n ? rial(n) : BAD) : undefined} />;
 }
 
 /** إطار الصفحتين الرئيسيتين: زرّ إضافة ثابت فوق الشريط. */
@@ -52,12 +52,12 @@ function MonthNav({ base, p, today, payday, as: Title = 'h1' }: { base: string; 
   const now = inPeriod(today, p);
   return (
     <nav aria-label="الأشهر" className="flex items-center justify-between gap-2">
-      <a href={`#/${base}/${previous(p, payday).start}`} aria-label="الشهر السابق" className={ROUND}><Arrow back /></a>
+      <a href={`#/${base}/${previous(p, payday).start}`} onClick={swap} aria-label="الشهر السابق" className={ROUND}><Arrow back /></a>
       <div className="min-w-0 text-center">
         <Title className="text-lg leading-snug font-bold">{periodName(p)}</Title>
         {now && <p className="text-sm text-(--accent)">الشهر الحالي</p>}
       </div>
-      {now ? <span className="size-11" /> : <a href={`#/${base}/${p.end}`} aria-label="الشهر التالي" className={ROUND}><Arrow /></a>}
+      {now ? <span className="size-11" /> : <a href={`#/${base}/${p.end}`} onClick={swap} aria-label="الشهر التالي" className={ROUND}><Arrow /></a>}
     </nav>
   );
 }
@@ -214,7 +214,7 @@ export function SectionPage({ id, today, day }: { id: string; today: string; day
   return (
     <Shell add={`money/entry/new/${s.id}`}>
       <div className="mb-3 flex items-center justify-between">
-        <a href={`#/money/${day}`} className="flex min-h-11 items-center gap-1 rounded-full border border-line bg-(--card) ps-3 pe-5"><Arrow back /> كل الأقسام</a>
+        <a href={`#/money/${day}`} onClick={goBack(`money/${day}`)} className="flex min-h-11 items-center gap-1 rounded-full border border-line bg-(--card) ps-3 pe-5"><Arrow back /> كل الأقسام</a>
         <a href={`#/money/section/${s.id}`} aria-label={`عدّل قسم ${s.name}`} className={ROUND}>
           <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true"><path d="m4 20 1-4.500L16.500 4 20 7.500 8.500 19zM14 6.500 17.500 10" /></svg>
         </a>
@@ -361,13 +361,21 @@ export function EntryPage({ id, section, today }: { id: string; section: string 
     const category = adjust ? 'adjust' : v.kind === 'in' ? 'income' : v.category && v.category !== 'income' ? v.category : 'other';
     saySaved(await store.put('money_entries', fresh ? newId() : id, { day: v.day, kind: v.kind, amount, category, note: v.note.trim() || null }));
     draft.done();
-    go(section ? `money/cat/${section}/${v.day}` : `money/${v.day}`);
+    // يرجع إلى حيث كان، إلا من شهر غير شهر ما سجّله، وإلا إلى شهر ما سجّله
+    const from = before();
+    const shown = from?.split('/').find(isDayKey) ?? today;
+    const payday = paydayOf(store);
+    go(from && (!from.startsWith('money') || periodOf(shown, payday).start === periodOf(v.day, payday).start) ? from : section ? `money/cat/${section}/${v.day}` : `money/${v.day}`);
   };
   if (!fresh && !saved) return <Page title="غير موجود" back="money"><p className="mt-3">حُذف هذا التسجيل.</p></Page>;
-  const options = all.filter((s) => s.shown || s.id === v.category || s.id === 'other');
+  // الأكثر استعمالًا أولًا
+  const uses = new Map<string, number>();
+  for (const e of store.list('money_entries')) uses.set(e.category, (uses.get(e.category) ?? 0) + 1);
+  const options = all.filter((s) => s.shown || s.id === v.category || s.id === 'other').sort((a, b) => (uses.get(b.id) ?? 0) - (uses.get(a.id) ?? 0));
+  const yesterday = addDays(today, -1);
   return (
     <Page title={adjust ? 'تصحيح المتبقي' : !fresh ? 'عدّل التسجيل' : v.kind === 'in' ? 'دخل جديد' : 'مصروف جديد'} back={back}>
-      <Amount value={v.amount} onChange={(amount) => draft.change({ amount })} />
+      <Amount value={v.amount} focus={fresh} onChange={(amount) => draft.change({ amount })} />
       <TextInput label={v.kind === 'in' ? 'من أين؟' : 'على ماذا؟'} value={v.note} max={LIMITS.money} onChange={(note) => draft.change({ note })} />
       {v.kind === 'out' && !adjust && (
         <div role="group" aria-label="القسم" className="mt-6">
@@ -381,10 +389,15 @@ export function EntryPage({ id, section, today }: { id: string; section: string 
           </div>
         </div>
       )}
-      <TextInput label="اليوم" type="date" value={v.day} onChange={(day) => draft.change({ day })} />
+      <div role="group" aria-label="متى؟" className="mt-6 grid grid-cols-2 gap-2">
+        {([[today, 'اليوم'], [yesterday, 'أمس']] as const).map(([day, label]) => (
+          <button key={day} type="button" aria-pressed={v.day === day} onClick={() => draft.change({ day })} className="min-h-11 rounded-full border border-line bg-(--card) aria-pressed:border-ridge aria-pressed:bg-(--hero) aria-pressed:font-semibold">{label}</button>
+        ))}
+      </div>
+      <TextInput label="أو اختر يومًا" type="date" value={v.day} onChange={(day) => draft.change({ day })} />
       {!adjust && <PickOne legend="النوع" options={[['out', 'مصروف'], ['in', 'دخل']] as const} value={v.kind} onChange={(kind) => draft.change({ kind: kind ?? v.kind })} />}
-      <div className="mt-8 flex flex-col items-center gap-3">
-        <Button onClick={() => void save()}>احفظ</Button>
+      <SaveBar onClick={() => void save()}>احفظ</SaveBar>
+      <div className="flex flex-col items-center gap-3">
         {!fresh && <ConfirmButton label="احذف" confirm="يُحذف ولا يمكن استرجاعه. هل تريد ذلك؟" onConfirm={() => void store.remove('money_entries', id).then(() => { draft.done(); go(back); })} />}
       </div>
     </Page>

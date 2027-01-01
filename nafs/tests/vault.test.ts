@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { makeLock, newMaster, rowCipher, tryCode } from '../src/data/crypto.ts';
 import { checkinId, newId } from '../src/data/ids.ts';
-import { weakCode } from '../src/screens/Gate.tsx';
+import { weakCode } from '../src/lib/code.ts';
 import { browserOn, client, FAST, HOST } from './vault.ts';
 
 const NOTE = 'ملاحظة وهمية سرية';

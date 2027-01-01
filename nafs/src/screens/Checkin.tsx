@@ -1,6 +1,6 @@
 import { saySaved, useDraft, useStore } from '../app/hooks.ts';
 import { go } from '../app/route.ts';
-import { Button, ButtonLink, ConfirmButton, Page, PickMany, PickOne, TextArea } from '../components/ui.tsx';
+import { ButtonLink, ConfirmButton, Page, PickMany, PickOne, SaveBar, TextArea } from '../components/ui.tsx';
 import { HELPED } from '../content/help.ts';
 import { checkinId } from '../data/ids.ts';
 import { LIMITS, type CheckinKind, type Tables } from '../data/schema.ts';
@@ -71,8 +71,8 @@ export function CheckinForm({ kind, day, today }: { kind: CheckinKind; day: stri
         </p>
       )}
 
-      <div className="mt-10 flex flex-col items-center gap-3">
-        <Button onClick={() => void save()}>احفظ</Button>
+      <SaveBar onClick={() => void save()}>احفظ</SaveBar>
+      <div className="flex flex-col items-center gap-3">
         {saved ? (
           <ConfirmButton
             label="احذف هذا التسجيل"

@@ -14,4 +14,8 @@ createRoot(document.getElementById('root')!).render(
 );
 void navigator.storage?.persist?.().catch(() => {});
 document.addEventListener('visibilitychange', () => document.hidden || void store.reload().catch(() => {}));
+// ضغط إشعار والتطبيق مفتوح
+navigator.serviceWorker?.addEventListener('message', (e: MessageEvent<{ go?: string }>) => {
+  if (e.data?.go) location.hash = `/${e.data.go}`;
+});
 void cloud.start().catch(() => {});

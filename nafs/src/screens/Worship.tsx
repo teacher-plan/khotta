@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { saySaved, useDraft, useStore } from '../app/hooks.ts';
-import { go } from '../app/route.ts';
+import { saySaved, useAlerts, useDraft, useStore } from '../app/hooks.ts';
+import { PrayerCard } from '../components/PrayerNow.tsx';
+import { go, swap } from '../app/route.ts';
 import { DhikrText } from '../components/DhikrText.tsx';
 import { Button, ButtonLink, Page, RowLink, TextArea } from '../components/ui.tsx';
 import { ADHKAR_TITLE, adhkarOf, DUA_TOPICS, duaOfDay, duasIn, HOW, PRAYERS } from '../content/adhkar.ts';
@@ -9,12 +10,14 @@ import { newId, worshipId } from '../data/ids.ts';
 import { LIMITS, type CheckinKind, type Tables } from '../data/schema.ts';
 import { addDays, digits, toDate, weekday } from '../lib/days.ts';
 import { arabicDate } from '../lib/scene.ts';
+import { clock, minutesOf } from '../lib/times.ts';
 import { prayerWeek } from '../lib/worship.ts';
 
 type How = Tables['worship']['how'];
 
-export function Worship({ today, day }: { today: string; day: string }) {
+export function Worship({ today, day, now }: { today: string; day: string; now: Date }) {
   const store = useStore();
+  const known = useAlerts().times;
   const mark = async (item: Tables['worship']['item'], how: How) => {
     const id = worshipId(day, item);
     // الضغط على المختار يلغيه
@@ -23,21 +26,23 @@ export function Worship({ today, day }: { today: string; day: string }) {
   };
   const nav = 'inline-flex min-h-11 items-center text-soft underline underline-offset-4';
   return (
-    <Page title="صلاتي وأذكاري" back="today">
-      <p className="text-soft">{day === today ? 'اليوم، ' : ''}{arabicDate(toDate(day))}</p>
+    <Page title="صلاتي وأذكاري">
+      {day === today && <PrayerCard now={now} />}
+      <p className="mt-2 text-soft">{day === today ? 'اليوم، ' : ''}{arabicDate(toDate(day))}</p>
       <nav aria-label="الأيام" className="flex justify-between">
-        <a href={`#/worship/${addDays(day, -1)}`} className={nav}>اليوم السابق</a>
-        {day < today && <a href={`#/worship/${addDays(day, 1)}`} className={nav}>اليوم التالي</a>}
+        <a href={`#/worship/${addDays(day, -1)}`} onClick={swap} className={nav}>اليوم السابق</a>
+        {day < today && <a href={`#/worship/${addDays(day, 1)}`} onClick={swap} className={nav}>اليوم التالي</a>}
       </nav>
 
       <div className="mt-2 divide-y divide-line border-y border-line">
         {PRAYERS.map(([prayer, name]) => {
           const label = prayer === 'dhuhr' && weekday(day) === 5 ? 'الجمعة' : name;
           const how = store.get('worship', worshipId(day, prayer))?.how;
+          const at = minutesOf(known, day, prayer);
           return (
-            <div key={prayer} role="group" aria-label={label} className="py-3">
-              <p className="font-semibold">{label}</p>
-              <div className="mt-2 grid grid-cols-3 gap-2">
+            <div key={prayer} role="group" aria-label={label} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
+              <p className="min-w-14 leading-snug font-semibold">{label}{at !== null && <span className="block text-sm font-normal text-soft">{clock(at)}</span>}</p>
+              <div className="grid min-w-[min(13.5rem,100%)] grow grid-cols-3 gap-2">
                 {HOW.map(([id, text]) => (
                   <button
                     key={id} type="button" aria-pressed={how === id} onClick={() => void mark(prayer, id)}
@@ -52,8 +57,9 @@ export function Worship({ today, day }: { today: string; day: string }) {
         })}
       </div>
 
+      <QuranMark day={day} />
       {day === today && (
-        <ul className="mt-8 divide-y divide-line border-y border-line">
+        <ul className="divide-y divide-line border-b border-line">
           {(['morning', 'evening'] as const).map((k) => (
             <RowLink key={k} to={`worship/${k}`} title={ADHKAR_TITLE[k]} detail={store.get('worship', worshipId(day, k)) ? 'أتممتها اليوم' : 'لم تُسجَّل بعد'} />
           ))}
@@ -62,6 +68,23 @@ export function Worship({ today, day }: { today: string; day: string }) {
       )}
       <LastWeek day={day} />
     </Page>
+  );
+}
+
+/** ما يذكّر به إشعار العاشرة مع الصلوات. */
+function QuranMark({ day }: { day: string }) {
+  const store = useStore();
+  const id = worshipId(day, 'quran');
+  const done = !!store.get('worship', id);
+  const toggle = async () => void ((done ? await store.remove('worship', id) : await store.put('worship', id, { day, item: 'quran', how: 'done' })) || saySaved(false));
+  return (
+    <button type="button" role="checkbox" aria-checked={done} onClick={() => void toggle()} className="press flex min-h-16 w-full items-center justify-between gap-4 border-b border-line py-3 text-start">
+      <span>
+        <span className="block font-semibold">ورد القرآن</span>
+        <span className="block text-soft">{done ? 'قرأت ما تيسّر' : 'اضغط بعد قراءة ما تيسّر'}</span>
+      </span>
+      <span aria-hidden="true" className={`grid size-8 shrink-0 place-items-center rounded-full border-2 border-ridge ${done ? 'bg-ridge text-on-ridge' : ''}`}>{done && <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2.600" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12.500 4.500 4.500L19 7.500" /></svg>}</span>
+    </button>
   );
 }
 

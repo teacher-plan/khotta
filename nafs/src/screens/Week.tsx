@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { saySaved, useDraft, useSettings, useStore } from '../app/hooks.ts';
 import { go } from '../app/route.ts';
-import { Button, ConfirmButton, Page, PickOne, RowLink, TextArea, TextInput } from '../components/ui.tsx';
+import { Button, ConfirmButton, Page, PickOne, RowLink, SaveBar, TextArea, TextInput } from '../components/ui.tsx';
 import { HELPED, situationOf } from '../content/help.ts';
 import { PARTS, SUGGESTIONS, WEEKDAYS } from '../content/week.ts';
 import { newId, reviewId } from '../data/ids.ts';
@@ -21,7 +21,7 @@ export function Week({ today }: { today: string }) {
   const support = suggestSupport(store.list('checkins'), store.list('moments'), today);
 
   return (
-    <Page title="أسبوعي">
+    <Page title="أسبوعي" back="more">
       {support && (
         <p className="mt-4 rounded-3xl bg-line p-5">
           مرّت عليك أيام ثقيلة مؤخرًا. الحديث مع مختص قد يخفّف عنك.{' '}
@@ -50,7 +50,6 @@ export function Week({ today }: { today: string }) {
       <Trends today={today} weekend={weekend} />
 
       <ul className="mt-8 divide-y divide-line border-y border-line">
-        <RowLink to="worship" title="صلاتي وأذكاري" detail="وآخر سبعة أيام" />
         <RowLink to="week/review" title="مراجعة الأسبوع" detail="ثلاثة أسئلة قصيرة" />
         <RowLink to="week/log" title="تسجيلاتي" detail="للتعديل أو الحذف" />
       </ul>
@@ -179,7 +178,7 @@ export function Review({ today }: { today: string }) {
       <TextArea label="ما الذي سار جيدًا؟" value={v.went_well ?? ''} max={LIMITS.review} onChange={(went_well) => draft.change({ went_well })} />
       <TextArea label="ما الذي كان صعبًا؟" value={v.was_hard ?? ''} max={LIMITS.review} onChange={(was_hard) => draft.change({ was_hard })} />
       <TextArea label="على ماذا تركّز الأسبوع القادم؟" hint="شيء واحد يكفي." value={v.next_focus ?? ''} max={LIMITS.review} onChange={(next_focus) => draft.change({ next_focus })} />
-      <div className="mt-10"><Button onClick={() => void save()}>احفظ</Button></div>
+      <SaveBar onClick={() => void save()}>احفظ</SaveBar>
     </Page>
   );
 }

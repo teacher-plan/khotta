@@ -1,4 +1,5 @@
 /** الاتصال بالخزنة: ينفّذ ما تحتاجه المزامنة، ولا يرسل إلا مشفّرًا. */
+import type { DayTimes, Remind } from '../../cloudflare/prayer.mjs';
 import type { Lock, rowCipher } from './crypto.ts';
 import type { TableName, Tables } from './schema.ts';
 import type { Remote, RemoteRow } from './sync.ts';
@@ -12,6 +13,15 @@ export class VaultError extends Error {
   }
 }
 export type VaultState = { exists: false } | { exists: true; vid: string; salt: string; iterations: number; signedIn: boolean };
+/** ما يعرفه الخادم عن التذكيرات. on: هذا الجهاز مفعّل. */
+export interface AlertsView {
+  key: string;
+  remind: Remind;
+  on: boolean;
+  devices: number;
+  times: Record<string, DayTimes>;
+  fetched: number;
+}
 interface Row {
   id: string;
   rev: number;
@@ -51,6 +61,11 @@ export function vaultApi(send: Fetcher = browser) {
     passcode: async (lock: Lock & { auth: string }) => void (await must('passcode', lock)),
     leave: async () => void (await must('leave', {})),
     erase: async () => void (await must('erase', {})),
+    alerts: async () => (await must('alerts', undefined, 30_000)) as unknown as AlertsView,
+    alertsSet: async (remind: Remind) => (await must('alerts/set', remind, 30_000)) as unknown as AlertsView,
+    alertsOn: async (sub: { endpoint: string; p256dh: string; auth: string }) => (await must('alerts/on', sub)) as unknown as AlertsView,
+    alertsOff: async () => (await must('alerts/off', {})) as unknown as AlertsView,
+    alertsTest: async () => Boolean((await must('alerts/test', {})).sent),
     rows: async (after: number) => (await must(`rows?after=${after}`)) as unknown as { rows: Row[]; page: number },
     row: async (id: string) => (await must(`row?id=${encodeURIComponent(id)}`)).row as Row | null,
     async write(id: string, base: number | null, blob: string): Promise<{ rev: number } | { row: Row | null }> {

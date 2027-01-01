@@ -60,6 +60,7 @@ export default defineConfig(({ mode }) => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,woff2,png,svg,webp,bin,mp3}'],
+          importScripts: ['push-sw.js'],
           navigateFallback: 'index.html',
           cleanupOutdatedCaches: true,
         },

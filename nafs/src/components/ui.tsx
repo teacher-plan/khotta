@@ -1,17 +1,25 @@
 import { useId, useState, type ReactNode } from 'react';
+import { goBack } from '../app/route.ts';
 
+/** الشريط العلوي ثابت: زرّ الرجوع في متناول اليد دائمًا، والعنوان يظهر فيه بعد أن يغيب الكبير. */
 export function Page({ title, back, children }: { title: string; back?: string; children: ReactNode }) {
+  const [scrolled, setScrolled] = useState(false);
   return (
-    <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-surface pt-[env(safe-area-inset-top)]">
-      <div className="mx-auto max-w-md px-6 pt-6 pb-12">
-        {back && (
-          <a href={`#/${back}`} className="-ms-2 inline-flex min-h-11 items-center gap-1 pe-3 text-soft">
-            <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="m9 5 7 7-7 7" />
-            </svg>
-            رجوع
-          </a>
-        )}
+    <main onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 52)} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain bg-surface">
+      <div data-scrolled={scrolled} className="group sticky top-0 z-10 bg-surface pt-[env(safe-area-inset-top)] data-[scrolled=true]:shadow-[0_1px_0_var(--line)]">
+        <div className="mx-auto flex min-h-11 max-w-md items-center gap-2 px-6">
+          {back && (
+            <a href={`#/${back}`} onClick={goBack(back)} className="-ms-2 inline-flex min-h-11 shrink-0 items-center gap-1 pe-2 text-soft">
+              <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="m9 5 7 7-7 7" />
+              </svg>
+              رجوع
+            </a>
+          )}
+          <span aria-hidden="true" className="invisible min-w-0 truncate font-semibold opacity-0 transition-opacity duration-150 group-data-[scrolled=true]:visible group-data-[scrolled=true]:opacity-100">{title}</span>
+        </div>
+      </div>
+      <div className="mx-auto max-w-md px-6 pb-12">
         <h1 className="font-display text-4xl leading-normal">{title}</h1>
         {children}
       </div>
@@ -42,6 +50,11 @@ export function ButtonLink({ kind = 'main', to, children }: { kind?: ButtonKind;
   );
 }
 
+/** زرّ الحفظ يبقى ظاهرًا أسفل النموذج الطويل، فلا يُبحث عنه. */
+export const SaveBar = ({ onClick, children }: { onClick: () => void; children: ReactNode }) => (
+  <div className="sticky bottom-0 z-10 -mx-6 mt-6 bg-surface px-6 py-3"><Button onClick={onClick}>{children}</Button></div>
+);
+
 /** حذف يحتاج ضغطتين، بلا نافذة منبثقة. */
 export function ConfirmButton({ label, confirm, yes = 'نعم، احذف', onConfirm }: { label: string; confirm: string; yes?: string; onConfirm: () => void }) {
   const [asking, setAsking] = useState(false);
@@ -63,15 +76,17 @@ const CHIP =
 interface GroupProps {
   legend: string;
   hint?: string;
+  /** خيارات قصيرة في صف واحد متساوٍ. */
+  even?: boolean;
   children: ReactNode;
 }
-function Group({ legend, hint, children }: GroupProps) {
+function Group({ legend, hint, even, children }: GroupProps) {
   const id = useId();
   return (
     <div role="group" aria-labelledby={id} className="mt-8">
       <h2 id={id} className="text-lg font-semibold">{legend}</h2>
       {hint && <p className="text-soft">{hint}</p>}
-      <div className="mt-3 flex flex-wrap gap-2">{children}</div>
+      <div className={even ? 'mt-3 grid grid-cols-[repeat(auto-fit,minmax(3.6rem,1fr))] gap-2 *:px-1 *:text-center' : 'mt-3 flex flex-wrap gap-2'}>{children}</div>
     </div>
   );
 }
@@ -81,7 +96,7 @@ export function PickOne<T extends string | number | boolean>(p: {
   legend: string; hint?: string; options: readonly (readonly [T, string])[]; value: T | null; onChange: (v: T | null) => void;
 }) {
   return (
-    <Group legend={p.legend} {...(p.hint && { hint: p.hint })}>
+    <Group legend={p.legend} {...(p.hint && { hint: p.hint })} even={p.options.length <= 5 && p.options.every(([, t]) => t.length <= 7)}>
       {p.options.map(([v, label]) => (
         <button key={String(v)} type="button" aria-pressed={p.value === v} onClick={() => p.onChange(p.value === v ? null : v)} className={CHIP}>
           {label}
@@ -126,14 +141,14 @@ export function TextArea(p: { label: string; hint?: string; value: string; max: 
   );
 }
 export function TextInput(p: {
-  label: string; value: string; max?: number; type?: string; ltr?: boolean; decimal?: boolean; hint?: string | undefined; autoComplete?: string; onChange: (v: string) => void;
+  label: string; value: string; max?: number; type?: string; ltr?: boolean; decimal?: boolean; focus?: boolean | undefined; hint?: string | undefined; autoComplete?: string; onChange: (v: string) => void;
 }) {
   const id = useId();
   return (
     <div className="mt-5">
       <label htmlFor={id} className="font-semibold">{p.label}</label>
       <input
-        id={id} type={p.type ?? 'text'} value={p.value} maxLength={p.max} dir={p.ltr ? 'ltr' : undefined}
+        id={id} type={p.type ?? 'text'} value={p.value} maxLength={p.max} autoFocus={p.focus} dir={p.ltr ? 'ltr' : undefined}
         autoComplete={p.autoComplete ?? 'off'} onChange={(e) => p.onChange(e.target.value)} className={`${FIELD} min-h-12 ${p.decimal ? 'text-2xl' : ''}`}
         inputMode={p.decimal ? 'decimal' : undefined} aria-describedby={p.hint ? `${id}h` : undefined}
       />
@@ -149,8 +164,8 @@ export function Switch({ label, about, on, onChange }: { label: string; about?: 
         <span className="block font-semibold">{label}</span>
         {about && <span className="block text-soft">{about}</span>}
       </span>
-      <span aria-hidden="true" className="flex h-8 w-13 shrink-0 items-center rounded-full bg-(--ridge-mid)/40 p-1 group-aria-checked:justify-end group-aria-checked:bg-ridge">
-        <span className="size-6 rounded-full bg-surface group-aria-checked:bg-on-ridge" />
+      <span aria-hidden="true" className="flex h-8 w-13 shrink-0 items-center rounded-full border-2 border-ink/60 p-1 transition-colors group-aria-checked:justify-end group-aria-checked:border-ink group-aria-checked:bg-ink">
+        <span className="size-5 rounded-full bg-ink/60 group-aria-checked:bg-surface" />
       </span>
     </button>
   );
@@ -160,7 +175,7 @@ export function Switch({ label, about, on, onChange }: { label: string; about?: 
 export function RowLink({ to, title, detail }: { to: string; title: string; detail?: string | undefined }) {
   return (
     <li>
-      <a href={`#/${to}`} className="flex min-h-14 items-center justify-between gap-4 py-3">
+      <a href={`#/${to}`} className="press flex min-h-14 items-center justify-between gap-4 py-3">
         <span>
           <span className="block font-semibold">{title}</span>
           {detail && <span className="block opacity-80">{detail}</span>}

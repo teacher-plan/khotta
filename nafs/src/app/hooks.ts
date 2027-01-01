@@ -1,4 +1,5 @@
 import { useState, useSyncExternalStore } from 'react';
+import { alerts } from '../data/alerts.ts';
 import { cloud } from '../data/cloud.ts';
 import { SETTINGS_ID } from '../data/ids.ts';
 import { DEFAULT_SETTINGS, type Tables } from '../data/schema.ts';
@@ -11,6 +12,11 @@ export function useStore() {
 }
 export const useCloud = () => useSyncExternalStore(cloud.subscribe, () => cloud.state);
 export const useGate = () => useSyncExternalStore(cloud.subscribe, () => cloud.gate);
+
+export function useAlerts() {
+  useSyncExternalStore(alerts.subscribe, () => alerts.version);
+  return alerts;
+}
 
 export function useSettings() {
   const s = useStore();
@@ -35,6 +41,7 @@ export function useDraft<T extends object>(key: string, initial: T) {
     done: () => void drafts.delete(key),
   };
 }
+export const hasDrafts = () => drafts.size > 0;
 export const clearDrafts = () => drafts.clear();
 
 /** رسالة قصيرة بعد الحفظ، تُقرأ من نتيجته الفعلية. */

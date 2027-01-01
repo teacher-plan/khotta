@@ -37,6 +37,27 @@
     color: var(--ink);
     line-height: 1.7;
     overscroll-behavior: none;
+    /* الضغط المطوّل في التطبيق لا يحدّد الأزرار ولا يفتح قائمة الرابط */
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  p,
+  blockquote,
+  dd,
+  input,
+  textarea {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+  a,
+  label,
+  summary {
+    touch-action: manipulation;
+  }
+  a,
+  img {
+    -webkit-user-drag: none;
   }
   button {
     cursor: pointer;
@@ -89,5 +110,113 @@
   .disc[data-phase] {
     transform: scale(0.86);
     transition: none;
+  }
+}
+
+/* ردّ فوري على اللمس في الأسطر العريضة */
+.press {
+  border-radius: 0.75rem;
+}
+.press:active {
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  box-shadow: 0 0 0 0.5rem color-mix(in srgb, currentColor 9%, transparent);
+}
+
+.notice {
+  animation: rise 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+}
+
+/*
+ * الانتقال بين الصفحات كما في iPhone بالعربية: الجديدة تدخل من اليسار، والرجوع يعيدها إليه.
+ * الشريط السفلي ثابت، والضغط أثناء الحركة لا يضيع.
+ */
+.screen {
+  view-transition-name: screen;
+}
+.tabbar {
+  view-transition-name: tabbar;
+}
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-old(root),
+::view-transition-new(root),
+::view-transition-group(*) {
+  animation: none;
+}
+::view-transition-old(root),
+::view-transition-old(tabbar) {
+  display: none;
+}
+::view-transition-new(tabbar) {
+  animation: none;
+}
+::view-transition-image-pair(screen) {
+  isolation: auto;
+}
+::view-transition-old(screen),
+::view-transition-new(screen) {
+  animation-duration: 0.3s;
+  animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+  animation-fill-mode: both;
+  mix-blend-mode: normal;
+}
+[data-nav='push']::view-transition-old(screen) {
+  animation-name: to-behind;
+}
+[data-nav='push']::view-transition-new(screen) {
+  animation-name: from-side;
+}
+[data-nav='pop']::view-transition-old(screen) {
+  animation-name: to-side;
+  z-index: 1;
+}
+[data-nav='pop']::view-transition-new(screen) {
+  animation-name: from-behind;
+}
+[data-nav='tab']::view-transition-old(screen) {
+  animation: none;
+  opacity: 0;
+}
+[data-nav='tab']::view-transition-new(screen) {
+  animation-name: appear;
+  animation-duration: 0.14s;
+}
+@keyframes from-side {
+  from {
+    transform: translateX(-100%);
+  }
+}
+@keyframes to-side {
+  to {
+    transform: translateX(-100%);
+  }
+}
+@keyframes to-behind {
+  to {
+    transform: translateX(28%);
+    opacity: 0.6;
+  }
+}
+@keyframes from-behind {
+  from {
+    transform: translateX(28%);
+    opacity: 0.6;
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0.4;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .notice {
+    animation: none;
   }
 }

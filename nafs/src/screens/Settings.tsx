@@ -52,7 +52,7 @@ export function Settings({ prefs, onChange, saveFailed, offlineReady, onUpdate }
   };
 
   return (
-    <Page title="الإعدادات">
+    <Page title="الإعدادات" back="more">
       {onUpdate && (
         <div className="mt-4 flex items-center justify-between gap-4 rounded-3xl bg-ridge py-3 ps-5 pe-3 text-on-ridge">
           <p>توجد نسخة أحدث</p>
@@ -67,8 +67,8 @@ export function Settings({ prefs, onChange, saveFailed, offlineReady, onUpdate }
 
       <ul className="mt-9 divide-y divide-line border-y border-line">
         {conflicts > 0 && <RowLink to="settings/conflicts" title="نسختان مختلفتان" detail={`${digits(conflicts)} تنتظر اختيارك`} />}
+        <RowLink to="settings/alerts" title="الإشعارات" detail="قبل الصلاة، والأذكار، وآخر اليوم" />
         <RowLink to="settings/help" title="المساعدة ونهاية الأسبوع" detail="المدة والأدوات والشخص الموثوق" />
-        <RowLink to="plan" title="خطتي" detail="سببك، وما ستفعله حين يصعب الأمر" />
         <RowLink to="settings/reminders" title="التذكيرات الإيمانية" detail={settings.reminders_on ? 'ظاهرة' : 'مخفيّة'} />
         <RowLink to="support" title="متى أطلب مساعدة مختص؟" />
         <RowLink to="settings/account" title="الرمز والمزامنة" detail={waiting && state === 'offline' ? `${CLOUD.offline} (${digits(waiting)} بالانتظار)` : CLOUD[state]} />
@@ -77,7 +77,7 @@ export function Settings({ prefs, onChange, saveFailed, offlineReady, onUpdate }
       <dl className="mt-8 divide-y divide-line border-b border-line">
         {!installed && <Row title="التثبيت على iPhone">افتح الصفحة في Safari، ثم زرّ المشاركة، ثم «إضافة إلى الشاشة الرئيسية».</Row>}
         <Row title="العمل دون إنترنت">{offline ? 'جاهز' : 'يصبح جاهزًا بعد اكتمال أول فتح للتطبيق.'}</Row>
-        <Row title="خصوصيتك">{cloud.linked ? 'تُشفَّر بياناتك برمزك قبل أن تغادر الجهاز. أما على الجهاز نفسه فيحميها قفله ورمزك.' : 'بياناتك على هذا الجهاز، ويحميها قفله.'} لا إشعارات ولا تتبّع.</Row>
+        <Row title="خصوصيتك">{cloud.linked ? 'تُشفَّر بياناتك برمزك قبل أن تغادر الجهاز. أما على الجهاز نفسه فيحميها قفله ورمزك.' : 'بياناتك على هذا الجهاز، ويحميها قفله.'} لا تتبّع، ولا يصلك إشعار إلا إن فعّلته، ونصّه عام.</Row>
         <Row title="الإصدار"><bdi>{__APP_VERSION__}</bdi></Row>
       </dl>
 
