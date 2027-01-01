@@ -9,6 +9,7 @@ import { CheckinForm } from '../screens/Checkin.tsx';
 import { Gate } from '../screens/Gate.tsx';
 import { Help } from '../screens/Help.tsx';
 import { Lapse, Situation } from '../screens/Moment.tsx';
+import { Listen } from '../screens/Listen.tsx';
 import { Plan } from '../screens/Plan.tsx';
 import { EntryPage, FixedPage, GoalPage, Goals, Money, Month, SectionEdit, SectionPage } from '../screens/Money.tsx';
 import { AllMoves, MoveLog, MovePage, Moves, Player, SessionEdit, SessionPage } from '../screens/Moves.tsx';
@@ -66,6 +67,7 @@ export function App() {
       return <CheckinForm kind={b} day={isDayKey(c) && c <= today ? c : today} today={today} />;
     if (a === 'plan') return <Plan />;
     if (a === 'worship') {
+      if ((b === 'morning' || b === 'evening') && c === 'listen') return <Listen kind={b} today={today} prefs={prefs} onChange={update} />;
       if (b === 'morning' || b === 'evening') return <Adhkar kind={b} today={today} />;
       if (b === 'duas') return <Duas today={today} />;
       return <Worship today={today} day={isDayKey(b) && b <= today ? b : today} />;

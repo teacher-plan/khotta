@@ -15,6 +15,13 @@ const ALL: Dhikr[] = data.items;
 export const adhkarOf = (kind: CheckinKind) => ALL.filter((d) => d.places.includes(kind));
 export const duasIn = (topic: string) => ALL.filter((d) => d.places.includes(topic));
 
+/** مواضع يختلف فيها لفظ القارئ عن النصّ المكتوب، فتُعرض معه حتى لا يتحيّر من يقرأ. */
+export const HEARD: Record<string, string> = {
+  'bika-pm': 'وإليك المصير',
+  sayyid: 'وأبوء بذنبي فاغفر لي',
+  afiya: 'أسألك العفو والعافية في الدنيا والآخرة … اللهم استر عوراتي',
+};
+
 export const DUA_TOPICS = [
   ['patience', 'الصبر والعون'],
   ['firm', 'العفاف والثبات'],

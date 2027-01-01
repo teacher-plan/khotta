@@ -54,7 +54,7 @@ const jobs = [];
 const check = (name, run) => jobs.push([name, run]);
 const clean = (t) => assert.deepEqual(t.problems, []);
 
-const ROUTES = ['today', 'checkin/morning', 'checkin/evening', 'moment', 'lapse', 'program', 'program/9', 'plan', 'worship', 'worship/morning', 'worship/evening', 'worship/duas', 'money', 'money/fixed', 'money/goals', 'money/details', 'money/entry/new', 'money/cat/car', 'money/section/new', 'money/section/home', 'move', 'move/s/five', 'move/s/strong', 'move/play/calm', 'move/all', 'move/m/bridge', 'move/edit/new', 'move/log/new', 'week', 'week/activities', 'week/review', 'week/log', 'help', 'support', 'settings', 'settings/help', 'settings/reminders', 'settings/account', 'settings/conflicts'];
+const ROUTES = ['today', 'checkin/morning', 'checkin/evening', 'moment', 'lapse', 'program', 'program/9', 'plan', 'worship', 'worship/morning', 'worship/evening', 'worship/morning/listen', 'worship/duas', 'money', 'money/fixed', 'money/goals', 'money/details', 'money/entry/new', 'money/cat/car', 'money/section/new', 'money/section/home', 'move', 'move/s/five', 'move/s/strong', 'move/play/calm', 'move/all', 'move/m/bridge', 'move/edit/new', 'move/log/new', 'week', 'week/activities', 'week/review', 'week/log', 'help', 'support', 'settings', 'settings/help', 'settings/reminders', 'settings/account', 'settings/conflicts'];
 
 for (const [name, width, height, large] of [['SE1', 320, 568, true], ['SE3', 375, 667, false], ['15', 393, 852, false], ['ProMax', 440, 956, true], ['landscape', 852, 393, false]])
   check(`المقاس ${name} ${width}×${height}${large ? ' بالخط الكبير' : ''}: كل الشاشات`, async () => {
@@ -102,6 +102,59 @@ check('الصفحة عربية من اليمين والخطوط المحلية �
   const fonts = await t.page.evaluate(() => [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replaceAll('"', '')));
   assert.ok(fonts.includes('IBM Plex Sans Arabic') && fonts.includes('Reem Kufi Variable'), fonts.join());
   await t.context.close();
+});
+
+check('الأذكار بالصوت: تشغيل وتنقّل وتكرار والمئة ونهاية وتسجيل', async () => {
+  const t = await open({ fixed: false });
+  await t.to('worship/morning');
+  await t.tap('استمع واقرأ معه', 'link');
+  await t.page.getByText('١ من ١٣').waitFor();
+  const button = (name) => t.page.getByRole('button', { name, exact: true });
+  const left = async () => {
+    const [m, s] = (await t.page.getByText(/^بقي/).innerText()).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).match(/\d+/g).map(Number);
+    return m * 60 + s;
+  };
+  const before = await left();
+  await button('شغّل').click();
+  await t.page.waitForTimeout(2500);
+  const gone = before - (await left());
+  assert.ok(gone >= 1 && gone <= 4, `مضى ${gone}`);
+  await t.shot('listen');
+  await button('التالي').click();
+  await t.page.getByText('٢ من ١٣، المرة ١ من ٣').waitFor();
+  await button('السابق').click();
+  await t.page.getByText('١ من ١٣').waitFor();
+  await button('أوقف').click();
+  const short = await left();
+  const last = t.page.locator('main ol button').last();
+  await last.click();
+  await t.page.getByText('١٣ من ١٣، المرة ١ من ١٠', { exact: true }).waitFor();
+  // المئة كاملة: يبقى عند الذكر نفسه ويطول الباقي، والاختيار محفوظ
+  const ten = await left();
+  await t.page.getByText('المئة كاملة').click();
+  await t.page.getByText('١٣ من ١٣، المرة ١ من ١٠٠').waitFor();
+  const hundred = await left();
+  assert.ok(Math.abs((hundred - 1.6) / (ten - 1.6) - 10) < 0.3, `${ten} ثم ${hundred}`);
+  assert.ok(short > 300);
+  await t.page.reload();
+  await t.page.getByText(/^بقي/).waitFor();
+  assert.ok((await left()) > before + 900);
+  await t.page.getByText('المئة كاملة').click();
+  await t.page.waitForFunction(() => /بقي/.test(document.body.innerText));
+  // إلى النهاية، ثم التسجيل
+  await t.page.evaluate(() => {
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      this.currentTime = this.duration - 1;
+      return play.call(this);
+    };
+  });
+  await button('شغّل').click();
+  await t.page.getByText('انتهى المقطع').waitFor();
+  await t.shot('listen-end');
+  await t.leaveBy('أتممت أذكار الصباح');
+  await t.page.getByText('أتممتها اليوم').waitFor();
+  clean(t);
 });
 
 check('دقيقة التنفّس: تبدأ وتنتهي، ويمكن إيقافها', async () => {
@@ -253,6 +306,7 @@ check('تماريني: جلسة كاملة بالمؤقّت، وإيقاف وت�
   await sees('تحرّكت يومين، ٥٠ دقيقة.');
   await t.tap('٣');
   await sees('تحرّكت يومين من ٣، ٥٠ دقيقة.');
+  await t.page.waitForTimeout(400); // الظهور يسبق اكتمال الكتابة
   await t.page.reload();
   await sees('تحرّكت يومين من ٣، ٥٠ دقيقة.');
   await t.shot('move-home');

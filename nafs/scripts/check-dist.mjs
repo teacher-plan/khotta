@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 
 const dist = new URL('../dist/', import.meta.url);
 const problems = [];
-for (const f of ['index.html', 'sw.js', 'manifest.webmanifest', 'icons/apple-touch-icon.png']) {
+for (const f of ['index.html', 'sw.js', 'manifest.webmanifest', 'icons/apple-touch-icon.png', 'adhkar/gap.mp3', 'adhkar/kursi.mp3']) {
   if (!existsSync(new URL(f, dist))) problems.push(`ملف ناقص: ${f}`);
 }
 const SECRETS = [/SERVICE_ROLE/i, /GEMINI_API_KEY/i, /AIza[\w-]{30,}/, /sb_secret_/, /eyJ[\w-]{20,}\.eyJ/];

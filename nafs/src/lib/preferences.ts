@@ -7,9 +7,11 @@ export interface Preferences {
   textSize: TextSize;
   /** ملخّص الحالة في الشاشة الأولى مخفيّ حتى يطلبه المستخدم. */
   showSummary: boolean;
+  /** في مقطع الأذكار: المئة كاملة لا مختصرة. */
+  fullCount: boolean;
 }
 
-export const DEFAULTS: Preferences = { appearance: 'auto', textSize: 'normal', showSummary: false };
+export const DEFAULTS: Preferences = { appearance: 'auto', textSize: 'normal', showSummary: false, fullCount: false };
 const KEY = 'nafs.preferences.v1';
 
 /** أي قيمة تالفة أو غير معروفة تعود إلى الافتراضي بدل أن تُسقط التطبيق. */
@@ -25,6 +27,7 @@ export function parsePreferences(raw: string | null): Preferences {
     appearance: v.appearance === 'light' || v.appearance === 'dark' ? v.appearance : 'auto',
     textSize: v.textSize === 'large' ? 'large' : 'normal',
     showSummary: v.showSummary === true,
+    fullCount: v.fullCount === true,
   };
 }
 

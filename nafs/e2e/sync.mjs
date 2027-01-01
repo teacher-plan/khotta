@@ -157,6 +157,29 @@ try {
   await phone.page.getByText('الرمز غير صحيح.').waitFor();
   await phone.enter(CODE);
   assert.equal(await phone.note(), 'وهمي ١');
+  // الشاشة تُطفأ ست دقائق والأذكار تعمل: التطبيق يُقفل والصوت يكمل
+  await phone.to('worship/evening/listen');
+  await phone.tap('شغّل');
+  const remains = async () => (await phone.page.getByText(/^بقي/).innerText());
+  await phone.page.getByRole('button', { name: 'أوقف', exact: true }).waitFor();
+  const atLock = await remains();
+  await phone.page.evaluate(() => {
+    const hide = (on) => {
+      Object.defineProperty(document, 'hidden', { value: on, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+    const real = Date.now;
+    hide(true);
+    Date.now = () => real() + 6 * 60_000;
+    hide(false);
+    Date.now = real;
+  });
+  await phone.head('أهلًا بك');
+  await phone.page.waitForTimeout(1500);
+  await phone.enter(CODE);
+  await phone.page.getByRole('button', { name: 'أوقف', exact: true }).waitFor();
+  assert.notEqual(await remains(), atLock, 'توقّف الصوت مع القفل');
+  await phone.to('today');
   await phone.context.setOffline(false);
   step('كل فتح يطلب الرمز ولو دون إنترنت، والمساعدة متاحة قبله');
 

@@ -32,7 +32,7 @@ describe('التفضيلات', () => {
     expect(parsePreferences(raw)).toEqual(DEFAULTS),
   );
   it('لا تُبقي حقولًا غير معروفة', () =>
-    expect(parsePreferences('{"appearance":"dark","note":"x"}')).toEqual({ appearance: 'dark', textSize: 'normal', showSummary: false }));
+    expect(parsePreferences('{"appearance":"dark","note":"x"}')).toEqual({ appearance: 'dark', textSize: 'normal', showSummary: false, fullCount: false }));
 });
 
 describe('حالة الخادم', () => {

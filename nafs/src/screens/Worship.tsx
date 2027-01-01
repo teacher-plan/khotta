@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { saySaved, useDraft, useStore } from '../app/hooks.ts';
 import { go } from '../app/route.ts';
 import { DhikrText } from '../components/DhikrText.tsx';
-import { Button, Page, RowLink, TextArea } from '../components/ui.tsx';
+import { Button, ButtonLink, Page, RowLink, TextArea } from '../components/ui.tsx';
 import { ADHKAR_TITLE, adhkarOf, DUA_TOPICS, duaOfDay, duasIn, HOW, PRAYERS } from '../content/adhkar.ts';
 import { WEEKDAYS } from '../content/week.ts';
 import { newId, worshipId } from '../data/ids.ts';
@@ -107,7 +107,8 @@ export function Adhkar({ kind, today }: { kind: CheckinKind; today: string }) {
   return (
     <Page title={ADHKAR_TITLE[kind]} back="worship">
       <p className="text-soft">{done ? 'أتممتها اليوم.' : 'اضغط العدد بعد كل مرة. ولا بأس إن قرأت بعضها فقط.'}</p>
-      <ol className="mt-4 divide-y divide-line border-y border-line">
+      <div className="mt-4"><ButtonLink to={`worship/${kind}/listen`}>استمع واقرأ معه</ButtonLink></div>
+      <ol className="mt-6 divide-y divide-line border-y border-line">
         {list.map((d) => {
           const n = said[d.id] ?? 0;
           const left = d.times - n;

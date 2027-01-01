@@ -37,6 +37,7 @@ export function contentSecurityPolicy(origins: (string | null)[]): string {
     "style-src 'self'",
     "img-src 'self' data:",
     "font-src 'self'",
+    "media-src 'self' blob:",
     ['connect-src', "'self'", ...origins.filter(Boolean)].join(' '),
     "worker-src 'self'",
     "manifest-src 'self'",
