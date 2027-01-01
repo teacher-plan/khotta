@@ -1387,6 +1387,11 @@ html.m-lock body{position:fixed;inset-inline:0;width:100%;top:var(--m-lock-top,0
 .lv-ink.on{pointer-events:auto;cursor:crosshair}
 /* العرض التفاعلي: الطبقة لا تستقبل لمساً أبداً — الرسم يصلها من جسر القلم داخل الإطار */
 .lv-html-wrap{position:relative;width:100%;height:100%}
+.lv-lab{width:100%;height:100%}
+.lv-vbody:has(.lv-lab){padding:0}
+.lv-lab iframe{border-radius:0;display:block}
+.lv-tile.lab .th{width:100%;height:auto;aspect-ratio:8/5;object-fit:cover;border-radius:10px;display:block}
+.lv-tile.lab .mt{display:inline-flex;align-items:center;gap:5px;color:var(--tc);font-weight:700}
 /* تكبير المرفق المفتوح وتصغيره كاملاً من بار الحصة (كما في index.html): العرض التفاعلي مع طبقة قلمه، أو الملف،
    يُرسَم بمقاسه الأصلي داخل .lv-zw ويُضرب في النسبة؛ وعند التكبير يُمرَّر. الصور والكتاب لها تكبيرها في شريطها */
 .lb-zoom{display:inline-flex;gap:3px;flex:none}.lb-zoom.hidden{display:none}
@@ -7940,7 +7945,7 @@ let _demoBusyGuard=null;
 const ADMIN_WA='96876787595';   // رقم إدارة المنصّة بصيغة دولية بلا +
 // ختم النسخة — تكتبه GitHub Actions عند كل نشر. الصفحة تُخزَّن في عامل الخدمة،
 // فقد تعمل المعلّمة على نسخةٍ قديمة وتُبلّغ عن علّةٍ أُصلحت. الختم يحسم ذلك.
-const KH_BUILD='b46da3e';
+const KH_BUILD='ad2fecb';
 let acctRoster={},acctCls=null,acctDelCls=new Set();
 function acctRenderRoster(){
   const grid=document.getElementById('roster-cls-grid');
@@ -17779,6 +17784,7 @@ const LV_IC={
   info:'<svg viewBox="0 0 24 24" fill="currentColor" width="26" height="26"><path d="M4 3h16a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm2 3v5h5V6H6zm7 0v2h5V6h-5zm0 4v2h5v-2h-5zM6 13v2h12v-2H6zm0 4v2h12v-2H6z"/></svg>',
   game:'<svg viewBox="0 0 24 24" fill="currentColor" width="26" height="26"><path d="M7 6h10a5 5 0 0 1 0 10c-1.6 0-2.6-.7-3.4-1.5h-3.2C9.6 15.3 8.6 16 7 16A5 5 0 0 1 7 6zm-.5 3v1.5H5v1h1.5V13h1v-1.5H9v-1H7.5V9h-1zM16 9a1.2 1.2 0 1 0 0 2.4A1.2 1.2 0 0 0 16 9zm-2.4 2.4a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4z"/></svg>',
   file:'<svg viewBox="0 0 24 24" fill="currentColor" width="26" height="26"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm0 2.5L18.5 9H14V4.5z"/></svg>',
+  lab:'<svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18"><path d="M9 2h6v2h-1v5.1l5.6 9.3A2.4 2.4 0 0 1 17.500 22h-11a2.400 2.400 0 0 1-2.100-3.600L10 9.100V4H9V2z"/></svg>',
   pen:'<svg viewBox="0 0 24 24" fill="currentColor" width="26" height="26"><path d="M5 2h11a2 2 0 0 1 2 2v5.2l-2 2V4H5v16h6.5l-.4 2H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm2 4h7v1.6H7V6zm0 3.4h7V11H7V9.4zm0 3.4h4v1.6H7v-1.6zm13.6-1.6 1.4 1.4a1 1 0 0 1 0 1.4L15.4 21H13v-2.4l6.2-6.4a1 1 0 0 1 1.4 0z"/></svg>',
 };
 function liveRenderLauncher(){
@@ -17809,6 +17815,8 @@ function liveRenderLauncher(){
     if(st.info_url)tiles.push({c:'#C8A03C',ic:'info',nm:'ملخص الدرس',mt:'إنفوجرافيك بمقاس الشاشة',fn:'liveOpenInfo()'});
     if(st.game_id)tiles.push({c:'#8b5cf6',ic:'game',nm:'اللعبة التعليمية',mt:'تفتح بملء المساحة',fn:'liveOpenGame()'});
     (st.files||[]).forEach((f,fi)=>tiles.push({c:'#5C7038',ic:'file',nm:f.name,mt:isHtmlAttachment(f)?'عرضٌ تفاعلي':'ملف مرفق',fn:`liveOpenFile(${fi})`}));
+    // تجارب المختبر الافتراضي لهذا الدرس: بطاقةٌ لكل تجربة تُفتح داخل الحصة (الربط من LAB_MAP)
+    if(lesson)labFor(liveCtx.grade,liveCtx.subject,lesson.name).forEach(e=>tiles.push({c:'#0E7C86',ic:'lab',cls:' lab',img:`lab/thumbs/${e}.jpg`,nm:LAB_T[e][0],mt:'المختبر الافتراضي',fn:`liveOpenLab('${e}')`}));
   }
   if(!tiles.length){
     box.innerHTML=`<div class="lv-launch">${head}<div class="lv-empty">
@@ -17818,8 +17826,8 @@ function liveRenderLauncher(){
     return;
   }
   box.innerHTML=`<div class="lv-launch">${head}<div class="lv-launch-h">مرفقات الدرس — ${khG('اضغطي','اضغط')} لعرضها بملء الشاشة</div><div class="lv-tiles">${
-    tiles.map(t=>`<button class="lv-tile" style="--tc:${t.c}${t.dis?';opacity:.55':''}" ${t.dis?'disabled':`onclick="${t.fn}"`}>
-      <span class="ic">${LV_IC[t.ic]}</span><span class="nm">${escHtml(t.nm)}</span><span class="mt">${escHtml(t.mt)}</span></button>`).join('')
+    tiles.map(t=>`<button class="lv-tile${t.cls||''}" style="--tc:${t.c}${t.dis?';opacity:.55':''}" ${t.dis?'disabled':`onclick="${t.fn}"`}>
+      ${t.img?`<img class="th" src="${t.img}" alt="" width="240" height="150">`:`<span class="ic">${LV_IC[t.ic]}</span>`}<span class="nm">${escHtml(t.nm)}</span><span class="mt">${t.img?LV_IC[t.ic]:''}${escHtml(t.mt)}</span></button>`).join('')
   }</div></div>`;
 }
 // ── عارض المرفق: يملأ كل ما تحت لوحة التحكم، وزر يعيد لقائمة المرفقات ──
@@ -17892,6 +17900,17 @@ function liveOpenInfo(){
 // رابطٌ يُوضع في src ينفّذ ما فيه إن كان javascript: — والتهريب وحده لا يمنعه،
 // فنقصره على https ورابط صورةٍ مُضمَّنة.
 function liveSrcOk(u){return typeof u==='string'&&(/^https:\/\//i.test(u)||/^data:image\//i.test(u));}
+// التجربة في غلافها (.lv-lab) لا إطاراً مباشراً: تكبير البار لا يمسّها، ولها تكبيرها بالأصابع والعجلة
+function liveOpenLab(e){
+  if(!LAB_T[e])return;
+  liveViewOpen(LAB_T[e][0],`<div class="lv-lab"><iframe src="${labUrl(e)}" title="${escHtml(LAB_T[e][0])}" onload="lvLabFit(this)"></iframe></div>`,false);
+}
+// داخل الحصة: نُفسح مكان زرّ الإغلاق فوق اسم التجربة، ونُخفي «كل التجارب» و«ملء الشاشة» (في البار ما يغني عنهما)
+function lvLabFit(fr){
+  try{const d=fr.contentDocument,s=d.createElement('style');
+    s.textContent='header{padding-inline-start:58px!important}h1 small,.tools a,.tools #full{display:none!important}';
+    d.head.appendChild(s);fr.contentWindow.dispatchEvent(new Event('resize'));}catch(e){}
+}
 function liveOpenFile(fi){
   const f=(planGet(liveCtx.lessonId).files||[])[fi];if(!f)return;
   const u=f.viewLink||f.previewLink||'';
@@ -25935,8 +25954,8 @@ const HC=[
 ['prep','prep','تحضير درس','كيف احضر الدرس خطة الدرس تحاضير تحضير الحصة',['~افتح «الخطة» و~اختر الصف والمادة ثم الوحدة.','~اضغط «التحضير» في بطاقة الدرس. على الهاتف: ~افتح الدرس أولاً بلمسة على اسمه.','~انتظر قليلاً، و~تستطيع متابعة عملك في هذه الأثناء.','عند ظهوره ~اضغط «تنزيل ملف Word» لطباعته أو تعديله.'],'إن كان التحضير جاهزاً من قبل فيصل فوراً بلا خصم من رصيدك.','plan'],
 ['prepedit','prep','التحضير لا يناسبني وأريد غيره','تعديل التحضير نسخة اخرى اعادة تغيير',['~افتح التحضير من بطاقة الدرس.','~اضغط «نسخة خاصة» أو «إعادة الإعداد» ليُكتب تحضير جديد.','للتعديل بيدك: «تنزيل ملف Word» ثم ~عدّل فيه ما شئت.'],'إعادة الإعداد تُخصم من الرصيد.','plan'],
 ['nolesson','prep','لا أجد درساً أو وحدة في «الخطة»','مادتي مو موجودة ما القى مادة غير موجودة ناقصة الدروس لا تظهر ناقصة مادة فارغة المنهج لا دروس مرفوعة',['~تأكّد من الصف والمادة أعلى صفحة «الخطة».','~تأكّد من الفصل: زرّ الحساب ثم «إعدادات الحساب» ثم «الفصل الدراسي».','~اختر وحدةً أخرى من شريط الوحدات، فقد يكون الدرس فيها.','إن ظهر «تعذّر تحميل الدروس» ~اضغط «إعادة المحاولة».'],'','plan','درس أو مادة ناقصة'],
-['lab','prep','تجارب العلوم في المختبر الافتراضي','تجربة تجارب مختبر علوم فيزياء كيمياء احياء محاكاة ثلاثية الابعاد افتراضي',['~افتح «الخطة»، و~اختر الصف والمادة والوحدة. الدرس الذي له تجربة عليه علامة الدورق.','~اضغط «المختبر الافتراضي» في بطاقة الدرس. على الهاتف: ~افتح الدرس أولاً بلمسة على اسمه.','إن كان للدرس أكثر من تجربة، ~اختر واحدةً من القائمة.','في أعلى التجربة بطاقة تدلّك على الأداة وموضعها أو على الزرّ المطلوب. ولإخفائها ~اضغط «أخفِ الخطوات».'],'التجارب لدروس الفصل الثاني في مواد العلوم من الصف الخامس إلى الحادي عشر، وتظهر حين يكون الفصل الثاني هو المختار في إعدادات الحساب. وتحتاج إلى الإنترنت.','plan'],
-['live','prep','عرض الدرس في الصف (ابدأ الحصة)','شاشة العرض السبورة الذكية بروجكتر الحصة الحية مؤقت قرعة قلم',['من «الخطة» ~افتح الدرس و~اضغط «ابدأ الحصة».','~اختر من مرفقات الدرس ما ~تريد عرضه: الملخّص أو اللعبة أو ملفك.','في الشاشة نفسها: مؤقّت، وقرعة لاختيار طالب، ونجوم، وقلم للشرح.','عند الانتهاء: «إنهاء الحصة».'],'','plan'],
+['lab','prep','تجارب العلوم في المختبر الافتراضي','تجربة تجارب مختبر علوم فيزياء كيمياء احياء محاكاة ثلاثية الابعاد افتراضي',['~افتح «الخطة»، و~اختر الصف والمادة والوحدة. الدرس الذي له تجربة عليه علامة الدورق.','~اضغط «المختبر الافتراضي» في بطاقة الدرس. على الهاتف: ~افتح الدرس أولاً بلمسة على اسمه.','إن كان للدرس أكثر من تجربة، ~اختر واحدةً من القائمة.','في أعلى التجربة بطاقة تدلّك على الأداة وموضعها أو على الزرّ المطلوب. ولإخفائها ~اضغط «أخفِ الخطوات».'],'التجارب لدروس الفصل الثاني في مواد العلوم من الصف الخامس إلى الثاني عشر، وتظهر حين يكون الفصل الثاني هو المختار في إعدادات الحساب. وتحتاج إلى الإنترنت.','plan'],
+['live','prep','عرض الدرس في الصف (ابدأ الحصة)','شاشة العرض السبورة الذكية بروجكتر الحصة الحية مؤقت قرعة قلم',['من «الخطة» ~افتح الدرس و~اضغط «ابدأ الحصة».','~اختر من مرفقات الدرس ما ~تريد عرضه: الملخّص أو اللعبة أو ملفك. وتجارب المختبر الافتراضي لهذا الدرس تظهر هنا وحدها، بطاقةً لكل تجربة.','في الشاشة نفسها: مؤقّت، وقرعة لاختيار طالب، ونجوم، وقلم للشرح.','عند الانتهاء: «إنهاء الحصة».'],'','plan'],
 ['files','prep','إرفاق ملف أو عرض بالدرس','رفع بوربوينت pdf مرفقات رابط درايف فيديو',['من «الخطة» ~افتح الدرس و~اضغط «المرفقات».','~ارفع الملف من جهازك، أو ~أضف رابط Google Drive.'],'رابط Drive لا يأخذ من مساحتك، لكنه لا يفتح بلا إنترنت.','plan'],
 ['offline','prep','العمل في صفٍّ بلا إنترنت','بدون نت انقطاع الشبكة حفظ الوحدة اوفلاين',['في البيت: من «الخطة» ~اختر الوحدة ثم ~اضغط «حفظ الوحدة كاملة بلا إنترنت».','في المدرسة: ~افتح خُطّة من الجهاز نفسه.','النجوم والغياب تُسجَّل على الجهاز، وتُرفع عند عودة الإنترنت.'],'أنشطة «حصص الاحتياط» تعمل بلا إنترنت. إنشاء تحضيرٍ أو لعبةٍ جديدة يحتاج إليه.','plan'],
 ['lib','prep','ما جهّزه المعلّمون الآخرون','المكتبة مشاركة الزملاء جاهز مخزن ملفات ورقة اوراق عمل',['~افتح «المكتبة» و~اختر الصف والمادة.','~ابحث باسم الدرس، وعاين ما يناسبك.','احفظه في بطاقة درسك.'],'الأخذ من المكتبة لا يُخصم من الرصيد.','lib'],
