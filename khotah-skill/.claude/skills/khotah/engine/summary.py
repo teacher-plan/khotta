@@ -20,7 +20,7 @@ def _find_cfg():
         if os.path.dirname(d) == d: return None
         d = os.path.dirname(d)
 _cp = _find_cfg(); CFG = json.load(open(_cp, encoding='utf-8')) if _cp else {}
-TEACHER = CFG.get('teacher_name', ''); SUPERVISOR = CFG.get('supervisor', '')
+TEACHER = SUPERVISOR = ''  # لا أسماء في الملخّص
 AR = '٠١٢٣٤٥٦٧٨٩'
 def a(s): return ''.join(AR[int(c)] if c.isdigit() else c for c in str(s))
 MI = '<span class="op">−</span>'; PL = '<span class="op">+</span>'; X = '<span class="op">×</span>'; DV = '<span class="op">÷</span>'; EQ = '<span class="op">=</span>'
