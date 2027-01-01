@@ -2758,6 +2758,7 @@ body:has(#page-fahim.active){overflow:hidden}
 .lb-th img{width:100%;height:100%;object-fit:cover}
 .lb-th svg{color:var(--red-d)}
 .lb-th .lb-ft{position:absolute;bottom:6px;font-size:11px}
+.ek-spec ul{margin:0;padding-inline-start:18px;line-height:1.9;font-size:14px}
 .lb-th img.lb-top{position:absolute;inset:0;object-position:top}
 .lb-th .lb-web{position:absolute;top:0;left:0;width:900px;border:0;transform-origin:0 0;pointer-events:none;background:#fff}
 .lb-th .lb-paper{position:absolute;inset:8px 10px 0;display:flex;flex-direction:column;gap:2px;overflow:hidden;background:#fff;color:#1f2937;border-radius:6px 6px 0 0;box-shadow:0 1px 6px rgba(0,0,0,.14);padding:28px 9px 0;text-align:start;font-size:8.5px;line-height:1.55}
@@ -12300,6 +12301,22 @@ function ekPlanWarn(){
   }else if(P[1]&&P[2]&&P[1].t&&P[1].t===P[2].t)return 'في السؤال القصير تكون مفردة الاستدلال من نوعٍ غير نوع مفردة التطبيق.';
   return '';
 }
+// توصيف الاختبار نقاطاً قبل توزيع المفردات: يُحسب من صفوف الشبكة نفسها التي يوزّعها المعلّم
+function ekSpecBox(){
+  const rows=ekGridRows(),t=ekTool()||EK_TOOLS[ek.kind],old=ekMathOld();
+  if(!rows.length)return '';
+  const mi=old?3:2,total=rows.reduce((a,r)=>a+r[mi],0),L=[];
+  const count=n=>n===1?'مفردة واحدة':n===2?'مفردتان':egArNum(n)+(n<11?' مفردات':' مفردة');
+  const group=(key)=>{const o={};rows.forEach(r=>{const k=key(r);if(k)o[k]=(o[k]||0)+r[mi];});return Object.entries(o).map(([k,v])=>escHtml(k)+' '+ekMarks(v)).join('، ');};
+  L.push(['الدرجة',ekMarks(total)+' في '+count(rows.length)]);
+  const types={};rows.forEach(r=>{const k=old?(r[0]==='other'?'من الأنواع الأخرى':EK_TYPES[r[0]]):(r[0].length===1?(EK_TYPES[r[0][0]]||t.m.y[r[0][0]]||r[0][0]):ekRowKind(r[0]));types[k]=(types[k]||0)+1;});
+  L.push(['أنواع الأسئلة',Object.entries(types).map(([k,n])=>escHtml(k)+': '+count(n)).join('، ')]);
+  if(old){L.push(['الأهداف',group(r=>EK_AO[r[1]])]);L.push(['الصعوبة',group(r=>EK_LV[r[2]])]);}
+  else Object.keys(t.dist||{}).filter(k=>k!=='qtype').forEach(k=>{const v=group(r=>r[1][k]&&String(((t.m.f[k]||{})[r[1][k]])||r[1][k]).replace(/\s*\(.*\)/,''));if(v)L.push([k==='difficulty'||k==='level'?'الصعوبة':k==='ao'?'الأهداف':'التوزيع',v]);});
+  const need=old&&ek.kind==='short_test'?'، ويغطّي الاختبار ٤ دروس على الأقل':'';
+  L.push(['الدروس','من '+egArNum(t.lessons[0])+' إلى '+egArNum(t.lessons[1])+need]);
+  return `<div class="ex-box ek-spec"><div class="ex-h">توصيف ${escHtml(t.name)}</div><ul>${L.map(([k,v])=>`<li><b>${k}:</b> ${v}</li>`).join('')}</ul></div>`;
+}
 function ekPlanHtml(){
   const rows=ekGridRows(),sel=ekSelList();ekPlanClean();
   if(!sel.length)return '<p class="ek-note">حدّد الدروس أولاً، ثم اختر هنا درس كل مفردة ونوعها.</p>';
@@ -12376,6 +12393,7 @@ function ekRender(el){
   <div class="ex-box"><div class="ex-h">٢ · الدروس <span class="ek-cnt ${ok?'ok':''}">${egArNum(n)} مختار · المطلوب ${egArNum(t.lessons[0])}–${egArNum(t.lessons[1])}</span></div>
     ${ek.lessons==null?'<p class="ek-note">يجلب دروس المنهج…</p>':!ek.lessons.length?'<p class="ek-note">لا دروس لهذا الصف في المنهج.</p>':Object.entries(units).map(([u,ls])=>`<div class="ek-unit"><div class="ek-unit-t">${escHtml(u)}</div>${ls.map(l=>{const k=l.unit+'|'+l.lesson;return `<label class="ek-les ${ek.sel[k]?'on':''}"><input type="checkbox" ${ek.sel[k]?'checked':''} onchange="ekToggle('${escJs(k)}')"><span>${escHtml(l.lesson)}</span>${l.page?`<small>ص ${egArNum(l.page)}</small>`:''}</label>`;}).join('')}</div>`).join('')}
   </div>
+  ${ekSpecBox()}
   <div class="ex-box"><div class="ex-h">٣ · توزيع المفردات (اختياري)</div>${ekPlanHtml()}</div>
   <div class="ex-box"><div class="ex-h">٤ · ملاحظة للمولّد (اختياري)</div>
     <textarea class="ex-in" rows="2" placeholder="مثال: ركّز على المسائل الكلامية من البيئة العُمانية" oninput="ek.note=this.value">${escHtml(ek.note||'')}</textarea></div>
