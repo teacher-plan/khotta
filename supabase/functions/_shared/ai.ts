@@ -7,6 +7,8 @@
 //  ٢) النموذج الواحد لكل المهامّ: تلخيصٌ قصير كان يُنفَّذ بالنموذج نفسه الذي
 //     تُبنى به خطّة درسٍ كاملة. صار لكل مهمّة مفتاحها في ai_settings.
 
+import { guardImageBody } from "./imageGuard.ts";
+
 // أخطاء تستحقّ إعادة المحاولة: ازدحام (429) أو عطل مؤقّت عند المزوّد (5xx).
 // أما 4xx الأخرى فخطأٌ في الطلب نفسه، وإعادته تكرّر الفشل وتضيّع الوقت.
 function worthRetry(status: number) {
@@ -177,6 +179,8 @@ export interface OrOpts { st?: Record<string, string>; task?: string }
 // بديلٌ مباشر عن fetch لنداءات OpenRouter — نفس التوقيع ونفس المخرَج،
 // فلا يحتاج ما بعده أيّ تغيير. يتنقّل بين المفاتيح عند عطلٍ يخصّها.
 export async function orFetch(url: string, init: RequestInit, opts?: OrOpts): Promise<Response> {
+  // حارس الصور: يُلحَق بكل طلب صورة مهما كانت الدالة
+  if (typeof init.body === "string") init = { ...init, body: guardImageBody(url, init.body) };
   if (typeof init.body === "string" && init.body.includes("/library-files/")) {
     try { init = { ...init, body: await libPagesPreferR2(init.body) }; } catch { /* يبقى الطلب كما هو */ }
   }

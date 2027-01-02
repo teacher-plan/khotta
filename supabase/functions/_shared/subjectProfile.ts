@@ -3,7 +3,8 @@
 // واللعبة والإنفوجرافيك للإنجليزية يخرج بالعربية. هنا تعليماتٌ إنجليزية تُضاف في آخر النظام
 // وتتقدّم صراحةً على قواعد اللغة والأرقام السابقة.
 
-import { inIslamicScope, islamicRules, isIslamicSubject } from "./islamicProfile.ts";
+import { DRAW_RULES } from "./imageGuard.ts";
+import { inIslamicScope, islamicRules } from "./islamicProfile.ts";
 import { inArabicScope, arabicRules } from "./arabicProfile.ts";
 import { inMathScope, mathRules } from "./mathProfile.ts";
 
@@ -141,9 +142,9 @@ export function withSubject(system: string, subject: string, task: ContentTask, 
   return `${system}\n\n${allRules(subject, task, grade, lesson, unit)}`;
 }
 
-// ما لا يُرسم في صور التربية الإسلامية، لكل الصفوف
-export const drawRules = (subject: string): string => isIslamicSubject(subject)
-  ? "لا ترسم النبي ﷺ ولا أحداً من الأنبياء عليهم السلام أو الصحابة رضي الله عنهم أو الملائكة، ولا ظلاً أو هيئةً تدل عليهم: استعمل الأماكن والأدوات والخرائط والزخارف." : "";
+// ما لا يُرسم في الصور، لكل المواد: نصّه الواحد في imageGuard.ts (يلحقه orFetch بطلب الصورة أيضاً).
+// هنا للنماذج النصّية التي تصف الرسم قبل رسمه (بطاقات الإنفوجرافيك الطبقي)
+export const drawRules = (_subject?: string): string => DRAW_RULES;
 
 // اسم المنهج في تعليمات النظام: الرياضيات والعلوم وحدها على سلسلة كامبردج، وما عداها منهجٌ عُماني (كانت العبارة لكل المواد)
 export const curriculumName = (subject: string): string =>
