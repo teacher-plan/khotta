@@ -212,25 +212,27 @@ function waText(id,pr){
 }
 /* حماية التسجيل (٢ يناير ٢٠٢٧): Turnstile مخفيّ ولا يظهر مربّعه إلا عند الشك. الرمز ← /_gate/pass ← تصريح موقّع ← الدالة subscribe */
 const TS_KEY='0x4AAAAAAHOI3oBIbcgfJkrD';
-let tsId=null,tsTok='',tsWait=null,tsLoad=null;
+let tsId=null,tsTok='',tsWait=null,tsLoad=null,tsErr='';
+const gErr=c=>Object.assign(new Error('guard'),{code:c});   // code يظهر في رسالة التعذّر ليُعرف موضع الخلل
 function guardLoad(){return tsLoad||(tsLoad=new Promise((ok,no)=>{
   const s=document.createElement('script');s.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';s.async=true;
-  s.onerror=()=>{tsLoad=null;no(new Error('guard'));};
+  s.onerror=()=>{tsLoad=null;no(gErr('S1'));};
   s.onload=()=>{try{tsId=turnstile.render('#guard',{sitekey:TS_KEY,action:'subscribe',language:'ar',theme:'light',appearance:'interaction-only',
     callback:t=>{tsTok=t;$('guard').classList.remove('on');if(tsWait)tsWait.ok(t);},
-    'expired-callback':()=>{tsTok='';},'error-callback':()=>{tsTok='';if(tsWait)tsWait.no(new Error('guard'));return true;},
-    'before-interactive-callback':()=>{$('guard').classList.add('on');if(tsWait){tsWait.slow();$('err').textContent='ضع علامة في المربّع لنتأكد أنك لست برنامجاً آلياً.';}}});ok();}catch(e){no(new Error('guard'));}};
+    'expired-callback':()=>{tsTok='';},'error-callback':c=>{tsTok='';tsErr=String(c||'');if(tsWait&&/^(110|400)/.test(tsErr))tsWait.no(gErr('T'+tsErr));return true;},
+    'before-interactive-callback':()=>{$('guard').classList.add('on');if(tsWait){tsWait.slow();$('err').textContent='ضع علامة في المربّع لنتأكد أنك لست برنامجاً آلياً.';}}});ok();}catch(e){no(gErr('S2'));}};
   document.head.appendChild(s);}));}
-async function guardPass(phone){
-  await Promise.race([guardLoad(),new Promise((_,no)=>setTimeout(()=>no(new Error('guard')),15000))]);
+// خطأ الأداة العابر لا يوقف الطلب: تعيد Turnstile المحاولة وحدها وننتظرها؛ وخطأ الإعداد (110/400) وحده يوقفه فوراً
+async function guardPass(phone,again){
+  await Promise.race([guardLoad(),new Promise((_,no)=>setTimeout(()=>no(gErr('S3')),15000))]);
   const shown=$('guard').classList.contains('on');
-  const tok=tsTok||await new Promise((ok,no)=>{let h;const arm=ms=>{clearTimeout(h);h=setTimeout(()=>no(new Error('guard')),ms);};
-    tsWait={ok,no,slow:()=>arm(120000)};arm(shown?120000:20000);
+  const tok=tsTok||await new Promise((ok,no)=>{let h;const arm=ms=>{clearTimeout(h);h=setTimeout(()=>no(gErr('W'+tsErr)),ms);};
+    tsWait={ok,no,slow:()=>arm(120000)};arm(shown?120000:40000);
     if(shown)$('err').textContent='ضع علامة في المربّع لنتأكد أنك لست برنامجاً آلياً.';}).finally(()=>{tsWait=null;});
   tsTok='';try{turnstile.reset(tsId);}catch(e){}   // الرمز لمرة واحدة، فنجهّز غيره لأي محاولة ثانية
   const r=await fetch('/_gate/pass',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:tok,phone})}).catch(()=>null);
   const j=r&&await r.json().catch(()=>null);
-  if(!j||!j.pass)throw new Error('guard');
+  if(!j||!j.pass){if(!again)return guardPass(phone,true);throw gErr('G'+(r?r.status:0)+((j&&j.error)||''));}
   return j.pass;
 }
 async function submitSub(){
@@ -247,7 +249,7 @@ async function submitSub(){
   }catch(e){
     const m=String((e&&e.message)||e);
     if(/account_expired/.test(m))$('err').innerHTML='حسابك في خُطّة محفوظ ببياناته وانتهت مدته، ولا تحتاج إلى طلبٍ جديد. <a href="https://wa.me/'+KH_WA+'?text='+encodeURIComponent('السلام عليكم، أريد تجديد حسابي في خُطّة ('+PLAN_NAME[plan]+'). الاسم: '+$('f-name').value.trim()+'، الهاتف: '+normPhone($('f-phone').value))+'" style="color:#157A3E;font-weight:700">جدّد عبر واتساب</a>';
-    else if(/guard|not_human/.test(m))$('err').innerHTML='تعذّر التحقّق من الطلب على هذه الشبكة. حاول مرةً أخرى، أو <a href="https://wa.me/'+KH_WA+'?text='+encodeURIComponent(waText('',priceOf(plan)).replace(/\nرقم الطلب: .*$/,''))+'">أرسل طلبك عبر واتساب</a>.';
+    else if(/guard|not_human/.test(m))$('err').innerHTML='تعذّر التحقّق من الطلب على هذه الشبكة. حاول مرةً أخرى، أو <a href="https://wa.me/'+KH_WA+'?text='+encodeURIComponent(waText('',priceOf(plan)).replace(/\nرقم الطلب: .*$/,''))+'">أرسل طلبك عبر واتساب</a>. (رمز: '+String((e&&e.code)||'F').replace(/[^\w-]/g,'')+')';
     else $('err').textContent=/already_active/.test(m)?'لهذا الرقم حسابٌ مفعّل في خُطّة. تواصل معنا على واتساب إن احتجت مساعدة.'
       :/invalid_phone/.test(m)?'رقم الهاتف غير صحيح.':/rate_limited/.test(m)?'الطلبات كثيرة الآن، حاول بعد دقائق.':'تعذّر حفظ الطلب، تحقّق من الاتصال وحاول مرةً أخرى.';
     b.disabled=false;b.lastChild.textContent=' تأكيد الاشتراك عبر واتساب';
