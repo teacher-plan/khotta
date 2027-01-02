@@ -83,7 +83,7 @@ let t0=null;
 addEventListener('pointerdown',e=>{if(!S||!S.run||e.target.closest('.hud,.o,.over,.pad'))return;t0={x:e.clientX,y:e.clientY};});
 addEventListener('pointermove',e=>{if(!t0||!S||!S.run)return;const dx=e.clientX-t0.x,dy=e.clientY-t0.y;if(Math.max(Math.abs(dx),Math.abs(dy))<34)return;t0=null;game.input(Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy<0?'up':'down'));});
 addEventListener('pointerup',e=>{if(!t0||!S||!S.run)return;const t=t0;t0=null;game.input('tap',t.x,t.y);});addEventListener('pointercancel',()=>t0=null);
-addEventListener('keydown',e=>{if(!S||!S.run)return;const k={ArrowRight:'right',ArrowLeft:'left',ArrowUp:'up',' ':'tap',Enter:'tap'}[e.key];if(!k||(k==='tap'&&e.target.closest('button,a')))return;e.preventDefault();game.input(k,W/2,H/2);});
+addEventListener('keydown',e=>{if(!S||!S.run)return;const k={ArrowRight:'right',ArrowLeft:'left',ArrowUp:'up',ArrowDown:'down',' ':'tap',Enter:'tap'}[e.key];if(!k||(k==='tap'&&e.target.closest('button,a')))return;e.preventDefault();game.input(k,W/2,H/2);});
 document.addEventListener('visibilitychange',()=>{last=performance.now();if(document.hidden){beatOn=false;if(AC)AC.suspend();}else if(S&&S.run){beatOn=true;wake();}});
 async function boot(id,k){
   const m=id?[0,id,k]:/^#\/(\d+)\/(\w+)/.exec(location.hash);if(!G||!m||!G0[m[2]]){location.replace('./');return;}

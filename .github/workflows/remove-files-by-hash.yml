@@ -1,0 +1,33 @@
+name: Remove library files by hash
+# يحذف ملفاتٍ بعينها من مكتبة المعلّمين (Supabase وR2) ببصمتها. يدويّ فقط، والافتراضي تجريبي يعدّ ولا يحذف.
+# السجلّ عامّ: أعدادٌ فقط، بلا أسماء ملفات ولا روابط (tools/storage/remove_by_hash.py).
+on:
+  workflow_dispatch:
+    inputs:
+      hashes: { description: "بصمات MD5 مفصولة بفاصلة", required: true }
+      dry: { description: "1 = تجريبي بلا حذف، 0 = حذف نهائي", default: "1", required: true }
+      dir: { description: "المجلد: c1-library/ أو c1-preps/ (صور التحضير)", default: "c1-library/", required: true }
+permissions:
+  contents: read
+jobs:
+  remove:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Remove
+        env:
+          SUPABASE_ACCESS_TOKEN: "${{ secrets.SUPABASE_ACCESS_TOKEN }}"
+          HASHES: "${{ inputs.hashes }}"
+          DRY: "${{ inputs.dry }}"
+          DIR: "${{ inputs.dir }}"
+        run: |
+          SVC=$(curl -s --retry 3 -m 30 "https://api.supabase.com/v1/projects/mkdsnnfkkdwdkywnwnjh/api-keys?reveal=true" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" | jq -r '[.[]|select(.name=="service_role")][0].api_key // empty')
+          [ -n "$SVC" ] || { echo "::error::تعذّر جلب المفتاح"; exit 1; }
+          echo "::add-mask::$SVC"
+          pip install -q requests
+          SVC="$SVC" python3 tools/storage/remove_by_hash.py
+      - name: سياسات قراءة المخزن
+        env: { SUPABASE_ACCESS_TOKEN: "${{ secrets.SUPABASE_ACCESS_TOKEN }}" }
+        run: |
+          jq -n '{query:"select policyname,cmd,roles::text,qual from pg_policies where schemaname=\u0027storage\u0027 and tablename=\u0027objects\u0027 and cmd in (\u0027SELECT\u0027,\u0027ALL\u0027)"}' | curl -s -X POST "https://api.supabase.com/v1/projects/mkdsnnfkkdwdkywnwnjh/database/query" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data-binary @- | jq .

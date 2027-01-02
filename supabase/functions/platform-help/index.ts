@@ -109,9 +109,23 @@ Deno.serve(async (req) => {
   (rows || []).forEach((r: { key: string; value: string }) => { st[r.key] = r.value; });
   const enabled = String(st.platform_help_enabled || "false").toLowerCase() === "true";
 
-  let body: { action?: string; q?: string; history?: { q?: string; a?: string }[] } = {};
+  let body: { action?: string; kind?: string; q?: string; history?: { q?: string; a?: string }[] } = {};
   try { body = await req.json(); } catch { return json({ error: "bad_json" }, 400); }
   if (body.action === "ping") return json({ enabled });
+  // مركز المساعدة (٣٠ ديسمبر): ما لم يجد جوابه (miss) وما وصل إلى واتساب (contact) يُسجَّل بلا نموذج ولا تكلفة،
+  // ويعمل والمساعد الذكي متوقّف. حدّه ٣٠ في الساعة لكل معلّم.
+  if (body.action === "note") {
+    const nq = String(body.q || "").replace(/\s+/g, " ").trim().slice(0, 300);
+    if (!nq || !["miss", "contact"].includes(String(body.kind))) return json({ error: "bad_note" }, 400);
+    const { count } = await admin.from("platform_help_log").select("id", { count: "exact", head: true })
+      .eq("user_id", user.id).gte("answered_at", new Date(Date.now() - 3600_000).toISOString());
+    if ((count || 0) >= 30) return json({ ok: true, skipped: true });
+    const { error } = await admin.from("platform_help_log").insert({
+      user_id: user.id, question: (body.kind === "contact" ? "[واتساب] " : "[بلا جواب] ") + nq, escalated: true,
+    });
+    if (error) { console.error("note:", error.message); return json({ error: "log_failed" }, 500); }
+    return json({ ok: true });
+  }
   if (!enabled) return json({ error: "disabled" }, 503);
 
   const q = String(body.q || "").replace(/\s+/g, " ").trim();

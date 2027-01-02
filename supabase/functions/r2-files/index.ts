@@ -63,6 +63,37 @@ Deno.serve(async (req) => {
     return json({ items: out });
   }
 
+  // حذف ملفاتٍ بعينها ببصمتها (للإدارة بمفتاح الخدمة — tools/storage/remove_by_hash.py):
+  // يمرّ على مجلدٍ واحد ويحذف ما طابقت بصمته (ETag = MD5) القائمة. dry يعدّ ولا يحذف.
+  if ((await isServiceRoleRequest(req)) && new URL(req.url).searchParams.get("purge") === "1") {
+    const b = await req.json().catch(() => ({}));
+    const prefix = String(b.prefix || ""), tags = new Set((Array.isArray(b.etags) ? b.etags : []).map(String));
+    if (!/^(library-files|user-files)\//.test(prefix) || prefix.includes("..") || !tags.size || ![...tags].every((t) => /^[0-9a-f]{32}$/.test(t))) return json({ error: "bad_input" }, 400);
+    const r2p = new AwsClient({ accessKeyId: KEY, secretAccessKey: SEC, service: "s3", region: "auto" });
+    const base = `https://${ACC}.r2.cloudflarestorage.com/${BUCKET}`, keys: string[] = [];
+    let token = "", scanned = 0;
+    do {
+      const u = new URL(base);
+      u.searchParams.set("list-type", "2"); u.searchParams.set("prefix", prefix); u.searchParams.set("max-keys", "1000");
+      if (token) u.searchParams.set("continuation-token", token);
+      const r = await r2p.fetch(u.toString());
+      if (!r.ok) return json({ error: "list_failed" }, 502);
+      const xml = await r.text();
+      for (const m of xml.matchAll(/<Contents>([\s\S]*?)<\/Contents>/g)) {
+        scanned++;
+        const key = m[1].match(/<Key>([^<]*)<\/Key>/)?.[1], tag = m[1].match(/<ETag>(?:&quot;|")?([0-9a-f]{32})(?:&quot;|")?<\/ETag>/)?.[1];
+        if (key && tag && tags.has(tag)) keys.push(key);
+      }
+      token = xml.match(/<NextContinuationToken>([^<]*)<\/NextContinuationToken>/)?.[1] || "";
+    } while (token);
+    let deleted = 0;
+    if (b.dry === false) for (const k of keys) {
+      const d = await r2p.fetch(`${base}/${k.split("/").map(encodeURIComponent).join("/")}`, { method: "DELETE" });
+      if (d.ok) deleted++;
+    }
+    return json({ scanned, keys, deleted });
+  }
+
   const authHeader = req.headers.get("Authorization") || "";
   const userClient = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
     global: { headers: { Authorization: authHeader } },
