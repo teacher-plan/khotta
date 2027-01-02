@@ -1,7 +1,7 @@
 """حذف ملفاتٍ من مكتبة المعلّمين ببصمتها (MD5) من المخزنين معاً، ومعها بطاقاتها في المكتبة.
 
 السجلّ عامّ: يُطبع العدد فقط، لا اسم ملف ولا رابط ولا صاحبه. الوضع الافتراضي تجريبي (DRY=1).
-الحذف محصورٌ في library-files/c1-library/؛ وما طابق في غيره يُعدّ ولا يُحذف.
+الحذف محصورٌ في library-files/c1-library/ أو library-files/c1-preps/ (المتغيّر DIR)؛ وما طابق في غيره يُعدّ ولا يُحذف.
 المتغيّرات: SVC (مفتاح الخدمة)، HASHES (بصمات مفصولة بفاصلة)، DRY.
 """
 import os, re, sys, requests
@@ -13,7 +13,9 @@ DRY = os.environ.get("DRY", "1") != "0"
 T = [h.strip() for h in os.environ["HASHES"].split(",") if h.strip()]
 if not T or not all(re.fullmatch("[0-9a-f]{32}", h) for h in T):
     sys.exit("بصمات غير صالحة")
-DIR = "c1-library/"
+DIR = os.environ.get("DIR") or "c1-library/"
+if DIR not in ("c1-library/", "c1-preps/"):
+    sys.exit("مجلد غير مسموح")
 
 
 def call(m, path, **k):
@@ -57,6 +59,12 @@ ids = ",".join(i["id"] for i in items)
 print(f"بطاقات المكتبة المرتبطة: {len(items)}، أصحابها: {len({i['user_id'] for i in items})}")
 for t in ("c1_messages", "c1_notifications"):
     print(f"{t}: {len(call('GET', f'/rest/v1/{t}?select=id&item_id=in.({ids})')) if ids else 0}")
+if DIR == "c1-preps/":
+    names = [p.split("/")[-1] for p in paths]
+    hit = lambda v: any(n in v for n in names)
+    st = call("GET", "/rest/v1/cycle1_profiles?select=ps:data->plan_state&limit=5000")
+    sh = call("GET", "/rest/v1/c1_shared_assets?select=image_url&kind=eq.info&limit=10000")
+    print(f"دروس ما زالت تشير إليها: {sum(hit(str(x)) for r in st for x in (r['ps'] or {}).values())} من {len(st)} حساباً، ومشاركات: {sum(hit(r['image_url'] or '') for r in sh)} من {len(sh)}")
 if DRY:
     print("تجريبي: لم يُحذف شيء"); sys.exit()
 

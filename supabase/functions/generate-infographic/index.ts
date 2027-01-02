@@ -7,7 +7,7 @@
 // النشر:  supabase functions deploy generate-infographic
 // الأسرار: OPENROUTER_API_KEY
 // ════════════════════════════════════════════════════════════════
-import { subjectRules, drawRules, curriculumName, isEnglishSubject, NO_SOURCE } from "../_shared/subjectProfile.ts";
+import { subjectRules, curriculumName, isEnglishSubject, NO_SOURCE } from "../_shared/subjectProfile.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { takeQuota, refundQuota, logAiCost, imagePaceWarning } from "../_shared/quota.ts";
 import { orFetch, orErrCode } from "../_shared/ai.ts";
@@ -174,7 +174,7 @@ Deno.serve(async (req) => {
     // محتوى الطلب: النص + صفحات الدرس المرجعية (إن وُجدت)
     if (cmPrompt) userPrompt = cmPrompt;
     if (isEnglishSubject(subject)) userPrompt += "\n\n" + subjectRules(subject, "infographic", grade);
-    else userPrompt += "\n\nلا تكتب داخل الصورة نصّ أي آيةٍ أو حديث إطلاقاً، ولو ورد في المستخلص (الرسم قد يحرّف حرفاً): اكتب اسم السورة ورقم الآية أو معنى الحديث باختصار فقط.\n" + drawRules(subject);
+    // منع رسم النبي ﷺ والصحابة وكتابة الآيات يُلحقه orFetch بكل طلب صورة (imageGuard.ts)
     const genContent: unknown[] = [{ type: "text", text: userPrompt }];
     for (const u of bookImages) genContent.push({ type: "image_url", image_url: { url: u } });
 
