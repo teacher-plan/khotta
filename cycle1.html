@@ -24492,18 +24492,17 @@ function lbPaper(lines){
 }
 function lbImg(src){const i=document.createElement('img');i.src=src;i.alt='';i.className='lb-top';return i;}
 async function lbPvMake(it){
-  if(it.kind==='prep'||it.kind==='game'){
+  if(it.kind==='prep'){
     const{data}=await sb.from('c1_shared_assets').select('content').eq('id',it.id).single();
     const c=data&&data.content;if(!c)return null;
     if(typeof c==='string')return lbPaper(c.split('\n'));
-    const q=(c.items||c.questions||[]).map(x=>x&&(x.q||x.question||x.prompt||x.text||x.front));
-    return lbPaper([it.title||it.lesson].concat(q));
+    return null;
   }
   const url=it.file_url;if(!lbFileUrlOk(url))return null;
   const ext=lbExt(it);
   if(ext==='PDF'){
-    const pdf=await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs');
-    pdf.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
+    const pdf=await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/legacy/build/pdf.min.mjs');
+    pdf.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/legacy/build/pdf.worker.min.mjs';
     const doc=await pdf.getDocument({url,disableAutoFetch:true,disableStream:true}).promise;
     const pg=await doc.getPage(1),v=pg.getViewport({scale:420/pg.getViewport({scale:1}).width});
     const cv=document.createElement('canvas');cv.width=v.width;cv.height=v.height;
@@ -24532,18 +24531,25 @@ async function lbPvMake(it){
   if(ext==='XLSX'&&!lines.length)lines=texts(xml('xl/worksheets/sheet1.xml'),'row','t');
   return lbPaper(lines)||pic();
 }
+// اللعبة تظهر بصورتها هي (صور معرض الألعاب)، وما لا صورة له فبمشهد عالمه
+const LB_GAME_PIC=['balance','blank','board','boxes','build','flash','frog','match','order','penalty','quiz','race','sort','tf','tug','wheel'];
+function lbGamePic(it){
+  const t=GM_TPL_LBL[it.template]?it.template:Object.keys(GM_TPL_LBL).find(k=>String(it.title||'').includes(GM_TPL_LBL[k]));
+  return !t?null:LB_GAME_PIC.includes(t)?'/img/games/'+t+'.webp':gmWorldUrl(t);
+}
 function lbCardHtml(it){
   const mine=currentUser&&it.user_id===currentUser.id;
   const file=it.kind==='file'||it.kind==='mindmap';
   const fileImg=file&&lbFileUrlOk(it.file_url)&&(/^image\//.test(it.file_type||'')||/\.(png|jpe?g|webp)$/i.test(it.file_name||''));
   const img=it.kind==='info'&&shImgUrlOk(it.image_url)?it.image_url:(fileImg?it.file_url:null);
-  const thumb=img&&lbFileUrlOk(img)?`<img src="${escAttr(img)}" alt="" loading="lazy">`
+  const game=it.kind==='game'?lbGamePic(it):null;
+  const thumb=game?`<img src="${escAttr(game)}" alt="" loading="lazy">`:img&&lbFileUrlOk(img)?`<img src="${escAttr(img)}" alt="" loading="lazy">`
     :file?`${LIB_FILE_ICON}<span class="lb-ft">${escHtml(lbExt(it))}</span>`
     :`<svg viewBox="0 0 24 24" fill="currentColor" width="30" height="30" aria-hidden="true"><path d="${it.kind==='prep'?'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zM8 13h8v1.5H8V13zm0 3h8v1.5H8V16z':'M21 6H3a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h18a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2zM8 13H6v2H4v-2H2v-2h2V9h2v2h2v2zm7 2a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3-3a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z'}"/></svg>`;
   const nm=it.kind==='game'||file?(it.title||it.file_name||it.lesson):((it.kind==='prep'?'تحضير الدرس':'ملخّص بصري')+(it.template&&typeof GM_TPL_LBL!=='undefined'&&GM_TPL_LBL[it.template]?' · '+GM_TPL_LBL[it.template]:''));
   const b=(act,ic,lbl,cls)=>`<button type="button" class="lb-ib${cls?' '+cls:''}" onclick="lbAct('${it.id}','${act}',this)" aria-label="${lbl}" title="${lbl}">${ic}</button>`;
   return `<div class="lb-c k-${it.kind}">
-    <button type="button" class="lb-th"${img?'':` data-pv="${escAttr((it.file_url||'')+'#'+it.id)}" data-id="${escAttr(it.id)}"`} onclick="lbAct('${it.id}','prev')" aria-label="${file?'فتح':it.kind==='game'?'العب':'معاينة'}">${thumb}<span class="lb-kb">${LB_KIND_LBL[it.kind]||'ملف'}</span></button>
+    <button type="button" class="lb-th"${img||it.kind==='game'?'':` data-pv="${escAttr((it.file_url||'')+'#'+it.id)}" data-id="${escAttr(it.id)}"`} onclick="lbAct('${it.id}','prev')" aria-label="${file?'فتح':it.kind==='game'?'العب':'معاينة'}">${thumb}<span class="lb-kb">${LB_KIND_LBL[it.kind]||'ملف'}</span></button>
     <div class="lb-cn">${escHtml(nm)}</div>
     <div class="lb-cd">${mine?(khG('مشاركتكِ','مشاركتك')+' · '):''}${c1Date(it.created_at)}</div>
     <div class="lb-acts">
