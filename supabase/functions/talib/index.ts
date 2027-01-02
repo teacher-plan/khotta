@@ -476,20 +476,27 @@ Deno.serve(async (req) => {
   try {
     // ── الفهرس ──
     if (action === "catalog") {
-      const { data: srcs } = await admin.from("book_sources").select("grade,subject,semester").eq("book_no", 1);
-      const has = new Set((srcs || []).map((x: Any) => `${x.grade}|${x.subject}|${x.semester}`));
+      const { data: all } = await admin.from("book_sources").select("grade,subject,semester,book_no");
+      const srcs = (all || []).filter((x: Any) => (x.book_no || 1) === 1);
+      const has = new Set((all || []).map((x: Any) => `${x.grade}|${x.subject}|${x.semester}|${x.book_no || 1}`));
       const grade = parseInt(b.grade);
       if (!grade) {
         const grades: Record<number, number> = {};
-        (srcs || []).forEach((x: Any) => { const g = parseInt(x.grade); if (g) grades[g] = (grades[g] || 0) + 1; });
+        srcs.forEach((x: Any) => { const g = parseInt(x.grade); if (g) grades[g] = (grades[g] || 0) + 1; });
         return json({ grades });
       }
       const open = paidOn(await settings(admin)), ready = open ? null : await readyIds(admin);
       const { data: rows } = await admin.from("curriculum").select("id,semester,subject,unit,lesson,sort,page,book_no")
         .eq("grade", grade).order("sort").limit(2000);
       const subjects: Record<string, Any> = {};
-      for (const r of rows || []) {
-        if ((r.book_no || 1) !== 1 || !parseInt(r.page) || !has.has(`${grade}|${r.subject}|${r.semester}`)) continue;
+      // الجزء الأول ثم الثاني (book_no=2). كتاب النشاط لا يُعرض: ترتيبه ١٠٠٠ فأكثر، أو دروسه هي دروس الجزء الأول نفسها
+      const seen = new Set<string>();
+      const ordered = (rows || []).slice().sort((x: Any, y: Any) => (x.book_no || 1) - (y.book_no || 1) || (x.sort || 0) - (y.sort || 0));
+      for (const r of ordered) {
+        const bn = r.book_no || 1, k = `${r.subject}|${r.semester}|${r.unit}|${r.lesson}`;
+        if (bn > 1 && ((r.sort || 0) >= 1000 || seen.has(k))) continue;
+        if (!parseInt(r.page) || !has.has(`${grade}|${r.subject}|${r.semester}|${bn}`)) continue;
+        seen.add(k);
         const sj = subjects[r.subject] ||= {};
         const sem = sj[r.semester] ||= [];
         let u = sem.find((x: Any) => x.unit === r.unit);
