@@ -197,7 +197,7 @@ function problems(){
   return p;
 }
 function chk(){
-  const p=problems();$('go').disabled=p.length>0;
+  const p=problems();$('go').disabled=p.length>0;if(!p.length)guardLoad().catch(()=>{});
   const pr=priceOf(plan);
   if(!p.length){
     const lines=setupJson().map(g=>`الصف ${GN[g.grade-1]}: `+g.sections.map(s=>`${ar(s.n)} (${s.subjects.join('، ')})`).join('، '));
@@ -210,19 +210,44 @@ function waText(id,pr){
   const cls=setupJson().map(g=>`الصف ${GN[g.grade-1]}: الشعب ${g.sections.map(s=>ar(s.n)).join('، ')}`).join('\n');
   return `السلام عليكم ورحمة الله وبركاته\nأنا أ. ${name}، وأرغب في الاشتراك في ${PLAN_NAME[plan]} في منصّة خُطّة بسعر ${ar(pr)} ريالاً للفصل.\nالمدرسة: ${$('f-school').value.trim()}\n${cls}\nرقم الطلب: ${ar(id)}`;
 }
+/* حماية التسجيل (٢ يناير ٢٠٢٧): Turnstile مخفيّ ولا يظهر مربّعه إلا عند الشك. الرمز ← /_gate/pass ← تصريح موقّع ← الدالة subscribe */
+const TS_KEY='__TURNSTILE_SITEKEY__';
+let tsId=null,tsTok='',tsWait=null,tsLoad=null;
+function guardLoad(){return tsLoad||(tsLoad=new Promise((ok,no)=>{
+  const s=document.createElement('script');s.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';s.async=true;
+  s.onerror=()=>{tsLoad=null;no(new Error('guard'));};
+  s.onload=()=>{try{tsId=turnstile.render('#guard',{sitekey:TS_KEY,action:'subscribe',language:'ar',theme:'light',appearance:'interaction-only',
+    callback:t=>{tsTok=t;$('guard').classList.remove('on');if(tsWait)tsWait.ok(t);},
+    'expired-callback':()=>{tsTok='';},'error-callback':()=>{tsTok='';if(tsWait)tsWait.no(new Error('guard'));return true;},
+    'before-interactive-callback':()=>{$('guard').classList.add('on');if(tsWait){tsWait.slow();$('err').textContent='ضع علامة في المربّع لنتأكد أنك لست برنامجاً آلياً.';}}});ok();}catch(e){no(new Error('guard'));}};
+  document.head.appendChild(s);}));}
+async function guardPass(phone){
+  await Promise.race([guardLoad(),new Promise((_,no)=>setTimeout(()=>no(new Error('guard')),15000))]);
+  const shown=$('guard').classList.contains('on');
+  const tok=tsTok||await new Promise((ok,no)=>{let h;const arm=ms=>{clearTimeout(h);h=setTimeout(()=>no(new Error('guard')),ms);};
+    tsWait={ok,no,slow:()=>arm(120000)};arm(shown?120000:20000);
+    if(shown)$('err').textContent='ضع علامة في المربّع لنتأكد أنك لست برنامجاً آلياً.';}).finally(()=>{tsWait=null;});
+  tsTok='';try{turnstile.reset(tsId);}catch(e){}   // الرمز لمرة واحدة، فنجهّز غيره لأي محاولة ثانية
+  const r=await fetch('/_gate/pass',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:tok,phone})}).catch(()=>null);
+  const j=r&&await r.json().catch(()=>null);
+  if(!j||!j.pass)throw new Error('guard');
+  return j.pass;
+}
 async function submitSub(){
   if(problems().length)return;
   const b=$('go');b.disabled=true;b.lastChild.textContent=' جارٍ حفظ طلبك…';
   try{
     if(!sb)throw new Error('offline');
-    const{data,error}=await sb.rpc('submit_subscription',{p_name:$('f-name').value.trim(),p_phone:normPhone($('f-phone').value),p_school:$('f-school').value.trim(),p_plan:plan,p_setup:setupJson(),p_gender:gender,p_ref:refCode()});
-    if(error)throw error;
+    const pass=await guardPass(normPhone($('f-phone').value));$('err').textContent='';
+    const{data,error}=await sb.functions.invoke('subscribe',{body:{pass,p_name:$('f-name').value.trim(),p_phone:normPhone($('f-phone').value),p_school:$('f-school').value.trim(),p_plan:plan,p_setup:setupJson(),p_gender:gender,p_ref:refCode()}});
+    if(error)throw error;if(!data||data.error)throw new Error((data&&data.error)||'server');
     const url='https://wa.me/'+KH_WA+'?text='+encodeURIComponent(waText(data.id,data.price));
     $('done-wa').href=url;$('form').style.display='none';$('done').style.display='block';window.scrollTo(0,0);
     location.href=url;
   }catch(e){
     const m=String((e&&e.message)||e);
     if(/account_expired/.test(m))$('err').innerHTML='حسابك في خُطّة محفوظ ببياناته وانتهت مدته، ولا تحتاج إلى طلبٍ جديد. <a href="https://wa.me/'+KH_WA+'?text='+encodeURIComponent('السلام عليكم، أريد تجديد حسابي في خُطّة ('+PLAN_NAME[plan]+'). الاسم: '+$('f-name').value.trim()+'، الهاتف: '+normPhone($('f-phone').value))+'" style="color:#157A3E;font-weight:700">جدّد عبر واتساب</a>';
+    else if(/guard|not_human/.test(m))$('err').innerHTML='تعذّر التحقّق من الطلب على هذه الشبكة. حاول مرةً أخرى، أو <a href="https://wa.me/'+KH_WA+'?text='+encodeURIComponent(waText('',priceOf(plan)).replace(/\nرقم الطلب: .*$/,''))+'">أرسل طلبك عبر واتساب</a>.';
     else $('err').textContent=/already_active/.test(m)?'لهذا الرقم حسابٌ مفعّل في خُطّة. تواصل معنا على واتساب إن احتجت مساعدة.'
       :/invalid_phone/.test(m)?'رقم الهاتف غير صحيح.':/rate_limited/.test(m)?'الطلبات كثيرة الآن، حاول بعد دقائق.':'تعذّر حفظ الطلب، تحقّق من الاتصال وحاول مرةً أخرى.';
     b.disabled=false;b.lastChild.textContent=' تأكيد الاشتراك عبر واتساب';

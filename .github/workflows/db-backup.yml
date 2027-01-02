@@ -1,0 +1,49 @@
+# نسخة احتياطية يومية لقاعدة البيانات: تُشفَّر هنا ثم تُحفظ في مخزن R2 خاصّ. الشرح والاسترجاع: tools/cloudflare/README.md
+# المستودع عامّ: لا يُرفع أي ملفٍ كـ artifact، ولا يُطبع في السجلّ شيء من المحتوى.
+name: Database backup
+on:
+  schedule:
+    - cron: '23 22 * * *'   # ٢:٢٣ صباحاً بتوقيت مسقط
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: db-backup
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with: { version: 3.2.0 }
+      - name: Dump, encrypt, upload
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -euo pipefail
+          D=$(mktemp -d); N=$(date -u +%Y-%m-%dT%H%MZ).tar.gz.cms
+          supabase link --project-ref mkdsnnfkkdwdkywnwnjh >/dev/null
+          supabase db dump --linked --role-only -f "$D/roles.sql" >/dev/null
+          supabase db dump --linked -f "$D/schema.sql" >/dev/null
+          supabase db dump --linked --data-only --use-copy -f "$D/data.sql" >/dev/null
+          # نسخة ناقصة أسوأ من فشلٍ ظاهر
+          for t in '"public"."allowed_emails"' '"public"."cycle1_profiles"' '"public"."curriculum"' '"auth"."users"'; do
+            grep -qF "COPY $t" "$D/data.sql" || { echo "::error::ناقص: $t"; exit 1; }
+          done
+          tail -c 400 "$D/data.sql" | grep -q "RESET ALL" || { echo "::error::ملف البيانات مبتور"; exit 1; }
+          tar -C "$D" -czf - roles.sql schema.sql data.sql | openssl cms -encrypt -binary -stream -aes-256-cbc -outform DER -out "$D/b.cms" tools/cloudflare/backup-public.pem
+          SHA=$(sha256sum "$D/b.cms" | cut -d' ' -f1)
+          J=$(curl -sf "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=khotta-backup" -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" | jq -r .value); echo "::add-mask::$J"
+          R=$(curl -s --retry 3 -m 300 -X PUT -T "$D/b.cms" -H "Authorization: Bearer $J" -H "X-Sha256: $SHA" -H "Content-Type: application/octet-stream" "https://khotati.com/_backup/$N")
+          echo "$R"; [ "$(jq -r .size <<<"$R")" = "$(stat -c %s "$D/b.cms")" ]
+      - name: Alert on failure
+        if: failure()
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          KEY=$(curl -s --retry 3 -m 30 "https://api.supabase.com/v1/projects/mkdsnnfkkdwdkywnwnjh/api-keys?reveal=true" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" | jq -r '[.[]|select(.name=="service_role")][0].api_key // empty')
+          [ -n "$KEY" ] && echo "::add-mask::$KEY"
+          curl -sf -m 60 -o /dev/null "https://mkdsnnfkkdwdkywnwnjh.supabase.co/functions/v1/system-health-check" -H "Authorization: Bearer $KEY" -H "apikey: $KEY" -H "Content-Type: application/json" \
+            -d '{"notify":"⚠️ لم تُحفظ النسخة الاحتياطية لقاعدة بيانات خُطّة اليوم. افتح محادثة خُطّة لأصلحها."}'
