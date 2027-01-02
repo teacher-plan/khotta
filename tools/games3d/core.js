@@ -7,9 +7,9 @@ export const CORE_CSS=`
 .gm3-b{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;color:#fff;font-weight:800;line-height:1.1;font-size:clamp(54px,11vw,190px);-webkit-text-stroke:clamp(8px,1.1vw,20px) var(--k,#38201A);paint-order:stroke fill;animation:gm3pop .5s cubic-bezier(.3,1.7,.5,1)}.gm3-b.sm{top:auto;bottom:9%;width:94%;transform:translate(-50%,0);font-size:clamp(28px,4.6vw,84px);-webkit-text-stroke-width:clamp(6px,.7vw,13px);animation:gm3up .4s}
 @keyframes gm3pop{from{scale:.3;opacity:0}}@keyframes gm3up{from{translate:0 40px;opacity:0}}
 .gm3:before,.gm3:after{content:'';position:absolute;z-index:2;inset-inline:0;height:0;background:#120C1E;transition:height .35s;pointer-events:none}.gm3:before{top:0}.gm3:after{bottom:0}.gm3.cine:before,.gm3.cine:after{height:7%}
-.gm3-e{position:absolute;z-index:3;top:50%;right:3%;width:min(480px,94%);transform:translateY(-50%);max-height:94%;overflow:auto;background:#FFF8EC;border-radius:40px;padding:22px 28px;animation:gm3up .6s}.gm3-e h2{margin:0 0 8px;font-size:clamp(28px,3.2vw,46px);line-height:1.25}.gm3-e .r{display:flex;align-items:center;gap:12px;background:var(--c);color:#fff;border-radius:20px;padding:5px 18px;margin-top:7px;font-size:22px;font-weight:700}.gm3-e .r b{margin-inline-start:auto;font-size:28px}
-.gm3-e h3{margin:14px 0 2px;font-size:20px}.gm3-e p{margin:0;font-size:18px;line-height:1.45;font-weight:600}.gm3-e p b{color:#3F6B35}.gm3-e .bt{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}.gm3-e .bt button{background:#38201A;color:#fff;border-radius:99px;min-height:54px;padding:0 24px;font-size:20px;font-weight:700}.gm3-e .bt .s{background:#F0DEC2;color:#38201A}
-@media(max-aspect-ratio:1/1){.gm3-e{right:3%;top:auto;bottom:2%;transform:none;max-height:58%;padding:16px 18px;border-radius:30px}}
+.gm3-e{position:absolute;z-index:3;top:50%;right:3%;width:min(480px,94%);transform:translateY(-50%);max-height:94%;overflow:auto;opacity:.999;background:#FFF8EC;border-radius:40px;padding:22px 28px;animation:gm3up .6s}.gm3-e h2{margin:0 0 8px;font-size:clamp(28px,3.2vw,46px);line-height:1.25}.gm3-e .r{display:flex;align-items:center;gap:12px;background:var(--c);color:#fff;border-radius:20px;padding:5px 18px;margin-top:7px;font-size:22px;font-weight:700}.gm3-e .r b{margin-inline-start:auto;font-size:28px}
+.gm3-e h3{margin:14px 0 2px;font-size:20px}.gm3-e p{margin:0;font-size:18px;line-height:1.45;font-weight:600}.gm3-e p b{color:#3F6B35}.gm3-e .bt{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;position:sticky;bottom:-22px;background:#FFF8EC;padding:8px 0 22px;margin-bottom:-22px}.gm3-e .bt button{background:#38201A;color:#fff;border-radius:99px;min-height:54px;padding:0 24px;font-size:20px;font-weight:700}.gm3-e .bt .s{background:#F0DEC2;color:#38201A}
+@media(max-aspect-ratio:1/1){.gm3-e{right:3%;top:auto;bottom:2%;transform:none;max-height:62%;padding:14px 18px 22px;border-radius:30px}.gm3-e .r{font-size:19px;padding:3px 14px;margin-top:5px;border-radius:16px}.gm3-e .r b{font-size:22px}.gm3-e .bt button{min-height:48px;font-size:18px;padding:0 18px}}
 @media(prefers-reduced-motion:reduce){.gm3 *{animation:none!important}}`;
 
 export function mount(css,S){
@@ -22,7 +22,7 @@ export function mount(css,S){
   R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;R.toneMapping=T.NoToneMapping;C.R=R;C.dpr=Math.min(devicePixelRatio||1,1.75);R.setPixelRatio(C.dpr);
   const cam=C.cam=new T.PerspectiveCamera(36,1,.08,400);
   const size=()=>{const w=st.clientWidth,h=st.clientHeight;if(!w||w===C.W&&h===C.H)return;C.W=w;C.H=h;C.port=w/h<1;R.setSize(w,h,false);cam.aspect=w/h};
-  let dead=false,jobs=[];C.live=()=>!dead&&g3Live(run)&&st.isConnected;
+  let dead=false,jobs=[];C.kills=[];C.live=()=>!dead&&g3Live(run)&&st.isConnected;
   C.tw=(d,f)=>new Promise(r=>jobs.push({t:0,d,f,r}));C.wait=d=>C.tw(d,()=>{});C.later=(ms,f)=>setTimeout(()=>C.live()&&f(),ms);
   // لقطات الكاميرا: قطعٌ أو انتقالٌ ناعم
   C.SH={};let from=null,sb=0,sd=0,st0=0,cp=V(0,3,12),lk=V(0,1,0),cf=36;C.shot=null;
@@ -33,7 +33,7 @@ export function mount(css,S){
   let hum=null;try{const A=new(window.AudioContext||webkitAudioContext)(),b=A.createBuffer(1,A.sampleRate*3,A.sampleRate),d=b.getChannelData(0);let l=0;for(let i=0;i<d.length;i++){l=(l+.03*(Math.random()*2-1))/1.03;d[i]=l*3}const s=A.createBufferSource(),f=A.createBiquadFilter(),g=A.createGain();s.buffer=b;s.loop=true;f.type='bandpass';f.frequency.value=620;f.Q.value=.6;g.gain.value=0;s.connect(f).connect(g).connect(A.destination);s.start();hum={A,g}}catch(e){}
   C.u={time:{value:0},ex:{value:.15},side:{value:0}};let ex=.2,exT=.2;C.crowd=(v,side=0)=>{exT=v;C.u.side.value=side};
   let lt=performance.now(),fr=0,ft=0;size();
-  const kill=()=>{dead=true;try{S.traverse(o=>{o.geometry&&o.geometry.dispose()});R.dispose();R.forceContextLoss();hum&&hum.A.close()}catch(e){}};
+  const kill=()=>{dead=true;C.kills.forEach(f=>{try{f()}catch(e){}});try{S.traverse(o=>{o.geometry&&o.geometry.dispose()});R.dispose();R.forceContextLoss();hum&&hum.A.close()}catch(e){}};
   C.start=()=>requestAnimationFrame(function frame(now){
     if(!C.live()){kill();return}requestAnimationFrame(frame);size();
     const raw=Math.min(.25,(now-lt)/1000);lt=now;const held=gmQ.hush,dt=held?0:raw*C.ts;C.clock+=dt;

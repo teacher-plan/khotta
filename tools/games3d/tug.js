@@ -69,14 +69,14 @@ window.gmRunTug3D=function(qs){
     const f=[0,1].map(t=>ok[t]?1+use[t]:-use[t]);[0,1].forEach(t=>{if(use[t])strong[t]--});[0,1].forEach(t=>{if(ok[t])wins[t]++});let d=(f[0]-f[1])*(last?2:1);
     const pop=gmKitPop;gmKitPop=()=>{};gmKitDirect=true;[0,1].forEach(t=>{if(!ok[t]&&(ok[0]||ok[1])){const s=gmT.stats[Q.q]||(gmT.stats[Q.q]={w:0,r:0});s.w++}});
     await wait(1.300);if(!live())return;st.classList.remove('rev');
-    if(!ok[0]&&!ok[1]){gmT.cur=0;gmKitAnswer(false,Q.q,0,true);gmKitDirect=false;gmKitPop=pop;gmQSay('لم يصب أحد','نقرأ الإجابة بهدوء');all.forEach(p=>p.face('sad'));go('track',.6);lt[0]=lt[1]=.12;if(!d){await wait(3.600);return after()}await wait(3.300);document.querySelectorAll('.gm-fb').forEach(e=>e.remove());if(!live())return;const bad=use[0]?0:1;big('ارتدّت الشدّة المضاعفة!','sm',cols[bad],1900)}
+    if(!ok[0]&&!ok[1]){gmT.cur=0;gmKitAnswer(false,Q.q,0,true);gmKitDirect=false;setTimeout(()=>{gmKitPop=pop},260);gmQSay('لم يصب أحد','نقرأ الإجابة بهدوء');all.forEach(p=>p.face('sad'));go('track',.6);lt[0]=lt[1]=.12;if(!d){await wait(3.600);return after()}await wait(3.300);document.querySelectorAll('.gm-fb').forEach(e=>e.remove());if(!live())return;const bad=use[0]?0:1;big('ارتدّت الشدّة المضاعفة!','sm',cols[bad],1900)}
     st.classList.add('cine');strain(1);go('flag');gmSound('creak');crowd(.35);await wait(1);
     if(!d){ // كلاهما أصاب بالقوة نفسها
-      big('شدّة متساوية!','sm','#C23C3F',1700);await tw(1.500,k=>{rx=pos*STEP+Math.sin(k*13)*.17*(1-k)});gmT.cur=0;gmKitAnswer(true,Q.q,50,true);gmKitDirect=false;gmKitPop=pop;gmSound('cheer');crowd(.8);go('top');await wait(1.500);W.amp=.12;st.classList.remove('cine');return after()}
+      big('شدّة متساوية!','sm','#C23C3F',1700);await tw(1.500,k=>{rx=pos*STEP+Math.sin(k*13)*.17*(1-k)});gmT.cur=0;gmKitAnswer(true,Q.q,50,true);gmKitDirect=false;setTimeout(()=>{gmKitPop=pop},260);gmSound('cheer');crowd(.8);go('top');await wait(1.500);W.amp=.12;st.classList.remove('cine');return after()}
     ws=d>0?1:-1;const w=ws>0?0:1,n0=pos;pos=Math.max(-WIN,Math.min(WIN,pos+d));const fall=Math.abs(pos)>=WIN;
     teams[w].forEach(p=>{p.mood='haul'});teams[1-w].forEach(p=>{p.mood='slip'});crowd(.85,ws);
     const sets=[['face','track','track'],['slide','face','track'],['face','top','top'],['track','slide','slide']];await heave(pos,3,sets[qi%4]);
-    if(ok[w]){gmT.cur=w;const sk=gmKitAnswer(true,Q.q,100,true);if(sk)gmSound('streak')}gmKitDirect=false;gmKitPop=pop;
+    if(ok[w]){gmT.cur=w;const sk=gmKitAnswer(true,Q.q,100,true);if(sk)gmSound('streak')}gmKitDirect=false;setTimeout(()=>{gmKitPop=pop},260);
     if(fall)return splash(w);
     big(Math.abs(d)>1?'شدّة هائلة!':'شدّة!','sm',cols[w],1500);gmSound('cheer');crowd(1,ws);W.amp=.15;teams[w].forEach(p=>{p.mood='pull';p.face('laugh')});teams[1-w].forEach(p=>{p.mood='pull';p.face('')});lt[0]=lt[1]=.3;go('joy',.5);confetti.burst({n:110,x:rx+ws*3,y:.6,z:.6,v:6,up:4,s:2.400,cols:[cols[w],'#FFD24A','#FFFDF9']});await wait(1.900);st.classList.remove('cine');after()}
   const after=()=>{if(!live())return;gmQPhase('idle');qi++;if(qi>=qs.length)finale();else ask()};
