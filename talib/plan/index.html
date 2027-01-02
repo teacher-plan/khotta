@@ -59,7 +59,7 @@ let TREE={},EX=[],P=ls.j(K,null);
 const save=()=>ls.set(K,JSON.stringify(P));
 const semN=f=>/الثاني/.test(f)?2:1;
 const exOf=(s,f)=>{const k=KH.key(s),ks=XK[k]||[k];return EX.filter(e=>e.f===semN(f)&&ks.includes(e.s));};
-const lessons=(s,p=P)=>((TREE[s]||{})[p.f]||[]).filter(u=>!((p.s[s]||{}).off||[]).includes(u.unit)).flatMap(u=>u.lessons.map(l=>({id:'l'+l.id,s,t:l.lesson,u:u.unit,h:KH.BASE+'#/l/'+l.id})));
+const lessons=(s,p=P)=>((TREE[s]||{})[p.f]||[]).filter(u=>!((p.s[s]||{}).off||[]).includes(u.unit)).flatMap(u=>u.lessons.map(l=>({id:'l'+l.id,s,t:l.lesson,u:u.unit,h:l.soon?'':KH.BASE+'#/l/'+l.id})));
 const isDone=(id,p=P)=>!!p.done[id]||(id[0]==='l'&&(ls.j('talib_prog',{})[id.slice(1)]||{}).done);
 // يوزّع ما بقي من اليوم فصاعداً ← {تاريخ:[مهام]}
 function spread(p,from){
@@ -81,7 +81,7 @@ function today(force){
   if(force||!P.day||P.day.d!==t){const keep=P.day&&P.day.d===t?P.day.i.filter(x=>P.done[x.id]===t):[];P.day={d:t,i:[...keep,...(spread(P,t)[t]||[])]};save();}
   return P.day.i;
 }
-const task=x=>`<div class="tk${isDone(x.id)?' dn':''}${x.x?' x':''}" style="--c:${KH.color(KH.key(x.s))}"><label><input type="checkbox" data-id="${esc(x.id)}"${isDone(x.id)?' checked':''} aria-label="أنجزت: ${title(x.t)}"></label><a href="${x.h}"><span><b>${title(x.t)}</b><small>${esc(x.s)}${x.x?'، اختبار وزارة':''}</small></span><i class="dot"></i>${KH.ic('go')}</a></div>`;
+const task=x=>`<div class="tk${isDone(x.id)?' dn':''}${x.x?' x':''}" style="--c:${KH.color(KH.key(x.s))}"><label><input type="checkbox" data-id="${esc(x.id)}"${isDone(x.id)?' checked':''} aria-label="أنجزت: ${title(x.t)}"></label><a${x.h?` href="${x.h}"`:''}><span><b>${title(x.t)}</b><small>${esc(x.s)}${x.x?'، اختبار وزارة':''}</small></span><i class="dot"></i>${x.h?KH.ic('go'):''}</a></div>`;
 function view(){
   const t=now(),up=Object.keys(P.s).filter(s=>P.s[s].d>=t).sort((a,b)=>P.s[a].d<P.s[b].d?-1:1);
   if(!up.length){hdr({h:'انتهت امتحاناتك',p:'أحسنت على كل ما أنجزته.',bud:'cheer'});$('app').innerHTML=`<div class="note">حين يقترب موعد امتحاناتك القادمة، ابدأ خطّة جديدة.</div>`;dock(`<button class="btn" id="nw">خطّة جديدة</button>`);$('nw').onclick=()=>{P=null;setup();};return;}
