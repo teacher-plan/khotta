@@ -134,7 +134,6 @@ export const SAFE_MODEL = "google/gemini-3.5-flash-lite";
 export const SAFE_IMAGE_MODEL = "google/gemini-3.1-flash-image";
 const RETIRED: Record<string, string> = {
   "google/gemini-2.5-flash": SAFE_MODEL,
-  "google/gemini-2.5-pro": "google/gemini-3.1-pro-preview",
   "deepseek/deepseek-reasoner": "deepseek/deepseek-r1-0528",
   // نماذج الرسم المعاينة سُحبت من الراوتر؛ البديل الرسمي للنموذج نفسه (٢ يناير ٢٠٢٧)
   "google/gemini-3.1-flash-image-preview": "google/gemini-3.1-flash-image",
