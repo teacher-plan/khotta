@@ -127,7 +127,7 @@ Deno.serve(async (req) => {
     // نموذج الصور — موحّد مع مولّد الشرائح (مفتاح slide_model في ai_settings)
     let model = st.model_infographic || st.slide_model || st.info_model || "google/gemini-2.5-flash-image";
     // التعديل بالوصف يتطلب نموذج جوجل (يستقبل صورة ويعيد صورة معدّلة)
-    if (isEdit && !model.startsWith("google/")) model = "google/gemini-3.1-flash-image-preview";
+    if (isEdit && !model.startsWith("google/")) model = "google/gemini-3.1-flash-image";
 
     // نمط بصري ثابت مستوحى من إنفوجرافيك NotebookLM (باستيل + رسوم كرتونية تعليمية)
     const stylePrompt = st.info_style_prompt || [
