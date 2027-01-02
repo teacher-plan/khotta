@@ -70,6 +70,11 @@ G.append("do $$ declare r record; c int; begin\n for r in select * from (values 
  "  select coalesce(sum(jsonb_array_length(toc)),0) into c from public.teacher_guides where semester='"+SEM+"' and grade=r.g and subject=r.s and status='indexed'; if c<>r.k then raise exception 'guide % % = %',r.g,r.s,c; end if;\n end loop;\n"
  "  select count(*) into c from public.curriculum where semester='"+SEM+"' and grade=3 and subject='ديني حياتي' and book_no=2; if c<>12 then raise exception 'islamic3 b2 = %',c; end if;\n"
  "  select count(*) into c from public.curriculum where semester='"+SEM+"' and grade=12 and subject='الرياضيات المتقدمة' and book_no=2; if c<>22 then raise exception 'math12p ab = %',c; end if;\nend $$;")
+# الإنجليزية ٦–٨: طبعة ٢٠٢٧ بدل التجريبية (الوحدات والدروس وأرقام الصفحات نفسها، فلا يتغيّر curriculum). الصف ٥ نصّه مطابق فلم يُستبدل.
+for g, cb, co, ab, ao in ((6, "cls2B_CB", 1, "cls6B_WB", 2), (7, "cls7_7B_CB", 2, "cls7_7B_Act", 2), (8, "cls8_8B_CB", 2, "cls8_8B_Act", 2)):
+    k = h(g, "اللغة الإنجليزية"); p = byid[f"english-{g}"]
+    p["books"] = [dict(book_no=1, url=B.format(g=g, f=cb), base=f"books/s2-{k}-b1", role="student", offset=co, printed=True),
+                  dict(book_no=2, url=B.format(g=g, f=ab), base=f"books/s2-{k}-ab", role="activity", offset=ao, printed=True)]
 S.append("commit;"); G.append("commit;")
 open(sys.argv[1], "w").write("\n".join(S) + "\n"); open(sys.argv[2], "w").write("\n".join(G) + "\n")
 json.dump(plan, open(H + "/plan.json", "w"), ensure_ascii=False, indent=1); json.dump(guides, open(H + "/guides.json", "w"), ensure_ascii=False, indent=1)
