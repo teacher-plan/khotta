@@ -48,7 +48,7 @@ def moe_books(subject, grade, sem):
     home = http_get(MOE + '/ar/manaheg')
     g = None
     for href, text in links(home):
-        if re.search(r'manaheg/\d+$', href) and re.sub(r'\s*\d+\s*(كتاب|كتابان|كتب).*$', '', text).replace('الصف ', '').strip() == GRADE_AR[grade]:
+        if re.search(r'manaheg/\d+$', href) and text.replace('الصف ', '').strip() == GRADE_AR[grade]:
             g = urllib.parse.urljoin(MOE + '/', href)
     if not g:
         raise RuntimeError(f'لم أجد الصف {GRADE_AR[grade]} في البوابة')
@@ -61,19 +61,16 @@ def moe_books(subject, grade, sem):
     page = http_get(p)
     out = {}
     unnamed = []
-    # البوابة (٢٠٢٧): بطاقة لكل كتاب تربط بصفحة show/<id>، وفيها رابط files/manaheg/<اسم>.pdf
-    for href, title in links(page):
-        if not re.search(r'manaheg/\d+/show/\d+$', href) or any(w in title for w in SKIP):
+    # كل كتاب: نصّ العنوان قبل رابط Book…pdf
+    for m in re.finditer(r"(.{0,500}?)(/images/manaheg/file/Book\d+\.pdf)", page, re.S):
+        title = re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', ' ', m.group(1)))).strip()[-120:]
+        url = MOE + m.group(2)
+        if any(w in title for w in SKIP):
             continue
-        show = http_get(urllib.parse.urljoin(MOE + '/', href))
-        m = re.search(r'href="(files/manaheg/[^"]+\.pdf)"', show)
-        if not m:
-            continue
-        url = MOE + '/' + urllib.parse.quote(m.group(1))
         kind = 'activity' if 'النشاط' in title else ('student' if 'الطالب' in title else None)
         if kind and kind not in out:
             out[kind] = url
-            log(f'البوابة: {kind} ← {url} ({title[:60]})')
+            log(f'البوابة: {kind} ← {url} ({title[-50:]})')
         elif not kind:
             unnamed.append((url, title))
     if 'student' not in out and len(unnamed) >= 1:   # كتاب واحد بلا «كتاب الطالب» في عنوانه (مثل «ديني قيمي»)
