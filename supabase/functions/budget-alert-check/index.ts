@@ -73,79 +73,40 @@ Deno.serve(async (req) => {
   try {
     run = await startRun(sb, "budget-alert-check", "CRON");
 
-    const { data: settingsRows, error: sErr } = await sb.from("ai_settings").select("key, value");
-    if (sErr) throw sErr;
-    const st: Record<string, string> = {};
-    (settingsRows || []).forEach((r: { key: string; value: string }) => (st[r.key] = r.value));
-
-    const budgetOmr = parseFloat(st["budget_omr"] || "") || 13;
-    const rate = parseFloat(st["usd_omr_rate"] || "") || 0.3845;
-    const budgetUsd = budgetOmr / rate;
-    const fallbackPeriod = st["budget_period_start"] || "2026-01-01";
-
-    // كلّ التكلفة المسجَّلة لكل معلّمة — الفترة الآن لكل حسابٍ على حدة
-    // (تفعيله الخاص)، لا تاريخاً عامّاً واحداً يُصفّى به الاستعلام هنا.
-    // الجدول جديدٌ (منذ ١٦ أغسطس) فحجمه صغيرٌ بما يكفي لجلبه كاملاً.
-    const { data: costRows, error: cErr } = await sb
-      .from("ai_cost_log")
-      .select("user_id, cost_usd, created_at")
-      .not("user_id", "is", null);
+    // الحساب كله في القاعدة (ai_budgets_over): رصيد كل باقةٍ بسقفها، بلا جلب السجلّ إلى هنا
+    const { data: overRows, error: cErr } = await sb.rpc("ai_budgets_over", { p_ratio: 0.8 });
     if (cErr) throw cErr;
-
-    const rowsByUser = new Map<string, { cost: number; at: string }[]>();
-    (costRows || []).forEach((r: { user_id: string; cost_usd: number | null; created_at: string }) => {
-      const arr = rowsByUser.get(r.user_id) || [];
-      arr.push({ cost: r.cost_usd || 0, at: r.created_at });
-      rowsByUser.set(r.user_id, arr);
-    });
-
-    const uids = [...rowsByUser.keys()];
-    const { data: teacherRows } = await sb.from("cycle1_profiles").select("id, email, data").in("id", uids);
-    const teacherById = new Map<string, { email: string; name: string | null; gender: Gender }>();
-    (teacherRows || []).forEach((t: { id: string; email: string; data: Record<string, unknown> | null }) => {
-      teacherById.set(t.id, { email: t.email, name: (t.data?.display_name as string) || null, gender: teacherGender(t.data?.teacher_gender as string, "cycle1") });
-    });
-
-    const emails = [...new Set([...teacherById.values()].map((t) => t.email.toLowerCase()))];
-    const { data: accRows } = await sb.from("allowed_emails").select("email, added_at").in("email", emails);
-    const addedAtByEmail = new Map<string, string>();
-    (accRows || []).forEach((a: { email: string; added_at: string }) => addedAtByEmail.set(a.email.toLowerCase(), a.added_at));
-
-    // تفعيل حساب كل معلّمة تحديداً — لا تاريخٌ عامّ واحد (انظر
-    // 20260819_p30_budget_per_account_period.sql لنفس المنطق في get_my_ai_budget).
-    const crossed: [string, number, string][] = []; // [uid, used, periodStart]
-    for (const [uid, rows] of rowsByUser) {
-      const t = teacherById.get(uid);
-      if (!t?.email) continue;
-      const periodStart = (addedAtByEmail.get(t.email.toLowerCase()) || fallbackPeriod).slice(0, 10);
-      const used = rows.filter((r) => r.at >= periodStart).reduce((s, r) => s + r.cost, 0);
-      if (used / budgetUsd >= 0.8) crossed.push([uid, used, periodStart]);
-    }
-
+    type Over = { user_id: string; email: string; used_usd: number; budget_usd: number; period_start: string };
+    const crossed = (overRows || []) as Over[];
     if (crossed.length === 0) {
-      await finishRun(sb, run, { status: "SUCCESS", resultSummary: "لا معلّمة تجاوزت ٨٠٪", recordsRead: rowsByUser.size });
-      return json({ ok: true, checked: rowsByUser.size, alerted: 0 });
+      await finishRun(sb, run, { status: "SUCCESS", resultSummary: "لا معلّمة تجاوزت ٨٠٪", recordsRead: 0 });
+      return json({ ok: true, crossed: 0, alerted: 0 });
     }
+    const { data: teacherRows } = await sb.from("cycle1_profiles").select("id, data").in("id", crossed.map((c) => c.user_id));
+    const teacherById = new Map<string, { name: string | null; gender: Gender }>();
+    (teacherRows || []).forEach((t: { id: string; data: Record<string, unknown> | null }) => {
+      teacherById.set(t.id, { name: (t.data?.display_name as string) || null, gender: teacherGender(t.data?.teacher_gender as string, "cycle1") });
+    });
 
     // من أُرسل لها التنبيه فعلاً في فترتها الحالية تحديداً (لو أُعيد تفعيل
     // حسابها لاحقاً بتاريخٍ جديد، هذا يُعامَل فترةً جديدة تستحقّ تنبيهاً جديداً)
     const { data: alertRows } = await sb
       .from("budget_alerts")
       .select("user_id, period_start, alert_80_sent_at")
-      .in("user_id", crossed.map(([uid]) => uid));
+      .in("user_id", crossed.map((c) => c.user_id));
     const already = new Map<string, string>();
     (alertRows || []).forEach((r: { user_id: string; period_start: string; alert_80_sent_at: string | null }) => {
       if (r.alert_80_sent_at) already.set(r.user_id + "|" + r.period_start, r.alert_80_sent_at);
     });
 
-    const toNotify = crossed.filter(([uid, , ps]) => !already.has(uid + "|" + ps));
+    const toNotify = crossed.filter((c) => !already.has(c.user_id + "|" + c.period_start));
     let sentCount = 0;
-    for (const [uid, used, ps] of toNotify) {
+    for (const { user_id: uid, email, used_usd, budget_usd, period_start: ps } of toNotify) {
       const t = teacherById.get(uid);
-      if (!t?.email) continue;
+      if (!t || !email) continue;
       const name = t.name || (t.gender === "f" ? "معلّمتنا" : "معلّمنا");
-      const pct = Math.min(100, Math.round((used / budgetUsd) * 100));
-      const r = await sendMail(t.email, "تنبيهٌ لطيف بشأن رصيد الذكاء الاصطناعي 🌙", alertHtml(name, pct, t.gender));
+      const pct = Math.min(100, Math.round((Number(used_usd) / Number(budget_usd)) * 100));
+      const r = await sendMail(email, "تنبيهٌ لطيف بشأن رصيد الذكاء الاصطناعي 🌙", alertHtml(name, pct, t.gender));
       await sb.from("budget_alerts").upsert({
         user_id: uid, period_start: ps,
         alert_80_sent_at: r.sent ? new Date().toISOString() : null,
@@ -158,9 +119,9 @@ Deno.serve(async (req) => {
     await finishRun(sb, run, {
       status: "SUCCESS",
       resultSummary: `${sentCount} بريدٍ أُرسل من أصل ${toNotify.length} تجاوزت ٨٠٪`,
-      recordsRead: rowsByUser.size, recordsWritten: sentCount,
+      recordsRead: crossed.length, recordsWritten: sentCount,
     });
-    return json({ ok: true, checked: rowsByUser.size, crossed: crossed.length, alerted: sentCount });
+    return json({ ok: true, crossed: crossed.length, alerted: sentCount });
   } catch (error) {
     console.error("❌ budget-alert-check:", error);
     await finishRun(sb, run, { status: "FAILED", error: String(error) });

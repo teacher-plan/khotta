@@ -74,9 +74,7 @@ export async function takeQuota(
     } catch (_e) { /* طبقةٌ إضافية: تجاهل عطلها ولا نمنع التوليد بسببه */ }
   }
 
-  let budgetOmr = parseFloat(st["budget_omr"] || "") || 13;
-  const rate = parseFloat(st["usd_omr_rate"] || "") || 0.3845;
-  let budgetUsd = budgetOmr / rate;
+  let budgetUsd = 0; // يأتي من ai_user_budget (الباقة والتجربة والوفاء والتوسعة)
 
   try {
     // الحصّة تُقاس منذ تفعيل حساب هذه المعلّمة تحديداً (allowed_emails.
@@ -84,7 +82,7 @@ export async function takeQuota(
     // لكل المعلّمات (انظر 20260819_p30_budget_per_account_period.sql).
     const { data: acc } = await admin
       .from("allowed_emails")
-      .select("added_at, expires_at, ai_blocked, plan, trial, trial_started_at, loyalty, loyalty_until")
+      .select("added_at, expires_at, ai_blocked, plan, trial, trial_started_at")
       .ilike("email", email)
       .maybeSingle();
 
@@ -114,19 +112,6 @@ export async function takeQuota(
       if (Date.now() >= started.getTime() + hours * 3600e3) {
         return { ok: false, used: 0, limit: 0, error: "trial_expired" };
       }
-      budgetOmr = parseFloat(st["budget_omr_trial"] || "") || 0.3;
-      budgetUsd = budgetOmr / rate;
-    } else
-    // عرض الوفاء (٢٢ ديسمبر): معلّمو الافتتاح الذين جدّدوا بسعر الوفاء رصيدهم budget_omr_loyalty
-    // لفصلٍ واحد فقط: بعد loyalty_until يعود الرصيد المعتاد (والمشغّل في القاعدة يُسقط العلم عند التجديد)
-    if (acc?.loyalty && acc?.loyalty_until && new Date(acc.loyalty_until) > new Date()) {
-      budgetOmr = parseFloat(st["budget_omr_loyalty"] || "") || 7;
-      budgetUsd = budgetOmr / rate;
-    } else
-    // باقة المعلّم المتدرّب (٣ ديسمبر): حدٌّ أقلّ يُضبط من لوحة الإدارة (budget_omr_trainee)
-    if (acc?.plan === "trainee") {
-      budgetOmr = parseFloat(st["budget_omr_trainee"] || "") || 6;
-      budgetUsd = budgetOmr / rate;
     }
 
     const periodStart = acc?.added_at
@@ -157,16 +142,13 @@ export async function takeQuota(
       }
     }
 
-    const { data, error } = await admin
-      .from("ai_cost_log")
-      .select("cost_usd")
-      .eq("user_id", userId)
-      .gte("created_at", periodStart + "T00:00:00Z");
+    // المجموع والسقف من القاعدة (ai_user_budget): جلب الصفوف وجمعها هنا يقف عند ١٠٠٠ صفّ
+    const { data, error } = await admin.rpc("ai_user_budget", { p_user: userId });
     if (error) throw error;
-
-    const used = (data || []).reduce(
-      (s: number, r: { cost_usd: number | null }) => s + (r.cost_usd || 0), 0,
-    );
+    const b = Array.isArray(data) ? data[0] : data;
+    const used = Number(b?.used_usd), lim = Number(b?.budget_usd);
+    if (b?.used_usd == null || !Number.isFinite(used) || !(lim > 0)) throw new Error("ai_user_budget: empty");
+    budgetUsd = lim;
     if (used >= budgetUsd) {
       return { ok: false, used, limit: budgetUsd, error: "budget_exhausted" };
     }
