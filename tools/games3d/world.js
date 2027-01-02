@@ -18,11 +18,14 @@ export function person(o){
   if(o.num){const d=new T.Mesh(new T.CylinderGeometry(.208,.208,.3,12,1,true,Math.PI-.75,1.5),new T.MeshBasicMaterial({map:numTex(o.num,o.numCol||'#FFFDF9'),transparent:true}));d.position.y=.29;chest.add(d)}
   const head=new T.Group();head.position.y=.72;chest.add(head);
   head.add(mesh(new T.SphereGeometry(.25,26,20),skin));
-  const eye=new T.MeshBasicMaterial({color:'#2A1710'}),lids=[];
+  const eye=new T.MeshBasicMaterial({color:'#2A1710'}),lids=[],brows=[];
   for(const s of[-1,1]){const e=new T.Mesh(new T.SphereGeometry(.036,10,8),eye);e.position.set(s*.092,.025,.232);e.scale.set(1,1.25,.5);head.add(e);lids.push(e);
     const w=new T.Mesh(new T.SphereGeometry(.012,6,6),new T.MeshBasicMaterial({color:'#fff'}));w.position.set(s*.092+.012,.045,.252);head.add(w);
-    const b=new T.Mesh(new T.CapsuleGeometry(.0095,.05,3,6),eye);b.position.set(s*.095,.102,.222);b.rotation.z=Math.PI/2+s*.16;head.add(b)}
+    const b=new T.Mesh(new T.CapsuleGeometry(.0095,.05,3,6),eye);b.position.set(s*.095,.102,.222);b.rotation.z=Math.PI/2+s*.16;head.add(b);brows.push([b,s])}
   const smile=new T.Mesh(new T.TorusGeometry(.055,.0105,6,14,Math.PI),eye);smile.position.set(0,-.07,.234);smile.rotation.z=Math.PI;head.add(smile);
+  const open=new T.Group();open.position.set(0,-.085,.226);open.rotation.x=.3;const om=new T.Mesh(new T.SphereGeometry(.062,14,10),new T.MeshBasicMaterial({color:'#5A1F1B'}));om.scale.set(1,.72,.35);const te=new T.Mesh(new T.CapsuleGeometry(.012,.062,3,6),new T.MeshBasicMaterial({color:'#fff'}));te.rotation.z=Math.PI/2;te.position.set(0,.024,.019);open.add(om,te);open.visible=false;head.add(open);
+  // تعبير الوجه: ابتسامة، أو جهدٌ بفمٍ مفتوح وحاجبين معقودين، أو أسفٌ خفيف
+  const face=f=>{const e=f==='effort',l=f==='laugh';smile.visible=!e&&!l;open.visible=e||l;om.scale.set(e?1:1.1,e?.55:.95,.35);smile.rotation.z=f==='sad'?0:Math.PI;smile.position.y=f==='sad'?-.12:-.07;brows.forEach(([b,s])=>{b.rotation.z=Math.PI/2+s*(e?.34:l?-.2:f==='sad'?-.3:-.04);b.position.y=e?.088:l?.115:.102})};
   head.add(mesh(new T.SphereGeometry(.03,8,8),skin,0,-.022,.25));
   if(girl){const h=M(o.scarf||o.shirt);const k=mesh(new T.SphereGeometry(.285,26,20,Math.PI/2+.86,Math.PI*2-1.72),h,0,.012,-.018);head.add(k);
     const rim=mesh(new T.TorusGeometry(.212,.04,10,26),h,0,.005,.15);rim.scale.set(1,1.1,.8);head.add(rim);
@@ -34,7 +37,7 @@ export function person(o){
   const leg=s=>{const a=new T.Group();a.position.set(s*.1,0,0);hip.add(a);a.add(mesh(cap(.088,.17),short,0,-.13));
     const k=new T.Group();k.position.y=-.29;a.add(k);k.add(mesh(cap(.066,.18),girl?short:o.sock?M(o.sock):skin,0,-.11));
     const b=mesh(cap(.072,.1),shoe,0,-.265,.045);b.rotation.x=Math.PI/2;k.add(b);return{h:a,k}};
-  return{root,hip,chest,head,aL:arm(1),aR:arm(-1),lL:leg(1),lR:leg(-1),lids,seed:Math.random()*9,mood:'idle',t0:0};
+  return{root,hip,chest,head,aL:arm(1),aR:arm(-1),lL:leg(1),lR:leg(-1),lids,face,mats:[skin,shirt,short,shoe],seed:Math.random()*9,mood:'idle',t0:0};
 }
 /* أوضاع الجسم: كل وضعٍ دالةٌ في الزمن، والانتقال بينها ناعم */
 const J=p=>[p.hip,p.chest,p.head,p.aL.s,p.aL.e,p.aR.s,p.aR.e,p.lL.h,p.lL.k,p.lR.h,p.lR.k];
@@ -52,6 +55,7 @@ const POSE={
   sad(t){return[[.05,0,0],[.22,0,0],[.42,Math.sin(t*1.6)*.12,0],[-2.05,-.45,.2],[-2,0,0],[-2.05,.45,-.2],[-2,0,0],[0,0,.06],[.06,0,0],[0,0,-.06],[.06,0,0],0]},
   cup(t){const b=Math.sin(t*4);return[[-.05,b*.12,0],[-.1,0,0],[-.25,0,0],[-2.75,-.2,.05],[-.25,0,0],[-2.75,.2,-.05],[-.25,0,0],[0,0,.1],[.05,0,0],[0,0,-.1],[.05,0,0],Math.abs(b)*.05]}
 };
+export{POSE,M,L,mesh,cap,ring,sweep};
 export function animate(p,t,dt){
   const P=POSE[p.mood](t+p.seed),js=J(p),k=p.snap?1:1-Math.exp(-dt*(p.rate||14));p.snap=0;
   js.forEach((j,i)=>{const r=P[i];j.rotation.x+=(r[0]-j.rotation.x)*k;j.rotation.y+=(r[1]-j.rotation.y)*k;j.rotation.z+=(r[2]-j.rotation.z)*k});
