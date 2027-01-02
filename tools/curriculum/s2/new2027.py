@@ -62,6 +62,14 @@ if len(p["books"]) == 1:
 w = f"semester={q(SEM)} and grade=12 and subject='الرياضيات المتقدمة'"
 S.append(f"delete from public.curriculum where {w} and book_no=2;\ninsert into public.curriculum (semester,grade,subject,unit,lesson,sort,page,book_no)\n select c.semester,c.grade,c.subject,c.unit,c.lesson,1000+c.sort,m.p,2 from public.curriculum c join (values "
          + ",".join(f"({i},{a})" for i, a in enumerate(ACT12, 1)) + f") m(s,p) on m.s=c.sort where c.{w.replace(' and ', ' and c.')} and c.book_no=1;")
+# فحصٌ ذاتي: يفشل التطبيق كلّه إن نقص درسٌ أو كتابٌ أو ربطُ دليل
+exp=[(g,n,sum(len(l) for _,l in u),books_of) for sid,(g,n,f,o,af,ao,tf,u) in NEW.items() for books_of in [1+bool(af)]]
+G.append("do $$ declare r record; c int; begin\n for r in select * from (values "+",".join(f"({g},{q(n)},{k},{b})" for g,n,k,b in exp)+") v(g,s,k,b) loop\n"
+ "  select count(*) into c from public.curriculum where semester='"+SEM+"' and grade=r.g and subject=r.s and book_no=1; if c<>r.k then raise exception 'lessons % % = %',r.g,r.s,c; end if;\n"
+ "  select count(*) into c from public.book_sources where semester='"+SEM+"' and grade=r.g::text and subject=r.s and page_count>50; if c<>r.b then raise exception 'books % % = %',r.g,r.s,c; end if;\n"
+ "  select coalesce(sum(jsonb_array_length(toc)),0) into c from public.teacher_guides where semester='"+SEM+"' and grade=r.g and subject=r.s and status='indexed'; if c<>r.k then raise exception 'guide % % = %',r.g,r.s,c; end if;\n end loop;\n"
+ "  select count(*) into c from public.curriculum where semester='"+SEM+"' and grade=3 and subject='ديني حياتي' and book_no=2; if c<>12 then raise exception 'islamic3 b2 = %',c; end if;\n"
+ "  select count(*) into c from public.curriculum where semester='"+SEM+"' and grade=12 and subject='الرياضيات المتقدمة' and book_no=2; if c<>22 then raise exception 'math12p ab = %',c; end if;\nend $$;")
 S.append("commit;"); G.append("commit;")
 open(sys.argv[1], "w").write("\n".join(S) + "\n"); open(sys.argv[2], "w").write("\n".join(G) + "\n")
 json.dump(plan, open(H + "/plan.json", "w"), ensure_ascii=False, indent=1); json.dump(guides, open(H + "/guides.json", "w"), ensure_ascii=False, indent=1)
