@@ -1,5 +1,5 @@
 // ══ Service Worker - خطتي الفصلية ══
-const CACHE_NAME = 'khotta-7055cc5'; // يُرقَّى تلقائياً عبر GitHub Actions عند كل نشر
+const CACHE_NAME = 'khotta-6e19721'; // يُرقَّى تلقائياً عبر GitHub Actions عند كل نشر
 
 const ACTS_V = 'khotta-acts-8'; // ملفات الأنشطة الثقيلة
 
