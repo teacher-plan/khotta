@@ -131,7 +131,7 @@ const ar=s=>String(s).replace(/\d/g,x=>'٠١٢٣٤٥٦٧٨٩'[x]);
 function tabs(on){
   const n=document.createElement('nav');n.className='ktab';n.setAttribute('aria-label','التنقّل');const g=get('talib_grade');
   // on: 0 الرئيسية، 1 الاختبارات، 2 خطّتي، 3 ألعابي (أو ملخّصاتي ما دامت الألعاب مغلقة). الصفوف ١–٤ بلا اختبارات فتأخذ مكانها
-  n.innerHTML=[['home','الرئيسية',BASE],...(g&&+g<5?[games()?['game','ألعابي',BASE+'play/',3]:['sum','ملخّصاتي',BASE+'sums/',3]]:[['exam','الاختبارات',BASE+'exams/'+(g?'#'+g:''),1],['plan','خطّتي',BASE+'plan/',2]]),['ask','اسأل',BASE+'#/new',9]].map(([k,t,h,i=0])=>`<a href="${h}"${i===on?' aria-current="page"':''}>${ic(k)}<span>${t}</span></a>`).join('');
+  n.innerHTML=[['home','الرئيسية',BASE],...(g&&+g<5?[games()?['game','ألعابي',BASE+'play/',3]:['sum','ملخّصاتي',BASE+'sums/',3]]:[['exam','الاختبارات',BASE+'exams/'+(g?'#'+g:''),1],['plan','خطّتي',BASE+'plan/',2]])]/* «اسأل» عاد «قريباً» (٢ يناير): ['ask','اسأل',BASE+'#/new',9] */.map(([k,t,h,i=0])=>`<a href="${h}"${i===on?' aria-current="page"':''}>${ic(k)}<span>${t}</span></a>`).join('');
   document.body.appendChild(n);return n;
 }
 
