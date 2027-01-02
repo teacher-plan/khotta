@@ -225,6 +225,25 @@ async function overCap(admin: Any, st: Record<string, string>) {
   return (count || 0) >= cap;
 }
 
+// ── قفل الرصيد (٢ يناير ٢٠٢٧ — قرار الأستاذ عيسى): ما يستهلك الرصيد (السؤال الحرّ وإنشاء شرحٍ جديد) موقوف «قريباً».
+// الشروح المحفوظة تبقى مفتوحة. للفتح: ai_settings.talib_paid = 'on'.
+const paidOn = (st: Record<string, string>) => String(st.talib_paid || "").trim() === "on";
+const HAND = new Set([4893,9986,10064]);   // الشروح اليدوية في talib/lessons: ملفات ثابتة مفتوحة دائماً
+const soon = () => json({ error: "soon", message: "قريباً! نجهّز لك هذا الشرح." }, 403);
+async function readyIds(admin: Any): Promise<Set<number>> {
+  const ids = new Set<number>();
+  await Promise.all([cacheKey(0), v2Key(0)].map(async (k) => {
+    const dir = k.slice(0, k.lastIndexOf("/"));
+    for (let offset = 0; offset < 10000; offset += 1000) {
+      const { data, error } = await admin.storage.from("library-files").list(dir, { limit: 1000, offset });
+      if (error) { console.error("talib ready", error.message); break; }
+      (data || []).forEach((f: Any) => { const m = /^(\d+)\.json$/.exec(f.name); if (m) ids.add(+m[1]); });
+      if ((data || []).length < 1000) break;
+    }
+  }));
+  return ids;
+}
+
 async function callModel(st: Record<string, string>, system: string, content: Any[], maxTokens: number, jsonMode = true) {
   const model = ensureVision(st.model_talib || DEFAULT_MODEL, DEFAULT_MODEL);
   let r: Response;
@@ -465,6 +484,7 @@ Deno.serve(async (req) => {
         (srcs || []).forEach((x: Any) => { const g = parseInt(x.grade); if (g) grades[g] = (grades[g] || 0) + 1; });
         return json({ grades });
       }
+      const open = paidOn(await settings(admin)), ready = open ? null : await readyIds(admin);
       const { data: rows } = await admin.from("curriculum").select("id,semester,subject,unit,lesson,sort,page,book_no")
         .eq("grade", grade).order("sort").limit(2000);
       const subjects: Record<string, Any> = {};
@@ -474,7 +494,7 @@ Deno.serve(async (req) => {
         const sem = sj[r.semester] ||= [];
         let u = sem.find((x: Any) => x.unit === r.unit);
         if (!u) sem.push(u = { unit: r.unit, lessons: [] });
-        u.lessons.push({ id: r.id, lesson: r.lesson });
+        u.lessons.push({ id: r.id, lesson: r.lesson, ...(ready && !ready.has(r.id) && !HAND.has(+r.id) ? { soon: 1 } : {}) });
       }
       return json({ grade, subjects });
     }
@@ -486,9 +506,10 @@ Deno.serve(async (req) => {
       const c2 = await readCache(admin, v2Key(id));
       if (c2?.steps?.length) return json({ ...guardLesson(c2, `cached ${id}`), cached: true });
       const st = await settings(admin);
-      const allowV2 = v2Allowed(st, id);
+      const allowV2 = paidOn(st) && v2Allowed(st, id);
       const cached = allowV2 ? null : await readCache(admin, cacheKey(id));
       if (cached?.steps?.length) return json({ ...guardLesson(cached, `cached ${id}`), cached: true });
+      if (!paidOn(st)) return soon();
       const { data: cur } = await admin.from("curriculum").select("id,grade,semester,subject,unit,lesson,sort,page,book_no").eq("id", id).maybeSingle();
       if (!cur) return json({ error: "not_found", message: "الدرس غير موجود." }, 404);
       if (allowV2) return await explainV2(admin, st, cur);
@@ -524,6 +545,7 @@ Deno.serve(async (req) => {
       const img = typeof b.img === "string" && /^data:image\/(jpeg|png|webp);base64,/.test(b.img) && b.img.length < 2_800_000 ? b.img : "";
       if (!q && !img) return json({ error: "empty", message: "اكتب سؤالك أو صوّره." }, 400);
       const st = await settings(admin);
+      if (!paidOn(st)) return soon();
       if (await overCap(admin, st)) return json({ error: "cap", message: "اكتمل عدد الأسئلة لهذا اليوم. جرّب غداً." }, 429);
       let ctx = "";
       const id = parseInt(b.id);
@@ -578,6 +600,7 @@ Deno.serve(async (req) => {
         }
         if (st.talib_tts_fallback !== "eleven") return json({ error: "tts_error" }, 502);
       }
+      if (!paidOn(st)) return json({ error: "soon" }, 403);   // الصفحة تعود إلى صوت الجهاز
       const xi = Deno.env.get("ELEVENLABS_API_KEY") || "";
       if (!xi) return json({ error: "no_tts" }, 503);
       if (await overTtsCap(admin, st)) return json({ error: "cap" }, 429);
