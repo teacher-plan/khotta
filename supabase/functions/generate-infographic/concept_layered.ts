@@ -166,8 +166,8 @@ export async function layeredConcept(admin: Any, user: Any, st: Record<string, s
     const url = await publicIfExists(admin, key);
     if (url) { await refundQuota(admin, user.id, user.email || "", "img"); return json({ cmLayered: true, type, map, art: url, cached: true }); }
   }
-  let model = st.model_infographic || st.slide_model || "google/gemini-3.1-flash-image-preview";
-  if (!model.startsWith("google/")) model = "google/gemini-3.1-flash-image-preview";
+  let model = st.model_infographic || st.slide_model || "google/gemini-3.1-flash-image";
+  if (!model.startsWith("google/")) model = "google/gemini-3.1-flash-image";
   let img = "", usage: unknown = null, lastErr = "";
   for (const cfg of [{ aspect_ratio: aspect, image_size: "1K" }, { aspect_ratio: aspect }]) {
     const r = await orFetch("https://openrouter.ai/api/v1/chat/completions", {

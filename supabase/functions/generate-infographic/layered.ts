@@ -159,8 +159,8 @@ export async function layeredInfographic(admin: Any, user: Any, st: Record<strin
     const url = await storageUrl(admin, bgKey);
     if (url) { await refundQuota(admin, user.id, user.email || "", "img"); return json({ layered: true, layout, content, art: url, cached: true, cur_id: cur.id }); }
   }
-  let model = st.model_infographic || st.slide_model || "google/gemini-3.1-flash-image-preview";
-  if (!model.startsWith("google/")) model = "google/gemini-3.1-flash-image-preview";
+  let model = st.model_infographic || st.slide_model || "google/gemini-3.1-flash-image";
+  if (!model.startsWith("google/")) model = "google/gemini-3.1-flash-image";
   const prompt = artPrompt(layout, content, subject, cur.unit);
   let img = "", usage: unknown = null, lastErr = "";
   for (const cfg of [{ aspect_ratio: "16:9", image_size: "1K" }, { aspect_ratio: "16:9" }]) {

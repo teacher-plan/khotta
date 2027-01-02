@@ -149,10 +149,10 @@ Deno.serve(async (req) => {
     // (wantImage نفسه، وفحص حصّة الصور، صارا أعلاه قبل فحص الحصّة الأول —
     // imgOn مضبوطةٌ منه مسبقاً)
     let imageModel = st.model_chat_image || st.model_infographic || st.slide_model
-                    || "google/gemini-3.1-flash-image-preview";
+                    || "google/gemini-3.1-flash-image";
     // التعديل بالوصف يتطلب نموذج جوجل (يستقبل صورة ويعيد صورة معدّلة) —
     // نفس القيد في الاستوديو (generate-infographic).
-    if (isEdit && !imageModel.startsWith("google/")) imageModel = "google/gemini-3.1-flash-image-preview";
+    if (isEdit && !imageModel.startsWith("google/")) imageModel = "google/gemini-3.1-flash-image";
 
     // توجيه النموذج (١٨ نوفمبر): الطلبات الطويلة أو «الإنتاجية» (خطة، اختبار، ورقة عمل،
     // تحليل) أو المرتبطة بدرسٍ محدّد تذهب لنموذجٍ أقوى وبحدٍّ أطول؛ والأسئلة القصيرة تبقى
