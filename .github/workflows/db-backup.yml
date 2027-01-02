@@ -33,7 +33,7 @@ jobs:
             grep -qF "COPY $t" "$D/data.sql" || { echo "::error::ناقص: $t"; exit 1; }
           done
           tail -c 400 "$D/data.sql" | grep -q "RESET ALL" || { echo "::error::ملف البيانات مبتور"; exit 1; }
-          tar -C "$D" -czf - roles.sql schema.sql data.sql | openssl cms -encrypt -binary -stream -aes-256-cbc -outform DER -out "$D/b.cms" tools/cloudflare/backup-public.pem
+          tar -C "$D" -czf - roles.sql schema.sql data.sql | openssl cms -encrypt -binary -stream -aes-256-cbc -outform DER -out "$D/b.cms" tools/cloudflare/backup-public.crt
           SHA=$(sha256sum "$D/b.cms" | cut -d' ' -f1)
           J=$(curl -sf "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=khotta-backup" -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" | jq -r .value); echo "::add-mask::$J"
           R=$(curl -s --retry 3 -m 300 -X PUT -T "$D/b.cms" -H "Authorization: Bearer $J" -H "X-Sha256: $SHA" -H "Content-Type: application/octet-stream" "https://khotati.com/_backup/$N")
